@@ -13,7 +13,7 @@ const config = {
     mode: Phaser.Scale.FIT,
     autoCenter: Phaser.Scale.CENTER_BOTH
   },
-  scene: [BootScene, FarmScene]
+  scene: [BootScene, FarmScene, UIScene]
 };
 
 const game = new Phaser.Game(config);

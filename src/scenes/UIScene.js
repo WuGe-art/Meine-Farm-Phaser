@@ -1,0 +1,164 @@
+/* ══════════════════════════════════════
+   UIScene — HUD Overlay
+   Läuft parallel zur FarmScene
+   ══════════════════════════════════════ */
+
+class UIScene extends Phaser.Scene {
+  constructor() {
+    super('UIScene');
+  }
+
+  create() {
+    const w = this.cameras.main.width;
+    const h = this.cameras.main.height;
+    this.farmScene = this.scene.get('FarmScene');
+
+    // ─── OBERE STATUSLEISTE ───
+    this.topBar = this.add.rectangle(w / 2, 0, w, 50, 0xFF6B35, 0.92).setOrigin(0.5, 0);
+
+    this.moneyText = this.add.text(15, 8, '', {
+      font: 'bold 18px Arial', color: '#ffffff'
+    });
+
+    this.dayText = this.add.text(180, 8, '', {
+      font: 'bold 15px Arial', color: '#ffffff'
+    });
+
+    this.seasonText = this.add.text(300, 8, '', {
+      font: 'bold 14px Arial', color: '#FFE0B2'
+    });
+
+    this.weatherText = this.add.text(440, 8, '', {
+      font: 'bold 14px Arial', color: '#ffffff'
+    });
+
+    this.animalText = this.add.text(15, 30, '', {
+      font: '12px Arial', color: '#FFE0B2'
+    });
+
+    this.resourceText = this.add.text(250, 30, '', {
+      font: '12px Arial', color: '#FFE0B2'
+    });
+
+    // "Nächster Tag" Button
+    this.nextDayBtn = this.add.text(w - 15, 25, '🌅 Nächster Tag', {
+      font: 'bold 15px Arial', color: '#fff',
+      backgroundColor: '#C04010', padding: { x: 14, y: 8 }
+    }).setOrigin(1, 0.5).setInteractive({ useHandCursor: true });
+
+    this.nextDayBtn.on('pointerdown', () => {
+      this.farmScene.nextDay();
+      this.updateAll();
+    });
+    this.nextDayBtn.on('pointerover', () => this.nextDayBtn.setAlpha(0.85));
+    this.nextDayBtn.on('pointerout', () => this.nextDayBtn.setAlpha(1));
+
+    // ─── UNTERE AKTIONSLEISTE ───
+    this.bottomBar = this.add.rectangle(w / 2, h, w, 48, 0x000000, 0.4).setOrigin(0.5, 1);
+
+    const btnStyle = {
+      font: 'bold 13px Arial', color: '#333',
+      backgroundColor: '#ffffffdd', padding: { x: 10, y: 6 }
+    };
+
+    const actions = [
+      { label: '🌿 Füttern',    cb: () => { this.farmScene.animalSystem.feedAll(); this.updateAll(); } },
+      { label: '💕 Züchten',     cb: () => { this.farmScene.animalSystem.breedAll(); } },
+      { label: '💰 Babys',       cb: () => { this.farmScene.animalSystem.sellBabies(); this.updateAll(); } },
+      { label: '💰 Alte',        cb: () => { this.farmScene.animalSystem.sellOld(); this.updateAll(); } },
+      { label: '📦 Verkauf',     cb: () => { this.farmScene.animalSystem.sellAllProducts(); this.updateAll(); } },
+      { label: '🛒 Futter',      cb: () => { this.farmScene.economySystem.buyAllFood(); this.updateAll(); } },
+      { label: '🐾 Tier kaufen', cb: () => { this.farmScene.showAnimalShop(); } },
+    ];
+
+    const totalBtns = actions.length;
+    const spacing = Math.min(120, (w - 30) / totalBtns);
+    const startX = 15;
+
+    actions.forEach((a, i) => {
+      const btn = this.add.text(startX + i * spacing, h - 36, a.label, btnStyle)
+        .setInteractive({ useHandCursor: true });
+      btn.on('pointerdown', a.cb);
+      btn.on('pointerover', () => btn.setBackgroundColor('#e0ffe0'));
+      btn.on('pointerout', () => btn.setBackgroundColor('#ffffffdd'));
+    });
+
+    // ─── ZOOM CONTROLS (oben links, unter Statusleiste) ───
+    const zoomY = 58;
+    const zoomStyle = {
+      font: 'bold 16px Arial', color: '#333',
+      backgroundColor: '#ffffffcc', padding: { x: 8, y: 4 }
+    };
+
+    const zoomIn = this.add.text(15, zoomY, '🔍+', zoomStyle)
+      .setInteractive({ useHandCursor: true });
+    zoomIn.on('pointerdown', () => {
+      const cam = this.farmScene.cameras.main;
+      cam.zoom = Math.min(3.0, cam.zoom + 0.2);
+    });
+
+    const zoomOut = this.add.text(60, zoomY, '🔍−', zoomStyle)
+      .setInteractive({ useHandCursor: true });
+    zoomOut.on('pointerdown', () => {
+      const cam = this.farmScene.cameras.main;
+      cam.zoom = Math.max(0.4, cam.zoom - 0.2);
+    });
+
+    const zoomReset = this.add.text(105, zoomY, '↺', zoomStyle)
+      .setInteractive({ useHandCursor: true });
+    zoomReset.on('pointerdown', () => {
+      const cam = this.farmScene.cameras.main;
+      cam.zoom = 1.0;
+      const grid = this.farmScene;
+      const centerX = 50 + (grid.GRID_COLS * grid.TILE_WIDTH) / 2;
+      const centerY = 50 + (grid.GRID_ROWS * grid.TILE_HEIGHT) / 2;
+      cam.centerOn(centerX, centerY);
+    });
+
+    // ─── KEYBOARD SHORTCUTS ───
+    this.input.keyboard.on('keydown-SPACE', () => {
+      this.farmScene.nextDay();
+      this.updateAll();
+    });
+    this.input.keyboard.on('keydown-F', () => {
+      this.farmScene.animalSystem.feedAll();
+      this.updateAll();
+    });
+    this.input.keyboard.on('keydown-B', () => {
+      this.farmScene.animalSystem.breedAll();
+    });
+    this.input.keyboard.on('keydown-S', () => {
+      if (saveGame(this.farmScene.grid)) this.farmScene.showToast('💾 Gespeichert!');
+      else this.farmScene.showToast('❌ Speichern fehlgeschlagen.');
+    });
+
+    // Initial Update
+    this.updateAll();
+  }
+
+  updateAll() {
+    // Geld
+    this.moneyText.setText(`💰 ${Math.round(G.money)}€`);
+
+    // Tag
+    this.dayText.setText(`📅 Tag ${G.day}`);
+
+    // Jahreszeit & Wetter
+    const ws = this.farmScene.weatherSystem;
+    if (ws) {
+      const sc = ws.getSeasonConfig();
+      this.seasonText.setText(`${sc.emoji} ${sc.name} (${ws.getSeasonDay()}/${DAYS_PER_SEASON})`);
+
+      const wt = WEATHER_TYPES[G.weather] || WEATHER_TYPES.sonnig;
+      this.weatherText.setText(`${wt.emoji} ${wt.name}`);
+    }
+
+    // Tiere + Level
+    this.animalText.setText(`🐾 ${G.animals.length} Tiere  ⭐ Lv.${G.level}`);
+
+    // Ressourcen
+    const food = Object.entries(G.food).map(([k, v]) => `${FOOD_CONFIG[k]?.emoji || ''} ${v}`).join('  ');
+    const prods = Object.entries(G.products).filter(([k, v]) => v > 0).map(([k, v]) => `${PRODUCT_CONFIG[k]?.emoji || ''} ${v}`).join('  ');
+    this.resourceText.setText(`${food}  │  ${prods || 'keine Produkte'}`);
+  }
+}

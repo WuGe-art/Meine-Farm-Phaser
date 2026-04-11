@@ -246,7 +246,10 @@ class AnimalSystem {
         if (stage === 'senior' && Math.random() > 0.5) continue;
         const lo = cfg.produceAmt[0];
         const hi = cfg.produceAmt[cfg.produceAmt.length - 1];
-        const qty = randInt(lo, hi);
+        let qty = randInt(lo, hi);
+        // Wetter-Multiplikator anwenden
+        const weatherMult = this.scene.weatherSystem ? this.scene.weatherSystem.getProductionMultiplier() : 1.0;
+        qty = Math.max(1, Math.round(qty * weatherMult));
         G.products[cfg.produces] = (G.products[cfg.produces] || 0) + qty;
         produced[cfg.produces] = (produced[cfg.produces] || 0) + qty;
       }

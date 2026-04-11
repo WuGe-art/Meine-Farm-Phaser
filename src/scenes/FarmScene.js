@@ -2,7 +2,7 @@
    FarmScene — Main Farm View
    Grid rendering, camera zoom + pan,
    tile interaction, buildings, build menu,
-   animals, HUD, core gameplay
+   animals, core gameplay
    ══════════════════════════════════════ */
 
 class FarmScene extends Phaser.Scene {
@@ -15,6 +15,7 @@ class FarmScene extends Phaser.Scene {
     this.grid = [];
     this._didPan = false;
     this._lastPinchDist = null;
+    this._toasts = [];
     this.buildMenu = null;
     this.shopMenu = null;
     this.longPressTimer = null;
@@ -24,6 +25,7 @@ class FarmScene extends Phaser.Scene {
     this.buildingSystem = new BuildingSystem(this);
     this.animalSystem = new AnimalSystem(this);
     this.economySystem = new EconomySystem(this);
+    this.weatherSystem = new WeatherSystem(this);
 
     this.initGrid();
 
@@ -31,15 +33,35 @@ class FarmScene extends Phaser.Scene {
     const saved = loadGame();
     if (saved) {
       Object.assign(G, saved.G);
+      if (!G.weather) G.weather = 'sonnig';
       restoreGrid(saved.grid, this.grid);
-      this.showToast('💾 Spiel geladen!');
+    } else {
+      G.weather = this.weatherSystem.generateWeather();
     }
 
     this.renderGrid();
     this.setupCamera();
     this.setupInput();
-    this.createHUD();
-    this.updateHUD();
+
+    // Apply season visuals (bg color + grass tint)
+    this.weatherSystem.applySeasonVisuals();
+
+    // Debug/info text for building clicks
+    const cam = this.cameras.main;
+    this.debugText = this.add.text(15, 58, '', {
+      font: '12px Arial',
+      color: '#ffffff',
+      backgroundColor: '#00000066',
+      padding: { x: 6, y: 2 },
+      wordWrap: { width: cam.width - 200 }
+    }).setScrollFactor(0).setDepth(100);
+
+    // Launch UIScene overlay
+    this.scene.launch('UIScene');
+
+    if (saved) {
+      this.showToast('💾 Spiel geladen!');
+    }
   }
 
   // ─────────── GRID ───────────
@@ -243,126 +265,35 @@ class FarmScene extends Phaser.Scene {
     }
   }
 
-  // ─────────── HUD ───────────
-
-  createHUD() {
-    const cam = this.cameras.main;
-
-    // ─── Obere Statusleiste ───
-    this.hudBg = this.add.rectangle(cam.width / 2, 22, cam.width, 44, 0xFF6B35, 0.9)
-      .setScrollFactor(0).setDepth(100);
-
-    this.hudMoney = this.add.text(15, 10, '', {
-      font: 'bold 16px Arial', color: '#ffffff'
-    }).setScrollFactor(0).setDepth(101);
-
-    this.hudDay = this.add.text(150, 10, '', {
-      font: 'bold 14px Arial', color: '#ffffff'
-    }).setScrollFactor(0).setDepth(101);
-
-    this.hudLevel = this.add.text(260, 10, '', {
-      font: 'bold 14px Arial', color: '#FFE082'
-    }).setScrollFactor(0).setDepth(101);
-
-    this.hudAnimals = this.add.text(360, 10, '', {
-      font: 'bold 14px Arial', color: '#ffffff'
-    }).setScrollFactor(0).setDepth(101);
-
-    this.hudFood = this.add.text(15, 28, '', {
-      font: '11px Arial', color: '#FFE0B2'
-    }).setScrollFactor(0).setDepth(101);
-
-    // ─── "Nächster Tag" Button ───
-    this.nextDayBtn = this.add.text(cam.width - 15, 22, '🌅 Nächster Tag', {
-      font: 'bold 14px Arial',
-      color: '#ffffff',
-      backgroundColor: '#C04010',
-      padding: { x: 12, y: 6 }
-    }).setOrigin(1, 0.5).setScrollFactor(0).setDepth(101)
-      .setInteractive({ useHandCursor: true });
-
-    this.nextDayBtn.on('pointerdown', () => this.nextDay());
-    this.nextDayBtn.on('pointerover', () => this.nextDayBtn.setAlpha(0.85));
-    this.nextDayBtn.on('pointerout', () => this.nextDayBtn.setAlpha(1));
-
-    // ─── Untere Aktions-Leiste ───
-    const btnY = cam.height - 30;
-    const btnStyle = { font: 'bold 12px Arial', color: '#333', backgroundColor: '#ffffffdd', padding: { x: 8, y: 5 } };
-
-    const actions = [
-      { label: '🌿 Füttern',  x: 10,  cb: () => { this.animalSystem.feedAll(); this.updateHUD(); } },
-      { label: '💕 Züchten',  x: 110, cb: () => { this.animalSystem.breedAll(); } },
-      { label: '💰 Babys',    x: 215, cb: () => { this.animalSystem.sellBabies(); this.updateHUD(); } },
-      { label: '💰 Alte',     x: 305, cb: () => { this.animalSystem.sellOld(); this.updateHUD(); } },
-      { label: '📦 Verkauf',  x: 385, cb: () => { this.animalSystem.sellAllProducts(); this.updateHUD(); } },
-      { label: '🛒 Futter',   x: 485, cb: () => { this.economySystem.buyAllFood(); this.updateHUD(); } },
-      { label: '🐾 Tier',     x: 580, cb: () => this.showAnimalShop() },
-    ];
-
-    // Action bar background
-    this.actionBarBg = this.add.rectangle(cam.width / 2, btnY, cam.width, 40, 0x000000, 0.4)
-      .setScrollFactor(0).setDepth(99);
-
-    this.actionBtns = [];
-    for (const a of actions) {
-      const btn = this.add.text(a.x, btnY, a.label, btnStyle)
-        .setOrigin(0, 0.5).setScrollFactor(0).setDepth(101).setInteractive({ useHandCursor: true });
-      btn.on('pointerdown', a.cb);
-      btn.on('pointerover', () => btn.setBackgroundColor('#e0ffe0'));
-      btn.on('pointerout', () => btn.setBackgroundColor('#ffffffdd'));
-      this.actionBtns.push(btn);
-    }
-
-    // ─── Zoom text (moved below HUD bar) ───
-    this.zoomText = this.add.text(cam.width - 15, 48, '', {
-      font: '11px Arial',
-      color: '#aaaaaa',
-      backgroundColor: '#00000044',
-      padding: { x: 4, y: 2 }
-    }).setOrigin(1, 0).setScrollFactor(0).setDepth(100);
-
-    // ─── Debug/info text ───
-    this.debugText = this.add.text(15, 48, '', {
-      font: '12px Arial',
-      color: '#ffffff',
-      backgroundColor: '#00000066',
-      padding: { x: 6, y: 2 },
-      wordWrap: { width: cam.width - 200 }
-    }).setScrollFactor(0).setDepth(100);
-  }
+  // ─────────── HUD (forwarded to UIScene) ───────────
 
   updateHUD() {
-    if (this.hudMoney) this.hudMoney.setText(`💰 ${Math.round(G.money)}€`);
-    if (this.hudDay) this.hudDay.setText(`📅 Tag ${G.day}`);
-    if (this.hudLevel) this.hudLevel.setText(`⭐ Lv.${G.level}`);
-    if (this.hudAnimals) this.hudAnimals.setText(`🐾 ${G.animals.length} Tiere`);
-
-    if (this.hudFood) {
-      const foodStr = Object.entries(G.food).map(([k, v]) => `${FOOD_CONFIG[k]?.emoji || ''} ${v}`).join('  ');
-      const prodEntries = Object.entries(G.products).filter(([k, v]) => v > 0);
-      const prodStr = prodEntries.length > 0
-        ? prodEntries.map(([k, v]) => `${PRODUCT_CONFIG[k]?.emoji || ''} ${v}`).join('  ')
-        : '';
-      this.hudFood.setText(prodStr ? `${foodStr}  │  ${prodStr}` : foodStr);
-    }
-
-    if (this.zoomText) {
-      this.zoomText.setText(`Zoom: ${Math.round(this.cameras.main.zoom * 100)}%`);
-    }
+    const uiScene = this.scene.get('UIScene');
+    if (uiScene && uiScene.updateAll) uiScene.updateAll();
   }
 
   // ─────────── NEXT DAY ───────────
 
   nextDay() {
     G.day++;
-    this.animalSystem.processDailyUpdate();
-    this.updateHUD();
-    this.renderAllTiles();
 
-    // Auto-save
+    // Wetter
+    this.weatherSystem.processNewDay();
+    this.weatherSystem.applySeasonVisuals();
+
+    // Tiere (Produktion mit Wetter-Multiplikator)
+    this.animalSystem.processDailyUpdate();
+
+    // Speichern
     saveGame(this.grid);
 
-    // Visueller Effekt: kurzer Bildschirm-Flash
+    // Render
+    this.renderAllTiles();
+
+    // UI aktualisieren
+    this.updateHUD();
+
+    // Flash-Effekt
     this.cameras.main.flash(200, 255, 200, 100);
   }
 
@@ -392,7 +323,6 @@ class FarmScene extends Phaser.Scene {
       } else {
         cam.zoom = Math.max(0.4, cam.zoom - zoomStep);
       }
-      this.updateHUD();
     });
 
     // ─── Drag to pan ───
@@ -428,7 +358,6 @@ class FarmScene extends Phaser.Scene {
         if (this._lastPinchDist !== null) {
           const delta = dist - this._lastPinchDist;
           cam.zoom = Phaser.Math.Clamp(cam.zoom + delta * 0.005, 0.4, 3.0);
-          this.updateHUD();
         }
         this._lastPinchDist = dist;
       }
@@ -445,12 +374,10 @@ class FarmScene extends Phaser.Scene {
     // Keyboard: +/- for zoom, 0 for reset, Escape to cancel
     this.input.keyboard.on('keydown-PLUS', () => {
       this.cameras.main.zoom = Math.min(3.0, this.cameras.main.zoom + 0.2);
-      this.updateHUD();
     });
 
     this.input.keyboard.on('keydown-MINUS', () => {
       this.cameras.main.zoom = Math.max(0.4, this.cameras.main.zoom - 0.2);
-      this.updateHUD();
     });
 
     this.input.keyboard.on('keydown-ZERO', () => {
@@ -459,7 +386,6 @@ class FarmScene extends Phaser.Scene {
       const centerX = 50 + (this.GRID_COLS * this.TILE_WIDTH) / 2;
       const centerY = 50 + (this.GRID_ROWS * this.TILE_HEIGHT) / 2;
       cam.centerOn(centerX, centerY);
-      this.updateHUD();
     });
 
     this.input.keyboard.on('keydown-ESC', () => {
@@ -474,15 +400,6 @@ class FarmScene extends Phaser.Scene {
         this.buildingSystem.cancelDrag();
         this.showToast('❌ Verschieben abgebrochen');
       }
-    });
-
-    // Gameplay shortcuts
-    this.input.keyboard.on('keydown-SPACE', () => this.nextDay());
-    this.input.keyboard.on('keydown-F', () => { this.animalSystem.feedAll(); this.updateHUD(); });
-    this.input.keyboard.on('keydown-B', () => { this.animalSystem.breedAll(); });
-    this.input.keyboard.on('keydown-S', () => {
-      if (saveGame(this.grid)) this.showToast('💾 Gespeichert!');
-      else this.showToast('❌ Speichern fehlgeschlagen.');
     });
 
     // ─── Long Press for drag & drop ───
@@ -834,32 +751,48 @@ class FarmScene extends Phaser.Scene {
     }
   }
 
-  // ─────────── TOAST ───────────
+  // ─────────── TOAST (stacking, max 3) ───────────
 
   showToast(message) {
     const cam = this.cameras.main;
-    const toast = this.add.text(cam.width / 2, 70, message, {
-      font: 'bold 15px Arial',
+    const yBase = 60;
+    const yOffset = this._toasts.length * 30;
+
+    const toast = this.add.text(cam.width / 2, yBase + yOffset, message, {
+      font: 'bold 14px Arial',
       color: '#ffffff',
       backgroundColor: '#000000cc',
-      padding: { x: 16, y: 8 }
-    }).setOrigin(0.5).setScrollFactor(0).setDepth(300);
+      padding: { x: 14, y: 6 }
+    }).setOrigin(0.5).setScrollFactor(0).setDepth(300).setAlpha(0);
 
+    this._toasts.push(toast);
+
+    // Einblenden
+    this.tweens.add({
+      targets: toast,
+      alpha: 1,
+      y: toast.y - 5,
+      duration: 200,
+    });
+
+    // Ausblenden nach 2.5 Sekunden
     this.tweens.add({
       targets: toast,
       alpha: 0,
-      y: 55,
-      delay: 2000,
-      duration: 500,
-      onComplete: () => toast.destroy()
+      y: toast.y - 20,
+      delay: 2500,
+      duration: 400,
+      onComplete: () => {
+        this._toasts = this._toasts.filter(t => t !== toast);
+        toast.destroy();
+      }
     });
-  }
 
-  // ─────────── SAVE ───────────
-
-  saveGame() {
-    if (saveGame(this.grid)) this.showToast('💾 Gespeichert!');
-    else this.showToast('❌ Speichern fehlgeschlagen.');
+    // Max 3 Toasts
+    if (this._toasts.length > 3) {
+      const old = this._toasts.shift();
+      if (old && old.destroy) old.destroy();
+    }
   }
 
   // ─────────── GAME LOOP ───────────
