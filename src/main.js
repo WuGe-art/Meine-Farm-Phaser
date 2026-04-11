@@ -18,7 +18,8 @@ const config = {
     max: { width: 1920, height: 1200 }
   },
   input: {
-    activePointers: 3
+    activePointers: 3,
+    touch: { target: null },
   },
   scene: [BootScene, MenuScene, FarmScene, UIScene, ShopScene]
 };

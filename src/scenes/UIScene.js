@@ -1,6 +1,7 @@
 /* ══════════════════════════════════════
    UIScene — HUD Overlay
    Läuft parallel zur FarmScene
+   iPad-kompatibel mit Safe Area
    ══════════════════════════════════════ */
 
 class UIScene extends Phaser.Scene {
@@ -101,36 +102,93 @@ class UIScene extends Phaser.Scene {
       this.farmScene.manualSave();
     });
 
-    // ─── UNTERE AKTIONSLEISTE ───
-    this.bottomBar = this.add.rectangle(w / 2, h, w, 54, 0x000000, 0.4).setOrigin(0.5, 1);
+    // ─── UNTERE AKTIONSLEISTE (iPad-safe) ───
+    const safeBottom = 15;
+    const barHeight = 48;
+    const barY = h - safeBottom - barHeight / 2;
+
+    this.bottomBar = this.add.rectangle(w / 2, barY, w, barHeight, 0x000000, 0.5)
+      .setOrigin(0.5, 0.5);
 
     const actions = [
-      { label: '🌿 Füttern',  cb: () => { this.farmScene.animalSystem.feedAll(); this.updateAll(); } },
-      { label: '💕 Züchten',   cb: () => { this.farmScene.animalSystem.breedAll(); } },
-      { label: '💰 Babys',     cb: () => { this.farmScene.animalSystem.sellBabies(); this.updateAll(); } },
-      { label: '💰 Alte',      cb: () => { this.farmScene.animalSystem.sellOld(); this.updateAll(); } },
-      { label: '📦 Verkauf',   cb: () => { this.farmScene.animalSystem.sellAllProducts(); this.updateAll(); } },
-      { label: '🛒 Futter',    cb: () => { showFoodShop(this.farmScene); } },
-      { label: '🐾 Tier',      cb: () => { this.farmScene.showAnimalShop(); } },
-      { label: '📊 Menü',      cb: () => { this.scene.launch('ShopScene', { tab: 'overview' }); } },
+      { label: '🌿', text: 'Füttern',  cb: () => { this.farmScene.animalSystem.feedAll(); this.updateAll(); } },
+      { label: '💕', text: 'Züchten',   cb: () => { this.farmScene.animalSystem.breedAll(); } },
+      { label: '💰', text: 'Babys',     cb: () => { this.farmScene.animalSystem.sellBabies(); this.updateAll(); } },
+      { label: '💰', text: 'Alte',      cb: () => { this.farmScene.animalSystem.sellOld(); this.updateAll(); } },
+      { label: '📦', text: 'Verkauf',   cb: () => { this.farmScene.animalSystem.sellAllProducts(); this.updateAll(); } },
+      { label: '🛒', text: 'Futter',    cb: () => { if (typeof showFoodShop === 'function') showFoodShop(this.farmScene); else this.farmScene.economySystem.buyAllFood(); this.updateAll(); } },
+      { label: '🐾', text: 'Tier',      cb: () => { this.farmScene.showAnimalShop(); } },
+      { label: '📊', text: 'Menü',      cb: () => { this.scene.launch('ShopScene', { tab: 'overview' }); } },
     ];
 
-    const totalBtns = actions.length;
-    const buttonWidth = Math.floor((w - 20) / totalBtns);
-    const btnStartX = 10;
-    const btnBottomY = h - 30;
+    if (w < 700) {
+      // Schmal (iPad Portrait / iPhone) → 2 Reihen à 4 Buttons
+      const doubleBarH = barHeight + 24;
+      this.bottomBar.setSize(w, doubleBarH);
+      this.bottomBar.setY(h - safeBottom - doubleBarH / 2);
 
-    actions.forEach((a, i) => {
-      const btn = this.add.text(btnStartX + i * buttonWidth, btnBottomY, a.label, {
-        font: 'bold 11px Arial', color: '#333',
-        backgroundColor: '#ffffffdd', padding: { x: 4, y: 6 },
-        fixedWidth: buttonWidth - 6,
-        align: 'center'
-      }).setInteractive({ useHandCursor: true });
-      btn.on('pointerdown', a.cb);
-      btn.on('pointerover', () => btn.setBackgroundColor('#e0ffe0'));
-      btn.on('pointerout', () => btn.setBackgroundColor('#ffffffdd'));
-    });
+      const row1 = actions.slice(0, 4);
+      const row2 = actions.slice(4);
+      const rowSpacing = w / 4;
+      const row1Y = h - safeBottom - doubleBarH + 16;
+      const row2Y = row1Y + 28;
+
+      row1.forEach((a, i) => {
+        const bx = rowSpacing / 2 + i * rowSpacing;
+        this.add.text(bx, row1Y, `${a.label} ${a.text}`, {
+          font: 'bold 11px Arial', color: '#fff'
+        }).setOrigin(0.5);
+        const hit = this.add.rectangle(bx, row1Y, rowSpacing - 2, 26, 0xffffff, 0.001)
+          .setInteractive({ useHandCursor: true });
+        hit.on('pointerdown', () => {
+          hit.setFillStyle(0xffffff, 0.2);
+          this.time.delayedCall(150, () => hit.setFillStyle(0xffffff, 0.001));
+          a.cb();
+        });
+      });
+
+      row2.forEach((a, i) => {
+        const bx = rowSpacing / 2 + i * rowSpacing;
+        this.add.text(bx, row2Y, `${a.label} ${a.text}`, {
+          font: 'bold 11px Arial', color: '#fff'
+        }).setOrigin(0.5);
+        const hit = this.add.rectangle(bx, row2Y, rowSpacing - 2, 26, 0xffffff, 0.001)
+          .setInteractive({ useHandCursor: true });
+        hit.on('pointerdown', () => {
+          hit.setFillStyle(0xffffff, 0.2);
+          this.time.delayedCall(150, () => hit.setFillStyle(0xffffff, 0.001));
+          a.cb();
+        });
+      });
+    } else {
+      // Breit genug → 1 Reihe mit Emoji + Text
+      const btnCount = actions.length;
+      const btnSpacing = w / btnCount;
+
+      actions.forEach((a, i) => {
+        const bx = btnSpacing / 2 + i * btnSpacing;
+
+        // Emoji oben
+        this.add.text(bx, barY - 8, a.label, {
+          font: '18px Arial'
+        }).setOrigin(0.5);
+
+        // Text unten
+        this.add.text(bx, barY + 10, a.text, {
+          font: 'bold 9px Arial', color: '#ffffff'
+        }).setOrigin(0.5);
+
+        // Klickbare Fläche (fast unsichtbar, über Emoji + Text)
+        const hitArea = this.add.rectangle(bx, barY, btnSpacing - 2, barHeight, 0xffffff, 0.001)
+          .setInteractive({ useHandCursor: true });
+
+        hitArea.on('pointerdown', () => {
+          hitArea.setFillStyle(0xffffff, 0.2);
+          this.time.delayedCall(150, () => hitArea.setFillStyle(0xffffff, 0.001));
+          a.cb();
+        });
+      });
+    }
 
     // ─── ZOOM CONTROLS (oben links, unter Statusleiste) ───
     const zoomY = 58;
@@ -164,21 +222,23 @@ class UIScene extends Phaser.Scene {
       cam.centerOn(centerX, centerY);
     });
 
-    // ─── KEYBOARD SHORTCUTS ───
-    this.input.keyboard.on('keydown-SPACE', () => {
-      this.farmScene.nextDay();
-      this.updateAll();
-    });
-    this.input.keyboard.on('keydown-F', () => {
-      this.farmScene.animalSystem.feedAll();
-      this.updateAll();
-    });
-    this.input.keyboard.on('keydown-B', () => {
-      this.farmScene.animalSystem.breedAll();
-    });
-    this.input.keyboard.on('keydown-S', () => {
-      this.farmScene.manualSave();
-    });
+    // ─── KEYBOARD SHORTCUTS (nur Desktop) ───
+    if (this.input.keyboard) {
+      this.input.keyboard.on('keydown-SPACE', () => {
+        this.farmScene.nextDay();
+        this.updateAll();
+      });
+      this.input.keyboard.on('keydown-F', () => {
+        this.farmScene.animalSystem.feedAll();
+        this.updateAll();
+      });
+      this.input.keyboard.on('keydown-B', () => {
+        this.farmScene.animalSystem.breedAll();
+      });
+      this.input.keyboard.on('keydown-S', () => {
+        this.farmScene.manualSave();
+      });
+    }
 
     // Initial Update
     this.updateAll();
