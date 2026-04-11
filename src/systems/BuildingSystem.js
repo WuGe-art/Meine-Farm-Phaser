@@ -52,63 +52,85 @@ class BuildingSystem {
 
     this.scene.showToast(`✅ ${config.name} gebaut!`);
 
-    // Auto-redistribute overcrowded animals into new stall
+    // Auto-redistribute overcrowded animals
     if (config.cap > 0 && config.types.length > 0 && !cell.building.constructing) {
-      this.redistributeAnimals(cell.building, config);
+      this.balanceAllStalls();
     }
 
     return true;
   }
 
-  // ─── Auto-Umzug bei Überbelegung ───
-  redistributeAnimals(newBuilding, newConfig) {
-    const acceptedTypes = newConfig.types;
-    const newCap = newConfig.cap;
-    let moved = 0;
+  // ─── Tiere automatisch umverteilen bei Überbelegung ───
+  // Scannt ALLE Ställe. Verschiebt überzählige Tiere in freie Ställe desselben Tiertyps.
+  // Wird aufgerufen: nach Bau eines neuen Stalls UND täglich nach Geburten.
+  balanceAllStalls() {
+    let totalMoved = 0;
     const movedTypes = {};
 
-    // Find all other buildings of the same type(s) that are overcrowded
+    // 1. Collect all stalls grouped by animal type
+    const stallsByType = {}; // { 'huhn': [{ building, config, cell }, ...], ... }
     for (let r = 0; r < this.scene.GRID_ROWS; r++) {
       for (let c = 0; c < this.scene.GRID_COLS; c++) {
         const cell = this.scene.grid[r][c];
-        if (!cell.building || cell.building.id === newBuilding.id) continue;
-        const otherConfig = BUILDING_CONFIG[cell.building.key];
-        if (!otherConfig || otherConfig.cap <= 0) continue;
+        if (!cell.building || cell.building.constructing) continue;
+        const cfg = BUILDING_CONFIG[cell.building.key];
+        if (!cfg || cfg.cap <= 0 || cfg.isRiding) continue;
+        for (const type of cfg.types) {
+          if (!stallsByType[type]) stallsByType[type] = [];
+          stallsByType[type].push({ building: cell.building, config: cfg, cell });
+        }
+      }
+    }
 
-        // Check if this building holds animals of the same type
-        const sharedTypes = otherConfig.types.filter(t => acceptedTypes.includes(t));
-        if (sharedTypes.length === 0) continue;
+    // 2. For each animal type, find overcrowded stalls and move excess to stalls with free slots
+    for (const [animalType, stalls] of Object.entries(stallsByType)) {
+      // Find overcrowded stalls and stalls with free slots
+      const overcrowded = [];
+      const withSpace = [];
 
-        const otherAnimals = G.animals.filter(a => a.buildingId === cell.building.id);
-        const overflow = otherAnimals.length - otherConfig.cap;
-        if (overflow <= 0) continue;
+      for (const s of stalls) {
+        const count = G.animals.filter(a => a.buildingId === s.building.id).length;
+        if (count > s.config.cap) {
+          overcrowded.push({ ...s, count, overflow: count - s.config.cap });
+        } else if (count < s.config.cap) {
+          withSpace.push({ ...s, count, freeSlots: s.config.cap - count });
+        }
+      }
 
-        // Move overflow animals to new building
-        const newCurrentCount = G.animals.filter(a => a.buildingId === newBuilding.id).length;
-        const newFreeSlots = newCap - newCurrentCount;
-        if (newFreeSlots <= 0) break;
+      if (overcrowded.length === 0 || withSpace.length === 0) continue;
 
-        const toMove = Math.min(overflow, newFreeSlots);
-        // Pick the last N animals (newest) to move
-        const candidates = otherAnimals.slice(-toMove);
+      // Move animals from overcrowded to stalls with space
+      for (const over of overcrowded) {
+        if (over.overflow <= 0) continue;
+        const animalsInBuilding = G.animals.filter(a => a.buildingId === over.building.id);
+        // Move newest animals first (last in list)
+        const candidates = animalsInBuilding.slice(-over.overflow);
 
         for (const animal of candidates) {
-          // Move from old building to new
-          cell.building.animals = cell.building.animals.filter(id => id !== animal.id);
-          animal.buildingId = newBuilding.id;
-          newBuilding.animals.push(animal.id);
-          moved++;
+          // Find a stall with space
+          const target = withSpace.find(s => s.freeSlots > 0);
+          if (!target) break;
+
+          // Move animal
+          over.building.animals = over.building.animals.filter(id => id !== animal.id);
+          animal.buildingId = target.building.id;
+          target.building.animals.push(animal.id);
+          target.freeSlots--;
+          over.overflow--;
+          totalMoved++;
+
           const typeName = ANIMAL_CONFIG[animal.type]?.plural || animal.type;
           movedTypes[typeName] = (movedTypes[typeName] || 0) + 1;
         }
       }
     }
 
-    if (moved > 0) {
+    if (totalMoved > 0) {
       const moveDesc = Object.entries(movedTypes).map(([name, count]) => `${count} ${name}`).join(', ');
-      this.scene.showToast(`🐾 ${moveDesc} in neuen Stall umgezogen!`);
+      this.scene.showToast(`🐾 ${moveDesc} umgezogen!`);
       this.scene.renderAllTiles();
     }
+    return totalMoved;
   }
 
   // ─── Drag & Drop Verschieben ───

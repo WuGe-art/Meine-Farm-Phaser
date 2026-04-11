@@ -2059,6 +2059,9 @@ class FarmScene extends Phaser.Scene {
       // Tiere (Produktion mit Wetter-Multiplikator)
       this.animalSystem.processDailyUpdate();
 
+      // Überbelegte Ställe ausgleichen (nach Geburten)
+      this.buildingSystem.balanceAllStalls();
+
       // Familie deaktiviert
       // this.familySystem.processDaily();
 

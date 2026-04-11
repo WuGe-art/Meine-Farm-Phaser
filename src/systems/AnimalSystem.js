@@ -385,6 +385,10 @@ class AnimalSystem {
             cell.building.buildDaysLeft = 0;
             const bc = BUILDING_CONFIG[cell.building.key];
             this.scene.showToast(`🏗️ ${bc.name} fertig!`);
+            // Tiere umverteilen wenn neuer Stall fertig
+            if (bc.cap > 0 && bc.types.length > 0) {
+              this.scene.buildingSystem.balanceAllStalls();
+            }
           }
         }
       }

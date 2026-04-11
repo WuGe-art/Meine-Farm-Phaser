@@ -19,19 +19,58 @@ const ANIMAL_CONFIG = {
 };
 
 const ANIMAL_NAMES = {
-  huhn:      { m:['Hugo','Karl','Fritz','Max','Rudi'],           f:['Piepsi','Goldie','Hilde','Berta','Frieda'] },
-  hund:      { m:['Bello','Rex','Buddy','Bruno','Strolch'],      f:['Laika','Bella','Daisy','Lady','Lassie'] },
-  kaninchen: { m:['Hopsi','Mümmel','Klopfer','Wuschel','Flocki'],f:['Hoppel','Flöckchen','Schnuffi','Lotti','Brownie'] },
-  schwein:   { m:['Oink','Willi','Grunzi','Boris','Rüssel'],     f:['Pinky','Rosie','Trixi','Borsty','Muddy'] },
-  kuh:       { m:['Ferdinand','Bruno','Karl','Max','Rudi'],       f:['Berta','Lotte','Mimi','Rosa','Emma'] },
-  esel:      { m:['Iaaah','Beppo','Balduin','Störri','Grauchen'],f:['Greta','Lola','Mimi','Grazie','Penny'] },
-  schaf:     { m:['Willi','Flauschi','Wolfi','Merino','Bock'],    f:['Wolly','Lampi','Softi','Knuddel','Flocki'] },
-  pferd:     { m:['Blitz','Sturm','Nero','Donner','Zeus'],        f:['Bella','Luna','Wolke','Stella','Aurora'] },
-  ziege:     { m:['Stinki','Klaus','Mecki','Zorro','Bock'],       f:['Greta','Heidi','Hanni','Nanni','Zicke'] },
-  lama:      { m:['Lorenzo','Pablo','Spucki','Diego','Andes'],    f:['Luna','Carmela','Paloma','Sierra','Inca'] },
-  katze:     { m:['Felix','Tiger','Leo','Oskar','Whiskers'],      f:['Mimi','Luna','Mauzi','Perle','Schnurri'] },
-  alpaka:    { m:['Flausch','Paco','Cusco','Wolki','Sancho'],     f:['Finja','Mochi','Nala','Fluffie','Alpina'] },
-  pinguin:   { m:['Pingo','Tux','Frosty','Waddle','Eismann'],     f:['Polari','Frosti','Icy','Snowy','Perla'] },
+  huhn: {
+    m:['Hugo','Karl','Fritz','Max','Rudi','Gockel','Hahn','Kiki','Koko','Erwin','Gustav','Helmut','Otto','Werner','Siggi','Alois','Theo','Fiete','Hansi','Pepe','Gacker','Kikeriki','Seppl','Waldo','Ewald'],
+    f:['Piepsi','Goldie','Hilde','Berta','Frieda','Gerda','Trude','Erna','Helga','Klara','Rosi','Liesel','Gundel','Elfriede','Magda','Anneliese','Dörte','Brunhilde','Hedwig','Gertrud','Luise','Marga','Ilse','Ursel','Hannelore']
+  },
+  hund: {
+    m:['Bello','Rex','Buddy','Bruno','Strolch','Hasso','Waldi','Fido','Pluto','Baron','Cäsar','Django','Rocky','Max','Lump','Prinz','Tiger','Wotan','Arko','Floki','Sammy','Oskar','Jack','Spike','Thor'],
+    f:['Laika','Bella','Daisy','Lady','Lassie','Luna','Susi','Hexe','Nala','Sheba','Cleo','Greta','Hera','Kira','Mona','Roxy','Stella','Wilma','Zara','Abby','Frieda','Heidi','Alma','Nelli','Sissi']
+  },
+  kaninchen: {
+    m:['Hopsi','Mümmel','Klopfer','Wuschel','Flocki','Stupsi','Löffel','Puschel','Flitzer','Krümel','Nager','Rammler','Schnüffel','Hops','Bunny','Pepper','Nougat','Mokka','Cookie','Brownie','Muffin','Caramel','Schoko','Hasbert','Knopf'],
+    f:['Hoppel','Flöckchen','Schnuffi','Lotti','Brownie','Miffy','Lilly','Mümmelchen','Schneeflöckchen','Daisy','Cinnamon','Rosie','Pünktchen','Schneeflocke','Honey','Mopsi','Perle','Nelly','Flocke','Bonnie','Maple','Hazel','Willow','Cocoa','Praline']
+  },
+  schwein: {
+    m:['Oink','Willi','Grunzi','Boris','Rüssel','Porky','Babe','Trüffel','Schwarte','Specki','Ferkel','Schnüffel','Rudi','Piggy','Quiek','Knorzi','Schnitzel','Wutz','Borsti','Dickerchen','Eber','Pummel','Knödel','Kurti','Schinki'],
+    f:['Pinky','Rosie','Trixi','Borsty','Muddy','Peppa','Schnecki','Trudi','Wilma','Ferkelchen','Grunzli','Miss Piggy','Rüsselchen','Susi','Dorothea','Lulu','Mampfi','Nelli','Fritzi','Gertrude','Brunhilde','Wutzeline','Bärbel','Heidi','Röschen']
+  },
+  kuh: {
+    m:['Ferdinand','Bruno','Karl','Max','Rudi','Bulle','Stier','Oskar','Fridolin','Herkules','Samson','Brumm','Flecki','Beppo','Heinrich','Gustav','Moritz','Sepp','Hannes','Xaver','Alois','Kaspar','Wastl','Zenzi','Bartl'],
+    f:['Berta','Lotte','Mimi','Rosa','Emma','Elsa','Alma','Flora','Liesel','Margot','Gundi','Edeltraut','Adelheid','Milka','Daisy','Anni','Zenzi','Burgl','Vroni','Resi','Senta','Monika','Gretel','Kathi','Heidi']
+  },
+  esel: {
+    m:['Iaaah','Beppo','Balduin','Störri','Grauchen','Esel','Pedro','Sancho','Benjamin','Fridolin','Langöhrchen','Murri','Stubbs','Kasper','Trottel','Romeo','Basil','Charlie','Murphy','Theo','Anton','Pauli','Moritz','Alfons','Pepe'],
+    f:['Greta','Lola','Mimi','Grazie','Penny','Rosalinde','Dolly','Esmeralda','Fanny','Griselda','Mathilde','Scheherazade','Bella','Sissi','Hermine','Pauline','Auguste','Frieda','Karoline','Amelie','Josephine','Ottilie','Luise','Henriette','Babette']
+  },
+  schaf: {
+    m:['Willi','Flauschi','Wolfi','Merino','Bock','Shaun','Schäfchen','Wolli','Böckchen','Locki','Mäh','Schnucki','Lamm','Flecki','Balu','Benno','Knuddel','Moppi','Teddi','Schaf','Kuschel','Plüschi','Bommel','Socke','Poldi'],
+    f:['Wolly','Lampi','Softi','Knuddel','Flocki','Dolly','Molly','Flöckchen','Wölkchen','Schneeflocke','Locke','Mähli','Schäfin','Wolle','Bärbel','Elfie','Heidi','Margot','Trudel','Uschi','Susi','Puschel','Wanda','Minna','Liesel']
+  },
+  pferd: {
+    m:['Blitz','Sturm','Nero','Donner','Zeus','Tornado','Shadow','Falcon','Spirit','Apollo','Odin','Hengst','Mustang','Rebel','Thunder','Fury','Arrow','Comet','Titan','Eclipse','Sultan','Gatsby','Lancelot','Merlin','Pegasus'],
+    f:['Bella','Luna','Wolke','Stella','Aurora','Galopp','Sunny','Stute','Starlight','Destiny','Grace','Misty','Ginger','Sahara','Cleo','Harmony','Jewel','Lara','Mystique','Nova','Artemis','Calypso','Diva','Elvira','Felina']
+  },
+  ziege: {
+    m:['Stinki','Klaus','Mecki','Zorro','Bock','Rambo','Hektor','Zottel','Geißbock','Kalle','Casanova','Dieter','Erwin','Frechdachs','Grummel','Hennes','Isidor','Jupp','Knorr','Leopold','Moppel','Norbert','Oswald','Quentin','Racker'],
+    f:['Greta','Heidi','Hanni','Nanni','Zicke','Gerda','Mechthild','Anneliese','Bärbel','Dörte','Elfriede','Frieda','Gitta','Helma','Irmgard','Jutta','Klothilde','Lieselotte','Margit','Nora','Ottilie','Paula','Resi','Signe','Trude']
+  },
+  lama: {
+    m:['Lorenzo','Pablo','Spucki','Diego','Andes','Cusco','Machu','Pedro','Carlos','Ernesto','Felipe','Gonzalo','Hector','Ignacio','Julio','Kuzco','Luis','Manuel','Nacho','Oscar','Paco','Quito','Rafael','Santiago','Tiago'],
+    f:['Luna','Carmela','Paloma','Sierra','Inca','Alma','Bonita','Dolores','Estrella','Frida','Gloria','Hermosa','Isabella','Juanita','Katarina','Luciana','Marisol','Nuria','Olivia','Pilar','Querida','Rosa','Soledad','Teresa','Valentina']
+  },
+  katze: {
+    m:['Felix','Tiger','Leo','Oskar','Whiskers','Garfield','Tom','Simba','Salem','Boris','Moritz','Findus','Milo','Gizmo','Shadow','Merlin','Socke','Sammy','Blacky','Mohrle','Charlie','Dante','Elvis','Fuzzy','Hobbes'],
+    f:['Mimi','Luna','Mauzi','Perle','Schnurri','Kitty','Nala','Cleo','Susi','Miezi','Minki','Isis','Bella','Daisy','Feli','Gina','Hexe','Ivy','Jasmin','Kiara','Lilli','Molly','Nelly','Olivia','Pandora']
+  },
+  alpaka: {
+    m:['Flausch','Paco','Cusco','Wolki','Sancho','Alfredo','Bruno','Chico','Domingo','Eduardo','Fernando','Guapo','Hugo','Inti','Joaquin','Kuschel','Llamo','Marco','Nico','Orlando','Plüsch','Quinn','Ramon','Silvio','Teo'],
+    f:['Finja','Mochi','Nala','Fluffie','Alpina','Amira','Bonita','Camila','Dulce','Elena','Florencia','Graciela','Helena','Imelda','Jacinta','Kiana','Lela','Mariposa','Nieve','Oriana','Perla','Querida','Rosalina','Selena','Tatiana']
+  },
+  pinguin: {
+    m:['Pingo','Tux','Frosty','Waddle','Eismann','Skipper','Kowalski','Rico','Private','Happy','Mumble','Tapper','Lovelace','Norbert','Scooter','Eisberg','Flipper','Gletscher','Iglu','Kälte','Polaris','Schneemann','Torpedo','Udo','Viktor'],
+    f:['Polari','Frosti','Icy','Snowy','Perla','Gloria','Aurora','Bianca','Crystal','Elsa','Fjella','Glacie','Helene','Iris','Jökla','Kirsche','Lavinia','Misty','Nixe','Opal','Polara','Questa','Reina','Stella','Tundra']
+  },
 };
 
 const FOOD_CONFIG = {
