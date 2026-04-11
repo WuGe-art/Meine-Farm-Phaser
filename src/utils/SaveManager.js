@@ -174,6 +174,7 @@ class SaveManager {
       if (!cell) return null;
       return {
         type: cell.type || 'empty',
+        landType: cell.landType || 'gras',
         building: cell.building ? {
           key: cell.building.key,
           id: cell.building.id,
@@ -190,9 +191,10 @@ class SaveManager {
   static deserializeGrid(savedGrid) {
     if (!savedGrid) return null;
     return savedGrid.map(row => row.map(cell => {
-      if (!cell) return { type: 'empty', building: null, sprites: {}, baseTile: null };
+      if (!cell) return { type: 'empty', building: null, landType: 'gras', sprites: {}, baseTile: null };
       return {
         type: cell.type || 'empty',
+        landType: cell.landType || 'gras',
         building: cell.building ? { ...cell.building } : null,
         sprites: {},
         baseTile: null,

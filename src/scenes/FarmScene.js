@@ -1257,8 +1257,8 @@ function drawFarmhouseGraphic(scene, level, cx, cy, w, h) {
 class FarmScene extends Phaser.Scene {
   constructor() {
     super('FarmScene');
-    this.GRID_COLS = 8;
-    this.GRID_ROWS = 6;
+    this.GRID_COLS = 12;
+    this.GRID_ROWS = 8;
     this.TILE_WIDTH = 128;
     this.TILE_HEIGHT = 128;
     this.grid = [];
@@ -1297,11 +1297,13 @@ class FarmScene extends Phaser.Scene {
     } else if (data && data.fromSave && G._savedGrid) {
       // Geladenes Spiel — Grid aus Save
       this.grid = SaveManager.deserializeGrid(G._savedGrid);
+      this.padGridToSize();
       G._savedGrid = null;
       isLoaded = true;
     } else if (G._savedGrid) {
       // Fallback: savedGrid vorhanden ohne fromSave flag
       this.grid = SaveManager.deserializeGrid(G._savedGrid);
+      this.padGridToSize();
       G._savedGrid = null;
       isLoaded = true;
     } else {
@@ -1368,25 +1370,50 @@ class FarmScene extends Phaser.Scene {
     for (let row = 0; row < this.GRID_ROWS; row++) {
       this.grid[row] = [];
       for (let col = 0; col < this.GRID_COLS; col++) {
+        // Innere 8×6 Felder (row 1-6, col 2-9) = freigeschaltet
+        const isInner = row >= 1 && row <= 6 && col >= 2 && col <= 9;
         this.grid[row][col] = {
-          type: 'empty',
+          type: isInner ? 'empty' : 'locked',
           building: null,
+          landType: isInner ? 'gras' : null,
           sprites: {},
           baseTile: null,
         };
       }
     }
 
-    // Farmhaus (1x1)
-    this.grid[1][1].type = 'building';
-    this.grid[1][1].building = { key: 'farmhouse', id: 'farmhouse_1', animals: [], constructing: false, buildDaysLeft: 0 };
+    // Farmhaus (1x1) — in der inneren Fläche
+    this.grid[2][4].type = 'building';
+    this.grid[2][4].building = { key: 'farmhouse', id: 'farmhouse_1', animals: [], constructing: false, buildDaysLeft: 0 };
+    this.grid[2][4].landType = 'gras';
 
     // Start-Ställe (leer)
-    this.grid[1][3].type = 'building';
-    this.grid[1][3].building = { key: 'huehnerstall', id: 'bldg_1', animals: [], constructing: false, buildDaysLeft: 0 };
+    this.grid[2][6].type = 'building';
+    this.grid[2][6].building = { key: 'huehnerstall', id: 'bldg_1', animals: [], constructing: false, buildDaysLeft: 0 };
+    this.grid[2][6].landType = 'gras';
 
-    this.grid[3][1].type = 'building';
-    this.grid[3][1].building = { key: 'hundehuette', id: 'bldg_2', animals: [], constructing: false, buildDaysLeft: 0 };
+    this.grid[4][4].type = 'building';
+    this.grid[4][4].building = { key: 'hundehuette', id: 'bldg_2', animals: [], constructing: false, buildDaysLeft: 0 };
+    this.grid[4][4].landType = 'gras';
+  }
+
+  // Pad a loaded grid (possibly smaller) to current GRID_ROWS × GRID_COLS
+  padGridToSize() {
+    while (this.grid.length < this.GRID_ROWS) {
+      this.grid.push([]);
+    }
+    for (let row = 0; row < this.GRID_ROWS; row++) {
+      if (!this.grid[row]) this.grid[row] = [];
+      while (this.grid[row].length < this.GRID_COLS) {
+        this.grid[row].push({
+          type: 'locked',
+          building: null,
+          landType: null,
+          sprites: {},
+          baseTile: null,
+        });
+      }
+    }
   }
 
   renderGrid() {
@@ -1404,13 +1431,44 @@ class FarmScene extends Phaser.Scene {
         const cy = y + this.TILE_HEIGHT / 2;
         const cell = this.grid[row][col];
 
-        // ─── Base grass tile ───
-        const colorIdx = (row * 3 + col * 7) % grassColors.length;
+        if (cell.type === 'locked') {
+          // ─── Locked tile ───
+          const lockedTile = this.add.rectangle(cx, cy,
+            this.TILE_WIDTH - 4, this.TILE_HEIGHT - 4,
+            0x555555, 0.5
+          );
+          lockedTile.setStrokeStyle(1, 0x444444);
+          lockedTile.setInteractive({ useHandCursor: true });
+          const capturedRow = row, capturedCol = col;
+          lockedTile.on('pointerdown', () => {
+            if (this._didPan) return;
+            this.showLandBuyMenu(capturedRow, capturedCol);
+          });
+          cell.baseTile = lockedTile;
+
+          const lock = this.add.text(cx, cy, '🔒', {
+            font: '16px Arial'
+          }).setOrigin(0.5).setAlpha(0.5);
+          cell.sprites.lock = lock;
+          continue;
+        }
+
+        // ─── Base tile — color by landType ───
+        const landType = cell.landType || 'gras';
+        const landCfg = LAND_CONFIG[landType];
+        let tileColor;
+        if (landCfg && landType !== 'gras') {
+          tileColor = landCfg.color;
+        } else {
+          const colorIdx = (row * 3 + col * 7) % grassColors.length;
+          tileColor = grassColors[colorIdx];
+        }
+
         const tile = this.add.rectangle(cx, cy,
           this.TILE_WIDTH - 4, this.TILE_HEIGHT - 4,
-          grassColors[colorIdx]
+          tileColor
         );
-        tile.setStrokeStyle(2, 0x5AA55D);
+        tile.setStrokeStyle(2, landCfg && landType !== 'gras' ? 0x444444 : 0x5AA55D);
         tile.setInteractive({ useHandCursor: true });
 
         tile.on('pointerdown', () => this.onTileClick(row, col));
@@ -1484,15 +1542,33 @@ class FarmScene extends Phaser.Scene {
     const centerX = x + this.TILE_WIDTH / 2;
     const centerY = y + this.TILE_HEIGHT / 2;
 
-    if (cell.type === 'empty') {
-      // Subtle grass decoration on some empty tiles
-      const seed = (row * 13 + col * 7) % 10;
-      if (seed < 4) {
-        const decorEmojis = ['🌿', '🌱', '🍀'];
-        const emoji = decorEmojis[seed % decorEmojis.length];
-        cell.sprites.decor = this.add.text(centerX, centerY, emoji, {
-          font: '20px Arial'
-        }).setOrigin(0.5).setAlpha(0.3);
+    if (cell.type === 'locked') {
+      return; // Locked tiles rendered in renderGrid
+
+    } else if (cell.type === 'empty') {
+      const landType = cell.landType || 'gras';
+      const landCfg = LAND_CONFIG[landType];
+
+      if (landType !== 'gras' && landCfg) {
+        // Land-Typ Deko-Emoji
+        cell.sprites.landDeco = this.add.text(centerX, centerY, landCfg.emoji, {
+          font: '28px Arial'
+        }).setOrigin(0.5).setAlpha(0.6);
+
+        // Label
+        cell.sprites.landLabel = this.add.text(centerX, y + this.TILE_HEIGHT - 8, landCfg.name, {
+          font: '9px Arial', color: '#fff', backgroundColor: '#00000066', padding: { x: 2, y: 1 }
+        }).setOrigin(0.5);
+      } else {
+        // Grass decoration
+        const seed = (row * 13 + col * 7) % 10;
+        if (seed < 4) {
+          const decorEmojis = ['🌿', '🌱', '🍀'];
+          const emoji = decorEmojis[seed % decorEmojis.length];
+          cell.sprites.decor = this.add.text(centerX, centerY, emoji, {
+            font: '20px Arial'
+          }).setOrigin(0.5).setAlpha(0.3);
+        }
       }
 
     } else if (cell.type === 'farmhouse') {
@@ -1655,10 +1731,11 @@ class FarmScene extends Phaser.Scene {
       // Forschung
       this.researchSystem.processDaily();
 
-      // Hofladen & Café & Forschungs-Einnahmen
+      // Hofladen & Café & Forschungs- & Land-Einnahmen
       this.economySystem.processHofladen();
       this.economySystem.processCafe();
       this.economySystem.processResearchIncome();
+      this.processLandIncome();
 
       // Aufträge nachfüllen
       this.orderSystem.generateOrders();
@@ -1958,7 +2035,10 @@ class FarmScene extends Phaser.Scene {
       });
     }
 
-    if (cell.type === 'empty') {
+    if (cell.type === 'locked') {
+      this.showLandBuyMenu(row, col);
+      return;
+    } else if (cell.type === 'empty') {
       // Leeres Feld → Bau-Menü
       this.showBuildMenu(row, col);
     } else if (cell.type === 'farmhouse') {
@@ -2071,6 +2151,183 @@ class FarmScene extends Phaser.Scene {
     items.forEach(o => o.destroy());
     cancelBtn.destroy();
     this.buildMenu = null;
+  }
+
+  // ─────────── LAND BUY MENU ───────────
+
+  showLandBuyMenu(row, col) {
+    const cam = this.cameras.main;
+    const w = cam.width, h = cam.height;
+
+    if (this._landMenu) this._landMenu.forEach(it => it.destroy());
+    const items = [];
+
+    const overlay = this.add.rectangle(w / 2, h / 2, w, h, 0x000000, 0.5)
+      .setScrollFactor(0).setDepth(200).setInteractive();
+    overlay.on('pointerdown', () => { items.forEach(it => it.destroy()); this._landMenu = null; });
+    items.push(overlay);
+
+    const pw = 350, ph = 420;
+    const panel = this.add.rectangle(w / 2, h / 2, pw, ph, 0xffffff, 0.95)
+      .setScrollFactor(0).setDepth(201).setStrokeStyle(3, 0x24a56a);
+    items.push(panel);
+
+    const title = this.add.text(w / 2, h / 2 - ph / 2 + 20, '🗺️ Land kaufen', {
+      font: 'bold 18px Arial', color: '#333'
+    }).setOrigin(0.5).setScrollFactor(0).setDepth(202);
+    items.push(title);
+
+    let yPos = h / 2 - ph / 2 + 55;
+
+    for (const [key, land] of Object.entries(LAND_CONFIG)) {
+      if (yPos > h / 2 + ph / 2 - 40) break;
+
+      if (G.level < land.minLevel) {
+        const locked = this.add.text(w / 2 - pw / 2 + 15, yPos,
+          `🔒 ${land.emoji} ${land.name} — ab Level ${land.minLevel}`, {
+          font: '12px Arial', color: '#aaa'
+        }).setScrollFactor(0).setDepth(202);
+        items.push(locked);
+        yPos += 22;
+        continue;
+      }
+
+      if (land.requires) {
+        const hasPre = this.gridHasBuilding(land.requires);
+        if (!hasPre) {
+          const req = this.add.text(w / 2 - pw / 2 + 15, yPos,
+            `⚠️ ${land.emoji} ${land.name} — braucht ${BUILDING_CONFIG[land.requires]?.name || land.requires}`, {
+            font: '12px Arial', color: '#FF6B35'
+          }).setScrollFactor(0).setDepth(202);
+          items.push(req);
+          yPos += 22;
+          continue;
+        }
+      }
+
+      const canAfford = G.money >= land.price;
+      const capturedKey = key;
+
+      const btn = this.add.text(w / 2 - pw / 2 + 15, yPos,
+        `${land.emoji} ${land.name} — ${land.price}€`, {
+        font: '13px Arial', color: '#fff',
+        backgroundColor: canAfford ? '#24a56a' : '#aaa',
+        padding: { x: 8, y: 3 }
+      }).setScrollFactor(0).setDepth(202).setInteractive({ useHandCursor: true });
+      items.push(btn);
+
+      const desc = this.add.text(w / 2 - pw / 2 + 15, yPos + 22, land.desc, {
+        font: '10px Arial', color: '#888'
+      }).setScrollFactor(0).setDepth(202);
+      items.push(desc);
+
+      btn.on('pointerdown', () => {
+        if (G.money < LAND_CONFIG[capturedKey].price) { this.showToast('💸 Nicht genug Geld!'); return; }
+        G.money -= LAND_CONFIG[capturedKey].price;
+        G.xp += LAND_CONFIG[capturedKey].price;
+        this.grid[row][col].type = 'empty';
+        this.grid[row][col].landType = capturedKey;
+        items.forEach(it => it.destroy());
+        this._landMenu = null;
+        // Re-render the tile (need to recreate baseTile since it was a locked tile)
+        if (this.grid[row][col].baseTile) this.grid[row][col].baseTile.destroy();
+        this.grid[row][col].baseTile = null;
+        this.renderUnlockedTile(row, col);
+        this.showToast(`🗺️ ${LAND_CONFIG[capturedKey].name} gekauft!`);
+        const uiScene = this.scene.get('UIScene');
+        if (uiScene) uiScene.updateAll();
+      });
+
+      yPos += 38;
+    }
+
+    const closeBtn = this.add.text(w / 2, h / 2 + ph / 2 - 20, '❌ Schließen', {
+      font: '13px Arial', color: '#E74C3C'
+    }).setOrigin(0.5).setScrollFactor(0).setDepth(202).setInteractive({ useHandCursor: true });
+    closeBtn.on('pointerdown', () => { items.forEach(it => it.destroy()); this._landMenu = null; });
+    items.push(closeBtn);
+
+    this._landMenu = items;
+  }
+
+  // Re-create base tile after unlocking a locked cell
+  renderUnlockedTile(row, col) {
+    const offsetX = 50;
+    const offsetY = 50;
+    const x = offsetX + col * this.TILE_WIDTH;
+    const y = offsetY + row * this.TILE_HEIGHT;
+    const cx = x + this.TILE_WIDTH / 2;
+    const cy = y + this.TILE_HEIGHT / 2;
+    const cell = this.grid[row][col];
+
+    // Destroy old sprites (lock icon etc.)
+    if (cell.sprites) {
+      Object.values(cell.sprites).forEach(s => { if (s && s.destroy) s.destroy(); });
+    }
+    cell.sprites = {};
+
+    const landType = cell.landType || 'gras';
+    const landCfg = LAND_CONFIG[landType];
+    const tileColor = (landCfg && landType !== 'gras') ? landCfg.color : 0x7BC67E;
+
+    const tile = this.add.rectangle(cx, cy,
+      this.TILE_WIDTH - 4, this.TILE_HEIGHT - 4,
+      tileColor
+    );
+    tile.setStrokeStyle(2, landType !== 'gras' ? 0x444444 : 0x5AA55D);
+    tile.setInteractive({ useHandCursor: true });
+    tile.on('pointerdown', () => this.onTileClick(row, col));
+    tile.on('pointerover', () => tile.setAlpha(0.85));
+    tile.on('pointerout', () => tile.setAlpha(1.0));
+    cell.baseTile = tile;
+
+    this.renderTileContent(row, col);
+  }
+
+  gridHasBuilding(key) {
+    for (let r = 0; r < this.GRID_ROWS; r++) {
+      for (let c = 0; c < this.GRID_COLS; c++) {
+        if (this.grid[r][c].building && this.grid[r][c].building.key === key) return true;
+      }
+    }
+    return false;
+  }
+
+  processLandIncome() {
+    let totalIncome = 0;
+    let foodProduced = {};
+
+    for (let r = 0; r < this.GRID_ROWS; r++) {
+      for (let c = 0; c < this.GRID_COLS; c++) {
+        const cell = this.grid[r][c];
+        const lt = cell.landType;
+        if (!lt || lt === 'gras') continue;
+        const cfg = LAND_CONFIG[lt];
+        if (!cfg) continue;
+
+        if (cfg.income > 0) {
+          totalIncome += cfg.income;
+        }
+
+        if (cfg.produces) {
+          for (const [food, amount] of Object.entries(cfg.produces)) {
+            G.food[food] = (G.food[food] || 0) + amount;
+            foodProduced[food] = (foodProduced[food] || 0) + amount;
+          }
+        }
+      }
+    }
+
+    if (totalIncome > 0) {
+      G.money += totalIncome;
+      G.xp += Math.round(totalIncome / 2);
+      this.showToast(`🗺️ Landschaft: +${totalIncome}€`);
+    }
+
+    if (Object.keys(foodProduced).length > 0) {
+      const foodStr = Object.entries(foodProduced).map(([k, v]) => `+${v} ${FOOD_CONFIG[k]?.emoji || ''}`).join(' ');
+      this.showToast(`🌾 Ernte: ${foodStr}`);
+    }
   }
 
   // ─────────── ANIMAL SHOP ───────────
