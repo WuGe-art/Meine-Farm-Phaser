@@ -15,11 +15,11 @@ class UIScene extends Phaser.Scene {
     this.farmScene = this.scene.get('FarmScene');
 
     // ─── OBERE STATUSLEISTE ───
-    this.topBar = this.add.rectangle(w / 2, 0, w, 56, 0xFF6B35, 0.92).setOrigin(0.5, 0);
+    this.topBar = this.add.rectangle(w / 2, 0, w, 73, 0xFF6B35, 0.92).setOrigin(0.5, 0);
 
     // LINKS: Farm-Name (clickable)
     this.farmNameText = this.add.text(15, 12, '', {
-      font: 'bold 16px Arial', color: '#FFD700'
+      font: 'bold 21px Arial', color: '#FFD700'
     }).setInteractive({ useHandCursor: true });
     this.farmNameText.on('pointerdown', () => {
       const newName = window.prompt('Farm umbenennen:', G._farmName || 'Meine Farm');
@@ -29,42 +29,42 @@ class UIScene extends Phaser.Scene {
       }
     });
 
-    this.moneyText = this.add.text(15, 32, '', {
+    this.moneyText = this.add.text(15, 38, '', {
+      font: 'bold 23px Arial', color: '#ffffff'
+    });
+
+    this.dayText = this.add.text(200, 38, '', {
       font: 'bold 18px Arial', color: '#ffffff'
     });
 
-    this.dayText = this.add.text(160, 32, '', {
-      font: 'bold 14px Arial', color: '#ffffff'
+    this.seasonText = this.add.text(360, 38, '', {
+      font: '17px Arial', color: '#FFE0B2'
     });
 
-    this.seasonText = this.add.text(280, 32, '', {
-      font: '13px Arial', color: '#FFE0B2'
+    this.weatherText = this.add.text(560, 12, '', {
+      font: '17px Arial', color: '#ffffff'
     });
 
-    this.weatherText = this.add.text(420, 12, '', {
-      font: '13px Arial', color: '#ffffff'
+    this.levelText = this.add.text(200, 12, '', {
+      font: 'bold 17px Arial', color: '#FFE0B2'
     });
 
-    this.levelText = this.add.text(160, 12, '', {
-      font: 'bold 13px Arial', color: '#FFE0B2'
-    });
-
-    this.animalText = this.add.text(240, 12, '', {
-      font: '13px Arial', color: '#FFE0B2'
+    this.animalText = this.add.text(310, 12, '', {
+      font: '17px Arial', color: '#FFE0B2'
     });
 
     // familyText removed — family system deaktiviert
 
-    this.resourceText = this.add.text(420, 32, '', {
-      font: '13px Arial', color: '#FFE0B2'
+    this.resourceText = this.add.text(560, 38, '', {
+      font: '17px Arial', color: '#FFE0B2'
     });
 
     // RECHTS: Buttons — von rechts nach links mit festem Abstand
     const btnY = 25;
 
     this.nextDayBtn = this.add.text(w - 15, btnY, '🌅 Nächster Tag', {
-      font: 'bold 14px Arial', color: '#fff',
-      backgroundColor: '#C04010', padding: { x: 12, y: 8 }
+      font: 'bold 18px Arial', color: '#fff',
+      backgroundColor: '#C04010', padding: { x: 16, y: 10 }
     }).setOrigin(1, 0.5).setInteractive({ useHandCursor: true });
 
     this.nextDayBtn.on('pointerdown', () => {
@@ -79,8 +79,8 @@ class UIScene extends Phaser.Scene {
     const nextDayWidth = this.nextDayBtn.width + 10;
 
     this.menuBtn = this.add.text(w - nextDayRight - nextDayWidth, btnY, '🏠', {
-      font: '18px Arial', color: '#fff',
-      backgroundColor: '#00000044', padding: { x: 6, y: 4 }
+      font: '23px Arial', color: '#fff',
+      backgroundColor: '#00000044', padding: { x: 8, y: 5 }
     }).setOrigin(1, 0.5).setInteractive({ useHandCursor: true });
     this.menuBtn.on('pointerdown', () => {
       SaveManager.autoSave(this.farmScene.grid);
@@ -93,8 +93,8 @@ class UIScene extends Phaser.Scene {
     const menuWidth = this.menuBtn.width + 8;
 
     this.saveBtn = this.add.text(w - nextDayRight - nextDayWidth - menuWidth, btnY, '💾', {
-      font: '18px Arial', color: '#fff',
-      backgroundColor: '#00000044', padding: { x: 6, y: 4 }
+      font: '23px Arial', color: '#fff',
+      backgroundColor: '#00000044', padding: { x: 8, y: 5 }
     }).setOrigin(1, 0.5).setInteractive({ useHandCursor: true });
     this.saveBtn.on('pointerdown', () => {
       this.farmScene.manualSave();
@@ -125,7 +125,7 @@ class UIScene extends Phaser.Scene {
 
       // Emoji + Text als EIN Objekt
       this.add.text(bx, bottomY, `${a.emoji}\n${a.text}`, {
-        font: 'bold 10px Arial',
+        font: 'bold 13px Arial',
         color: '#ffffff',
         align: 'center',
         lineSpacing: 2,
@@ -143,10 +143,10 @@ class UIScene extends Phaser.Scene {
     });
 
     // ─── ZOOM CONTROLS (oben links, unter Statusleiste) ───
-    const zoomY = 58;
+    const zoomY = 78;
     const zoomStyle = {
-      font: 'bold 16px Arial', color: '#333',
-      backgroundColor: '#ffffffcc', padding: { x: 8, y: 4 }
+      font: 'bold 21px Arial', color: '#333',
+      backgroundColor: '#ffffffcc', padding: { x: 10, y: 5 }
     };
 
     const zoomIn = this.add.text(15, zoomY, '🔍+', zoomStyle)
@@ -156,14 +156,14 @@ class UIScene extends Phaser.Scene {
       cam.zoom = Math.min(3.0, cam.zoom + 0.2);
     });
 
-    const zoomOut = this.add.text(60, zoomY, '🔍−', zoomStyle)
+    const zoomOut = this.add.text(75, zoomY, '🔍−', zoomStyle)
       .setInteractive({ useHandCursor: true });
     zoomOut.on('pointerdown', () => {
       const cam = this.farmScene.cameras.main;
       cam.zoom = Math.max(0.4, cam.zoom - 0.2);
     });
 
-    const zoomReset = this.add.text(105, zoomY, '↺', zoomStyle)
+    const zoomReset = this.add.text(135, zoomY, '↺', zoomStyle)
       .setInteractive({ useHandCursor: true });
     zoomReset.on('pointerdown', () => {
       const cam = this.farmScene.cameras.main;
