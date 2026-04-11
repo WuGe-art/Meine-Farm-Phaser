@@ -48,21 +48,46 @@ class BootScene extends Phaser.Scene {
 
     // Fences
     this.load.image('fenceLow', isoPath + 'fenceLow_S.png');
+    this.load.image('fenceLowBroken', isoPath + 'fenceLowBroken_S.png');
     this.load.image('fenceHigh', isoPath + 'fenceHigh_S.png');
+    this.load.image('fenceHighBroken', isoPath + 'fenceHighBroken_S.png');
 
     // Hay
     this.load.image('hay', isoPath + 'hay_S.png');
     this.load.image('hayBales', isoPath + 'hayBales_S.png');
+    this.load.image('hayBalesStacked', isoPath + 'hayBalesStacked_S.png');
 
-    // Building parts
+    // Building parts — walls
     this.load.image('woodWall', isoPath + 'woodWall_S.png');
     this.load.image('woodWallDoorClosed', isoPath + 'woodWallDoorClosed_S.png');
     this.load.image('woodWallDoorOpen', isoPath + 'woodWallDoorOpen_S.png');
+    this.load.image('woodWallDoorway', isoPath + 'woodWallDoorway_S.png');
+    this.load.image('woodWallEmpty', isoPath + 'woodWallEmpty_S.png');
+    this.load.image('woodWallGateClosed', isoPath + 'woodWallGateClosed_S.png');
+    this.load.image('woodWallGateOpen', isoPath + 'woodWallGateOpen_S.png');
+    this.load.image('woodWallGateway', isoPath + 'woodWallGateway_S.png');
+    this.load.image('woodWallHole', isoPath + 'woodWallHole_S.png');
     this.load.image('woodWallWindow', isoPath + 'woodWallWindow_S.png');
+    this.load.image('woodWallWindowGlass', isoPath + 'woodWallWindowGlass_S.png');
+    this.load.image('woodWallSupport', isoPath + 'woodWallSupport_S.png');
+
+    // Building parts — roofs
     this.load.image('roof', isoPath + 'roof_S.png');
     this.load.image('roofSingle', isoPath + 'roofSingle_S.png');
+    this.load.image('roofSingleWall', isoPath + 'roofSingleWall_S.png');
+
+    // Building parts — misc
     this.load.image('planks', isoPath + 'planks_S.png');
+    this.load.image('planksHigh', isoPath + 'planksHigh_S.png');
     this.load.image('sack', isoPath + 'sack_S.png');
+    this.load.image('sacksCrate', isoPath + 'sacksCrate_S.png');
+
+    // Chimney
+    this.load.image('chimneyBase', isoPath + 'chimneyBase_S.png');
+    this.load.image('chimneyTop', isoPath + 'chimneyTop_S.png');
+
+    // Ladders
+    this.load.image('ladderStand', isoPath + 'ladderStand_S.png');
 
     // ─── Angle-view assets (same filenames, different folder) ───
     const anglePath = 'assets/isometric-miniature-farm/Angle/';

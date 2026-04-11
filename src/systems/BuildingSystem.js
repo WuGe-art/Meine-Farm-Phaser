@@ -1,0 +1,119 @@
+/* ══════════════════════════════════════
+   BuildingSystem — Gebäude-Verwaltung
+   ══════════════════════════════════════ */
+
+class BuildingSystem {
+  constructor(scene) {
+    this.scene = scene;
+    this.buildMode = null;    // null oder { key: 'huehnerstall' }
+    this.dragBuilding = null; // null oder { row, col }
+  }
+
+  // ─── Bau-Modus ───
+  enterBuildMode(buildingKey) {
+    this.buildMode = { key: buildingKey };
+    this.scene.highlightAvailableTiles();
+    this.scene.showToast(`🏗️ Platziere: ${BUILDING_CONFIG[buildingKey].name}`);
+  }
+
+  exitBuildMode() {
+    this.buildMode = null;
+    this.scene.clearHighlights();
+  }
+
+  placeBuilding(row, col) {
+    if (!this.buildMode) return false;
+    const key = this.buildMode.key;
+    const config = BUILDING_CONFIG[key];
+    if (!config) return false;
+
+    const cell = this.scene.grid[row][col];
+    if (cell.type !== 'empty') {
+      this.scene.showToast('❌ Feld ist belegt!');
+      return false;
+    }
+
+    // Gebäude platzieren
+    cell.type = 'building';
+    cell.building = {
+      key: key,
+      id: 'bldg_' + Date.now(),
+      animals: [],
+      constructing: config.buildDays > 0,
+      buildDaysLeft: config.buildDays,
+    };
+
+    this.exitBuildMode();
+    this.scene.renderTile(row, col);
+    this.scene.showToast(`✅ ${config.name} gebaut!`);
+    return true;
+  }
+
+  // ─── Drag & Drop Verschieben ───
+  startDrag(row, col) {
+    const cell = this.scene.grid[row][col];
+    if (cell.type === 'empty') return;
+
+    this.dragBuilding = { row, col };
+    this.scene.highlightMoveTargets(row, col);
+    this.scene.showToast('🏗️ Klicke auf ein Zielfeld!');
+  }
+
+  handleDrop(targetRow, targetCol) {
+    if (!this.dragBuilding) return;
+    const srcRow = this.dragBuilding.row;
+    const srcCol = this.dragBuilding.col;
+
+    if (srcRow === targetRow && srcCol === targetCol) {
+      this.cancelDrag();
+      return;
+    }
+
+    const srcCell = this.scene.grid[srcRow][srcCol];
+    const targetCell = this.scene.grid[targetRow][targetCol];
+
+    if (targetCell.type === 'empty') {
+      // Verschieben
+      const srcData = { type: srcCell.type, building: srcCell.building };
+      this.scene.grid[targetRow][targetCol].type = srcData.type;
+      this.scene.grid[targetRow][targetCol].building = srcData.building;
+      this.scene.grid[srcRow][srcCol].type = 'empty';
+      this.scene.grid[srcRow][srcCol].building = null;
+      this.scene.showToast('✅ Verschoben!');
+    } else {
+      // Tausch
+      const srcData = { type: srcCell.type, building: srcCell.building };
+      const tgtData = { type: targetCell.type, building: targetCell.building };
+      this.scene.grid[srcRow][srcCol].type = tgtData.type;
+      this.scene.grid[srcRow][srcCol].building = tgtData.building;
+      this.scene.grid[targetRow][targetCol].type = srcData.type;
+      this.scene.grid[targetRow][targetCol].building = srcData.building;
+      this.scene.showToast('🔄 Getauscht!');
+    }
+
+    this.cancelDrag();
+    this.scene.renderAllTiles();
+  }
+
+  cancelDrag() {
+    this.dragBuilding = null;
+    this.scene.clearHighlights();
+  }
+
+  // ─── Abreißen ───
+  demolish(row, col) {
+    const cell = this.scene.grid[row][col];
+    if (cell.type === 'empty' || cell.type === 'farmhouse') return false;
+    if (cell.building && cell.building.animals && cell.building.animals.length > 0) return false;
+
+    const config = BUILDING_CONFIG[cell.building.key];
+    const refund = Math.round(config.price * 0.5);
+
+    cell.type = 'empty';
+    cell.building = null;
+
+    this.scene.renderTile(row, col);
+    this.scene.showToast(`🗑️ Abgerissen! +${refund}€`);
+    return refund;
+  }
+}
