@@ -45,10 +45,10 @@ class AnimalSystem {
   // ─── Alters-Stufe ───
   getAgeStage(animal) {
     const ratio = animal.age / ANIMAL_CONFIG[animal.type].maxAge;
-    if (ratio < 0.05) return 'baby';
-    if (ratio < 0.12) return 'young';
-    if (ratio < 0.75) return 'adult';
-    if (ratio < 0.90) return 'senior';
+    if (ratio < 0.03) return 'baby';
+    if (ratio < 0.08) return 'young';
+    if (ratio < 0.80) return 'adult';
+    if (ratio < 0.92) return 'senior';
     return 'old';
   }
 
@@ -131,39 +131,86 @@ class AnimalSystem {
 
   // ─── Alle füttern ───
   feedAll() {
-    let count = 0;
+    let fed = 0;
+    let skippedSatt = 0;
+    let skippedNoFood = 0;
+
     for (const animal of G.animals) {
-      const cfg = ANIMAL_CONFIG[animal.type];
-      const foodNeeded = cfg.foodAmt;
-      if ((G.food[cfg.food] || 0) >= 1) {
-        const give = Math.min(G.food[cfg.food], foodNeeded);
-        G.food[cfg.food] -= give;
-        animal.hunger = Math.min(100, animal.hunger + give * 10);
-        count++;
+      if (animal.hunger >= 95) {
+        skippedSatt++;
+        continue;
       }
+
+      const cfg = ANIMAL_CONFIG[animal.type];
+      if (!cfg) continue;
+
+      const foodKey = cfg.food;
+
+      if (G.food[foodKey] === undefined || G.food[foodKey] === null) {
+        G.food[foodKey] = 0;
+        skippedNoFood++;
+        continue;
+      }
+
+      if (G.food[foodKey] < 1) {
+        skippedNoFood++;
+        continue;
+      }
+
+      const needed = cfg.foodAmt || 2;
+      const give = Math.min(G.food[foodKey], needed);
+      G.food[foodKey] -= give;
+      animal.hunger = Math.min(100, animal.hunger + give * 12);
+      fed++;
     }
-    if (count > 0) this.scene.showToast(`🌿 ${count} Tiere gefüttert!`);
-    else this.scene.showToast('⚠️ Nicht genug Futter!');
+
+    if (fed > 0) this.scene.showToast(`🌿 ${fed} Tiere gefüttert!`);
+    else if (skippedSatt > 0) this.scene.showToast('✅ Alle Tiere sind satt!');
+    else if (skippedNoFood > 0) this.scene.showToast('⚠️ Nicht genug Futter! Kaufe nach.');
+    else this.scene.showToast('❌ Keine Tiere zum Füttern.');
+
     this.scene.renderAllTiles();
-    this.scene.updateHUD();
+    const uiScene = this.scene.scene.get('UIScene');
+    if (uiScene) uiScene.updateAll();
   }
 
   // ─── Einzelnes Tier füttern ───
   feedAnimal(animalId) {
     const animal = G.animals.find(a => a.id === animalId);
-    if (!animal) return false;
-    const cfg = ANIMAL_CONFIG[animal.type];
-    if ((G.food[cfg.food] || 0) < 1) {
-      this.scene.showToast(`⚠️ Kein ${FOOD_CONFIG[cfg.food]?.name || cfg.food}!`);
-      return false;
+    if (!animal) {
+      this.scene.showToast('❌ Tier nicht gefunden!');
+      return;
     }
-    const give = Math.min(G.food[cfg.food], cfg.foodAmt);
-    G.food[cfg.food] -= give;
-    animal.hunger = Math.min(100, animal.hunger + give * 10);
-    this.scene.showToast(`🌿 ${animal.name} gefüttert!`);
+
+    if (animal.hunger >= 95) {
+      this.scene.showToast(`✅ ${animal.name} ist schon satt!`);
+      return;
+    }
+
+    const cfg = ANIMAL_CONFIG[animal.type];
+    if (!cfg) return;
+
+    const foodKey = cfg.food;
+
+    if (G.food[foodKey] === undefined || G.food[foodKey] === null) {
+      G.food[foodKey] = 0;
+    }
+
+    if (G.food[foodKey] < 1) {
+      const foodName = FOOD_CONFIG[foodKey]?.name || foodKey;
+      this.scene.showToast(`⚠️ Kein ${foodName} mehr! Kaufe nach.`);
+      return;
+    }
+
+    const needed = cfg.foodAmt || 2;
+    const give = Math.min(G.food[foodKey], needed);
+    G.food[foodKey] -= give;
+    animal.hunger = Math.min(100, animal.hunger + give * 12);
+
+    this.scene.showToast(`🌿 ${animal.name} gefüttert! (${animal.hunger}%)`);
     this.scene.renderAllTiles();
-    this.scene.updateHUD();
-    return true;
+    const uiScene = this.scene.scene.get('UIScene');
+    if (uiScene) uiScene.updateAll();
   }
 
   // ─── Alle züchten ───

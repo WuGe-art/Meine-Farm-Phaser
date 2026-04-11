@@ -131,7 +131,10 @@ class SaveManager {
     G.day = s.day || 1;
     G.xp = s.xp || 0;
     G.level = s.level || 1;
-    G.food = s.food || { heu: 20, getreide: 80, schrot: 25 };
+    G.food = s.food || {};
+    if (G.food.heu === undefined) G.food.heu = 20;
+    if (G.food.getreide === undefined) G.food.getreide = 80;
+    if (G.food.schrot === undefined) G.food.schrot = 25;
     G.products = s.products || { ei: 0, milch: 0, wolle: 0, ziegenmilch: 0, lamawolle: 0, alpakawolle: 0 };
     G.animals = s.animals || [];
     G.nextAnimalId = s.nextAnimalId || (G.animals.length > 0 ? Math.max(...G.animals.map(a => a.id)) + 1 : 1);
