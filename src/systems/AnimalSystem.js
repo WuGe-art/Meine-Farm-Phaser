@@ -31,10 +31,10 @@ class AnimalSystem {
   // ─── Alters-Stufe ───
   getAgeStage(animal) {
     const ratio = animal.age / ANIMAL_CONFIG[animal.type].maxAge;
-    if (ratio < 0.10) return 'baby';
-    if (ratio < 0.25) return 'young';
-    if (ratio < 0.70) return 'adult';
-    if (ratio < 0.88) return 'senior';
+    if (ratio < 0.05) return 'baby';
+    if (ratio < 0.12) return 'young';
+    if (ratio < 0.75) return 'adult';
+    if (ratio < 0.90) return 'senior';
     return 'old';
   }
 
@@ -290,6 +290,9 @@ class AnimalSystem {
         }
       }
       this.scene.showToast(`🍼 ${baby.name} geboren!`);
+    }
+    if (babies.length > 0) {
+      this.scene.renderAllTiles();
     }
 
     // 6. Baustellen voranschreiten

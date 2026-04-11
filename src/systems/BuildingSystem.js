@@ -57,7 +57,7 @@ class BuildingSystem {
   // ─── Drag & Drop Verschieben ───
   startDrag(row, col) {
     const cell = this.scene.grid[row][col];
-    if (cell.type === 'empty') return;
+    if (cell.type === 'empty' || cell.type === 'farmhouse') return;
 
     this.dragBuilding = { row, col };
     this.scene.highlightMoveTargets(row, col);
@@ -76,6 +76,12 @@ class BuildingSystem {
 
     const srcCell = this.scene.grid[srcRow][srcCol];
     const targetCell = this.scene.grid[targetRow][targetCol];
+
+    if (targetCell.type === 'farmhouse') {
+      this.scene.showToast('❌ Hier nicht möglich!');
+      this.cancelDrag();
+      return;
+    }
 
     if (targetCell.type === 'empty') {
       // Verschieben

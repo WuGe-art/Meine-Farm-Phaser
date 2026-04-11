@@ -38,7 +38,16 @@ class WeatherSystem {
   }
 
   processNewDay() {
-    G.weather = this.generateWeather();
+    // Forecast-System: heutiges Wetter aus Vorhersage nehmen, neue Tage auffüllen
+    if (!G.weatherForecast) G.weatherForecast = [];
+    if (G.weatherForecast.length > 0) {
+      G.weather = G.weatherForecast.shift();
+    } else {
+      G.weather = this.generateWeather();
+    }
+    while (G.weatherForecast.length < 3) {
+      G.weatherForecast.push(this.generateWeather());
+    }
   }
 
   // Jahreszeit-Visuals auf die Farm anwenden

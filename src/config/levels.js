@@ -60,5 +60,5 @@ const FARMHOUSE_LEVELS = [
   { level:1, name:'Holzhaus',   emoji:'🏠', cost:0,     buildDays:0, xpBonus:0,    capBonus:0 },
   { level:2, name:'Steinhaus',  emoji:'🏡', cost:2000,  buildDays:3, xpBonus:0.10, capBonus:0 },
   { level:3, name:'Gutshof',    emoji:'🏘️', cost:5000,  buildDays:5, xpBonus:0.20, capBonus:0 },
-  { level:4, name:'Herrenhaus', emoji:'🏰', cost:15000, buildDays:7, xpBonus:0.30, capBonus:1 },
+  { level:4, name:'Herrenhaus mit Gästehaus', emoji:'🏰', cost:15000, buildDays:7, xpBonus:0.30, capBonus:1 },
 ];

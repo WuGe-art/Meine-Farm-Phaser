@@ -292,6 +292,115 @@ function showWelcomeScreen(scene) {
   });
 }
 
+/* ─── Building Drawing Helpers ─── */
+
+function drawBuildingGraphic(scene, key, cx, cy, tileW, tileH) {
+  const g = scene.add.graphics();
+  g.setPosition(cx, cy);
+  const hw = tileW * 0.38;
+  const hh = tileH * 0.32;
+  const colors = {
+    huehnerstall:   [0xD4A574, 0xB22222], hundehuette:    [0xCD853F, 0x8B4513],
+    schweinestall:  [0xD2B48C, 0xA0522D], scheune:        [0xB22222, 0x8B0000],
+    schafstall:     [0xDEB887, 0x808080], pferdestall:    [0xA0522D, 0x4A2510],
+    reitplatz:      [0xD2B48C, 0x8B7355], springplatz:    [0x90EE90, 0x2E8B57],
+    ziegenstall:    [0xBDB76B, 0x808000], katzenhuette:   [0xFFB6C1, 0xFF69B4],
+    pinguingehege:  [0x87CEEB, 0x4682B4], futterspeicher: [0x8B8682, 0x696969],
+    kaninchenstall: [0xF5DEB3, 0xD2691E], eselstall:      [0xC8AD7F, 0x8B7D6B],
+    lamastall:      [0xD4C5A9, 0xB8860B], alpakastall:    [0xEED9C4, 0xD4A76A],
+    cafe:           [0xFFF8DC, 0xE74C3C], bauernladen:    [0xFFFACD, 0x24a56a],
+  };
+  const [wall, roof] = colors[key] || [0xBBBBBB, 0x888888];
+
+  if (key === 'reitplatz' || key === 'springplatz') {
+    g.fillStyle(wall, 0.7);
+    g.fillRoundedRect(-hw, -hh * 0.7, hw * 2, hh * 1.7, 10);
+    g.lineStyle(3, roof, 1);
+    g.strokeRoundedRect(-hw, -hh * 0.7, hw * 2, hh * 1.7, 10);
+    g.fillStyle(0xF5DEB3, 0.5);
+    g.fillRoundedRect(-hw * 0.65, -hh * 0.4, hw * 1.3, hh * 1.1, 6);
+  } else if (key === 'futterspeicher') {
+    g.fillStyle(wall, 1);
+    g.fillRoundedRect(-hw * 0.5, -hh, hw, hh * 2, 6);
+    g.fillStyle(roof, 1);
+    g.fillCircle(0, -hh, hw * 0.5);
+    g.lineStyle(2, 0x555555, 0.5);
+    g.strokeRoundedRect(-hw * 0.5, -hh, hw, hh * 2, 6);
+  } else {
+    g.fillStyle(wall, 1);
+    g.fillRect(-hw, -hh * 0.2, hw * 2, hh * 1.2);
+    g.lineStyle(1, 0x555555, 0.4);
+    g.strokeRect(-hw, -hh * 0.2, hw * 2, hh * 1.2);
+    g.fillStyle(roof, 1);
+    g.fillTriangle(-hw - 3, -hh * 0.2, hw + 3, -hh * 0.2, 0, -hh);
+    g.fillStyle(0x654321, 1);
+    g.fillRect(-hw * 0.12, hh * 0.35, hw * 0.24, hh * 0.65);
+    if (['scheune', 'pferdestall', 'cafe', 'bauernladen'].includes(key)) {
+      g.fillStyle(0xADD8E6, 0.8);
+      g.fillRect(hw * 0.3, -hh * 0.05, hw * 0.25, hh * 0.25);
+      g.lineStyle(1, 0x555555, 0.5);
+      g.strokeRect(hw * 0.3, -hh * 0.05, hw * 0.25, hh * 0.25);
+    }
+  }
+  g.setDepth(5);
+  return g;
+}
+
+function drawFarmhouseGraphic(scene, level, cx, cy, w, h) {
+  const g = scene.add.graphics();
+  g.setPosition(cx, cy);
+  const hw = w * 0.42;
+  const hh = h * 0.38;
+  const fhColors = [null, [0xCD853F, 0x8B4513], [0xBBBBBB, 0x696969], [0xD2B48C, 0x8B0000], [0xFFF8DC, 0x4B0082]];
+  const [wall, roof] = fhColors[level] || fhColors[1];
+  g.fillStyle(wall, 1);
+  g.fillRect(-hw, -hh * 0.3, hw * 2, hh * 1.3);
+  g.lineStyle(2, 0x555555, 0.5);
+  g.strokeRect(-hw, -hh * 0.3, hw * 2, hh * 1.3);
+  g.fillStyle(roof, 1);
+  g.fillTriangle(-hw - 5, -hh * 0.3, hw + 5, -hh * 0.3, 0, -hh);
+  g.fillStyle(0x8B4513, 1);
+  g.fillRect(-hw * 0.1, hh * 0.3, hw * 0.2, hh * 0.7);
+  g.fillStyle(0xADD8E6, 0.8);
+  g.fillRect(-hw * 0.55, -hh * 0.1, hw * 0.25, hw * 0.2);
+  g.fillRect(hw * 0.35, -hh * 0.1, hw * 0.25, hw * 0.2);
+  g.lineStyle(1, 0x555555, 0.5);
+  g.strokeRect(-hw * 0.55, -hh * 0.1, hw * 0.25, hw * 0.2);
+  g.strokeRect(hw * 0.35, -hh * 0.1, hw * 0.25, hw * 0.2);
+  g.fillStyle(0x8B4513, 1);
+  g.fillRect(hw * 0.3, -hh * 0.8, hw * 0.15, hh * 0.35);
+  if (level >= 3) {
+    g.fillStyle(wall, 1);
+    g.fillRect(-hw * 0.65, -hh * 0.75, hw * 1.3, hh * 0.45);
+    g.fillStyle(roof, 1);
+    g.fillTriangle(-hw * 0.7, -hh * 0.75, hw * 0.7, -hh * 0.75, 0, -hh * 1.1);
+    g.fillStyle(0xADD8E6, 0.8);
+    g.fillRect(-hw * 0.2, -hh * 0.65, hw * 0.15, hw * 0.15);
+    g.fillRect(hw * 0.1, -hh * 0.65, hw * 0.15, hw * 0.15);
+  }
+  if (level >= 4) {
+    g.fillStyle(wall, 1);
+    g.fillRect(hw * 0.5, -hh * 0.95, hw * 0.3, hh * 0.5);
+    g.fillStyle(roof, 1);
+    g.fillTriangle(hw * 0.45, -hh * 0.95, hw * 0.85, -hh * 0.95, hw * 0.65, -hh * 1.2);
+  }
+  g.setDepth(5);
+  return g;
+}
+
+function drawHungerBar(scene, hunger, x, y, barWidth) {
+  const g = scene.add.graphics();
+  const barH = 4;
+  const ratio = hunger / 100;
+  const color = ratio > 0.6 ? 0x24a56a : ratio > 0.3 ? 0xFFD700 : 0xE74C3C;
+  g.fillStyle(0x333333, 0.6);
+  g.fillRect(x - barWidth / 2, y, barWidth, barH);
+  g.fillStyle(color, 0.9);
+  g.fillRect(x - barWidth / 2, y, barWidth * ratio, barH);
+  g.setDepth(9);
+  return g;
+}
+
 class FarmScene extends Phaser.Scene {
   constructor() {
     super('FarmScene');
@@ -339,6 +448,7 @@ class FarmScene extends Phaser.Scene {
       if (!G.availableOrders) G.availableOrders = [];
       if (G.activeOrder === undefined) G.activeOrder = null;
       if (!G.completedOrders) G.completedOrders = 0;
+      if (!G.weatherForecast) G.weatherForecast = [];
       restoreGrid(saved.grid, this.grid);
     } else {
       G.weather = this.weatherSystem.generateWeather();
@@ -388,16 +498,23 @@ class FarmScene extends Phaser.Scene {
       }
     }
 
-    // Farmhaus
+    // Farmhaus (2x2: [1][1] primary, [1][2], [2][1], [2][2])
     this.grid[1][1].type = 'farmhouse';
     this.grid[1][1].building = { key: 'farmhouse', level: 1 };
+    this.grid[1][1].farmhouseSection = [0, 0];
+    this.grid[1][2].type = 'farmhouse';
+    this.grid[1][2].farmhouseSection = [0, 1];
+    this.grid[2][1].type = 'farmhouse';
+    this.grid[2][1].farmhouseSection = [1, 0];
+    this.grid[2][2].type = 'farmhouse';
+    this.grid[2][2].farmhouseSection = [1, 1];
 
     // Start-Ställe (leer)
     this.grid[1][3].type = 'building';
     this.grid[1][3].building = { key: 'huehnerstall', id: 'bldg_1', animals: [], constructing: false, buildDaysLeft: 0 };
 
-    this.grid[2][1].type = 'building';
-    this.grid[2][1].building = { key: 'hundehuette', id: 'bldg_2', animals: [], constructing: false, buildDaysLeft: 0 };
+    this.grid[3][1].type = 'building';
+    this.grid[3][1].building = { key: 'hundehuette', id: 'bldg_2', animals: [], constructing: false, buildDaysLeft: 0 };
   }
 
   renderGrid() {
@@ -506,33 +623,43 @@ class FarmScene extends Phaser.Scene {
         }).setOrigin(0.5).setAlpha(0.3);
       }
 
-    } else if (cell.type === 'farmhouse' || cell.type === 'building') {
+    } else if (cell.type === 'farmhouse') {
+      // 2x2 Farmhouse: only primary section [0,0] renders
+      const fs = cell.farmhouseSection;
+      if (fs && (fs[0] !== 0 || fs[1] !== 0)) {
+        return;
+      }
+      const fhLevel = G.farmhouse?.level || 1;
+      const is2x2 = !!fs;
+      const fhCX = is2x2 ? centerX + this.TILE_WIDTH / 2 : centerX;
+      const fhCY = is2x2 ? centerY + this.TILE_HEIGHT / 2 : centerY;
+      const fhW = is2x2 ? this.TILE_WIDTH * 1.8 : this.TILE_WIDTH * 0.9;
+      const fhH = is2x2 ? this.TILE_HEIGHT * 1.6 : this.TILE_HEIGHT * 0.8;
+      cell.sprites.building = drawFarmhouseGraphic(this, fhLevel, fhCX, fhCY - 10, fhW, fhH);
+      addChimneySmoke(this, cell.sprites.building);
+      const fhConfig = FARMHOUSE_LEVELS[fhLevel];
+      const labelY = is2x2 ? fhCY + this.TILE_HEIGHT * 0.7 : y + this.TILE_HEIGHT - 12;
+      cell.sprites.label = this.add.text(fhCX, labelY, fhConfig?.name || 'Farmhaus', {
+        font: 'bold 14px Arial',
+        color: '#333333',
+        backgroundColor: '#ffffffcc',
+        padding: { x: 6, y: 3 }
+      }).setOrigin(0.5).setDepth(10);
+
+    } else if (cell.type === 'building') {
       const bldg = cell.building;
       const config = BUILDING_CONFIG[bldg.key];
       if (!config) return;
 
-      // Gebäude-Sprite oder Emoji
-      if (config.asset && this.textures.exists(config.asset)) {
-        cell.sprites.building = this.add.image(centerX, centerY - 10, config.asset);
-        cell.sprites.building.setDisplaySize(this.TILE_WIDTH * 0.85, this.TILE_HEIGHT * 0.7);
-        cell.sprites.building.setDepth(5);
-      } else {
-        cell.sprites.building = this.add.text(centerX, centerY - 10, config.emoji, {
-          font: '56px Arial'
-        }).setOrigin(0.5).setDepth(5);
-      }
-
-      // Farmhaus Schornstein-Rauch
-      if (cell.type === 'farmhouse') {
-        addChimneySmoke(this, cell.sprites.building);
-      }
+      // Drawn building graphic
+      cell.sprites.building = drawBuildingGraphic(this, bldg.key, centerX, centerY - 10, this.TILE_WIDTH, this.TILE_HEIGHT);
 
       // Name-Label
       cell.sprites.label = this.add.text(centerX, y + this.TILE_HEIGHT - 12, config.name, {
-        font: 'bold 11px Arial',
+        font: 'bold 13px Arial',
         color: '#333333',
         backgroundColor: '#ffffffcc',
-        padding: { x: 4, y: 2 }
+        padding: { x: 5, y: 2 }
       }).setOrigin(0.5).setDepth(10);
 
       // Kapazitäts-Badge (nur wenn Stall)
@@ -540,17 +667,17 @@ class FarmScene extends Phaser.Scene {
         const animalCount = bldg.animals ? bldg.animals.length : 0;
         const isFull = animalCount >= config.cap;
         cell.sprites.badge = this.add.text(x + this.TILE_WIDTH - 8, y + 8, `${animalCount}/${config.cap}`, {
-          font: 'bold 11px Arial',
+          font: 'bold 12px Arial',
           color: '#ffffff',
           backgroundColor: isFull ? '#E74C3C' : '#4C97FF',
-          padding: { x: 4, y: 2 }
+          padding: { x: 5, y: 2 }
         }).setOrigin(1, 0).setDepth(10);
       }
 
       // Baustelle-Indikator
       if (bldg.constructing) {
         cell.sprites.constructLabel = this.add.text(centerX, centerY + 20, `🏗️ ${bldg.buildDaysLeft}T`, {
-          font: 'bold 12px Arial',
+          font: 'bold 14px Arial',
           color: '#6B4A00',
           backgroundColor: '#FFD700cc',
           padding: { x: 6, y: 3 }
@@ -567,9 +694,9 @@ class FarmScene extends Phaser.Scene {
         show.forEach((a, i) => {
           const emoji = ANIMAL_CONFIG[a.type]?.emoji || '🐾';
           const ax = animalStartX + i * 24;
-          const ay = y + this.TILE_HEIGHT - 30;
+          const ay = y + this.TILE_HEIGHT - 34;
           const aSprite = this.add.text(ax, ay, emoji, {
-            font: '18px Arial'
+            font: '20px Arial'
           }).setOrigin(0.5).setDepth(8);
 
           // Age-based scaling
@@ -588,16 +715,19 @@ class FarmScene extends Phaser.Scene {
 
           // Pregnancy indicator
           if (a.pregnant) {
-            const pregIcon = this.add.text(ax + 10, ay - 12, '💕', {
-              font: '10px Arial'
+            const pregIcon = this.add.text(ax + 10, ay - 14, '💕', {
+              font: '11px Arial'
             }).setOrigin(0.5).setDepth(9).setAlpha(0.8);
             cell.sprites['preg_' + i] = pregIcon;
           }
+
+          // Hunger bar under animal
+          cell.sprites['hunger_' + i] = drawHungerBar(this, a.hunger, ax, ay + 12, 20);
         });
 
         if (animals.length > 4) {
-          cell.sprites.moreLabel = this.add.text(centerX + 40, y + this.TILE_HEIGHT - 30, `+${animals.length - 4}`, {
-            font: 'bold 11px Arial',
+          cell.sprites.moreLabel = this.add.text(centerX + 40, y + this.TILE_HEIGHT - 34, `+${animals.length - 4}`, {
+            font: 'bold 12px Arial',
             color: '#555'
           }).setOrigin(0.5).setDepth(8);
         }
@@ -875,16 +1005,14 @@ class FarmScene extends Phaser.Scene {
       // Leeres Feld → Bau-Menü
       this.showBuildMenu(row, col);
     } else if (cell.type === 'farmhouse') {
-      this.showToast('🏠 Farmhaus — Zentrum deiner Farm!');
-      if (cell.sprites && cell.sprites.building) {
-        this.tweens.add({
-          targets: cell.sprites.building,
-          scaleX: (cell.sprites.building.scaleX || 1) * 1.15,
-          scaleY: (cell.sprites.building.scaleY || 1) * 1.15,
-          duration: 150,
-          yoyo: true,
-        });
+      // Redirect non-primary farmhouse sections to primary
+      const fs = cell.farmhouseSection;
+      if (fs && (fs[0] !== 0 || fs[1] !== 0)) {
+        this.onTileClick(row - fs[0], col - fs[1]);
+        return;
       }
+      this.showToast('🏠 Farmhaus — Zentrum deiner Farm!');
+      showBuildingDetailPanel(this, row, col);
     } else if (cell.type === 'building') {
       this.showBuildingInfo(row, col);
     }

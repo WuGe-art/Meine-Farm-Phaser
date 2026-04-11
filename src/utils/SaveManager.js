@@ -6,12 +6,13 @@ const SAVE_KEY = 'meineFarm_phaser';
 
 // Game State — globales Objekt
 const G = {
-  money: 500,
+  money: 1000,
   day: 1,
   xp: 0,
   level: 1,
   weather: 'sonnig',
-  food: { heu: 10, getreide: 50, schrot: 15 },
+  weatherForecast: [],
+  food: { heu: 20, getreide: 80, schrot: 25 },
   products: { ei: 0, milch: 0, wolle: 0, ziegenmilch: 0, lamawolle: 0, alpakawolle: 0 },
   animals: [],
   nextAnimalId: 1,
@@ -29,30 +30,8 @@ const G = {
 
 function saveGame(grid) {
   const data = {
-    G: {
-      money: G.money,
-      day: G.day,
-      xp: G.xp,
-      level: G.level,
-      weather: G.weather,
-      food: { ...G.food },
-      products: { ...G.products },
-      animals: G.animals.map(a => ({ ...a })),
-      nextAnimalId: G.nextAnimalId,
-      totalBreeds: G.totalBreeds,
-      hofladen: { ...G.hofladen },
-      cafe: { ...G.cafe },
-      shop: { ...G.shop },
-      research: {
-        active: G.research.active ? { ...G.research.active } : null,
-        completed: [...G.research.completed],
-      },
-      family: { ...G.family },
-      farmhouse: { ...G.farmhouse },
-      availableOrders: G.availableOrders.map(o => ({ ...o })),
-      activeOrder: G.activeOrder ? { ...G.activeOrder } : null,
-      completedOrders: G.completedOrders,
-    },
+    version: 2,
+    G: JSON.parse(JSON.stringify(G)),
     grid: serializeGrid(grid),
   };
   try {
@@ -86,6 +65,7 @@ function serializeGrid(grid) {
       constructing: cell.building.constructing || false,
       buildDaysLeft: cell.building.buildDaysLeft || 0,
     } : null,
+    farmhouseSection: cell.farmhouseSection || null,
   })));
 }
 
@@ -94,6 +74,7 @@ function restoreGrid(savedGrid, grid) {
     for (let c = 0; c < savedGrid[r].length && c < grid[r].length; c++) {
       grid[r][c].type = savedGrid[r][c].type;
       grid[r][c].building = savedGrid[r][c].building;
+      grid[r][c].farmhouseSection = savedGrid[r][c].farmhouseSection || null;
     }
   }
 }

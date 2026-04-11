@@ -47,8 +47,9 @@ class OrderSystem {
   fulfillOrder() {
     if (!G.activeOrder) return;
     const o = G.activeOrder;
-    if ((G.products[o.product] || 0) < o.amount) {
-      this.scene.showToast(`❌ Nicht genug ${PRODUCT_CONFIG[o.product]?.name}!`);
+    const have = G.products[o.product] || 0;
+    if (have < o.amount) {
+      this.scene.showToast(`❌ ${PRODUCT_CONFIG[o.product]?.name}: ${have}/${o.amount} vorhanden`);
       return;
     }
     G.products[o.product] -= o.amount;

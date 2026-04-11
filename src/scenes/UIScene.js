@@ -14,44 +14,44 @@ class UIScene extends Phaser.Scene {
     this.farmScene = this.scene.get('FarmScene');
 
     // ─── OBERE STATUSLEISTE ───
-    this.topBar = this.add.rectangle(w / 2, 0, w, 50, 0xFF6B35, 0.92).setOrigin(0.5, 0);
+    this.topBar = this.add.rectangle(w / 2, 0, w, 56, 0xFF6B35, 0.92).setOrigin(0.5, 0);
 
-    this.moneyText = this.add.text(15, 8, '', {
+    this.moneyText = this.add.text(15, 6, '', {
+      font: 'bold 22px Arial', color: '#ffffff'
+    });
+
+    this.dayText = this.add.text(200, 6, '', {
       font: 'bold 18px Arial', color: '#ffffff'
     });
 
-    this.dayText = this.add.text(180, 8, '', {
-      font: 'bold 15px Arial', color: '#ffffff'
+    this.seasonText = this.add.text(340, 6, '', {
+      font: 'bold 16px Arial', color: '#FFE0B2'
     });
 
-    this.seasonText = this.add.text(300, 8, '', {
-      font: 'bold 14px Arial', color: '#FFE0B2'
+    this.weatherText = this.add.text(520, 6, '', {
+      font: 'bold 16px Arial', color: '#ffffff'
     });
 
-    this.weatherText = this.add.text(440, 8, '', {
-      font: 'bold 14px Arial', color: '#ffffff'
+    this.levelText = this.add.text(740, 6, '', {
+      font: 'bold 16px Arial', color: '#FFD700'
     });
 
-    this.levelText = this.add.text(560, 8, '', {
-      font: 'bold 14px Arial', color: '#FFD700'
+    this.animalText = this.add.text(15, 32, '', {
+      font: '14px Arial', color: '#FFE0B2'
     });
 
-    this.animalText = this.add.text(15, 30, '', {
-      font: '12px Arial', color: '#FFE0B2'
+    this.familyText = this.add.text(200, 32, '', {
+      font: '14px Arial', color: '#FFE0B2'
     });
 
-    this.familyText = this.add.text(180, 30, '', {
-      font: '12px Arial', color: '#FFE0B2'
-    });
-
-    this.resourceText = this.add.text(380, 30, '', {
-      font: '12px Arial', color: '#FFE0B2'
+    this.resourceText = this.add.text(420, 32, '', {
+      font: '14px Arial', color: '#FFE0B2'
     });
 
     // "Nächster Tag" Button
-    this.nextDayBtn = this.add.text(w - 15, 25, '🌅 Nächster Tag', {
-      font: 'bold 15px Arial', color: '#fff',
-      backgroundColor: '#C04010', padding: { x: 14, y: 8 }
+    this.nextDayBtn = this.add.text(w - 15, 28, '🌅 Nächster Tag', {
+      font: 'bold 18px Arial', color: '#fff',
+      backgroundColor: '#C04010', padding: { x: 16, y: 10 }
     }).setOrigin(1, 0.5).setInteractive({ useHandCursor: true });
 
     this.nextDayBtn.on('pointerdown', () => {
@@ -61,12 +61,25 @@ class UIScene extends Phaser.Scene {
     this.nextDayBtn.on('pointerover', () => this.nextDayBtn.setAlpha(0.85));
     this.nextDayBtn.on('pointerout', () => this.nextDayBtn.setAlpha(1));
 
+    // 💾 Speichern Button
+    this.saveBtn = this.add.text(w - 15, 55, '💾 Speichern', {
+      font: 'bold 14px Arial', color: '#fff',
+      backgroundColor: '#2980b9', padding: { x: 12, y: 6 }
+    }).setOrigin(1, 0).setInteractive({ useHandCursor: true });
+
+    this.saveBtn.on('pointerdown', () => {
+      if (saveGame(this.farmScene.grid)) this.farmScene.showToast('💾 Gespeichert!');
+      else this.farmScene.showToast('❌ Speichern fehlgeschlagen.');
+    });
+    this.saveBtn.on('pointerover', () => this.saveBtn.setAlpha(0.85));
+    this.saveBtn.on('pointerout', () => this.saveBtn.setAlpha(1));
+
     // ─── UNTERE AKTIONSLEISTE ───
-    this.bottomBar = this.add.rectangle(w / 2, h, w, 48, 0x000000, 0.4).setOrigin(0.5, 1);
+    this.bottomBar = this.add.rectangle(w / 2, h, w, 54, 0x000000, 0.4).setOrigin(0.5, 1);
 
     const btnStyle = {
-      font: 'bold 13px Arial', color: '#333',
-      backgroundColor: '#ffffffdd', padding: { x: 10, y: 6 }
+      font: 'bold 15px Arial', color: '#333',
+      backgroundColor: '#ffffffdd', padding: { x: 12, y: 8 }
     };
 
     const actions = [
@@ -85,7 +98,7 @@ class UIScene extends Phaser.Scene {
     const startX = 15;
 
     actions.forEach((a, i) => {
-      const btn = this.add.text(startX + i * spacing, h - 36, a.label, btnStyle)
+      const btn = this.add.text(startX + i * spacing, h - 40, a.label, btnStyle)
         .setInteractive({ useHandCursor: true });
       btn.on('pointerdown', a.cb);
       btn.on('pointerover', () => btn.setBackgroundColor('#e0ffe0'));
@@ -159,7 +172,12 @@ class UIScene extends Phaser.Scene {
       this.seasonText.setText(`${sc.emoji} ${sc.name} (${ws.getSeasonDay()}/${DAYS_PER_SEASON})`);
 
       const wt = WEATHER_TYPES[G.weather] || WEATHER_TYPES.sonnig;
-      this.weatherText.setText(`${wt.emoji} ${wt.name}`);
+      let weatherStr = `${wt.emoji} ${wt.name}`;
+      if (G.weatherForecast && G.weatherForecast.length > 0) {
+        const forecastIcons = G.weatherForecast.map(w => (WEATHER_TYPES[w] || WEATHER_TYPES.sonnig).emoji).join('');
+        weatherStr += `  ▸${forecastIcons}`;
+      }
+      this.weatherText.setText(weatherStr);
     }
 
     // Level-Badge
