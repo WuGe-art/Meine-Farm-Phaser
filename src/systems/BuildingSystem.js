@@ -57,7 +57,7 @@ class BuildingSystem {
   // ─── Drag & Drop Verschieben ───
   startDrag(row, col) {
     const cell = this.scene.grid[row][col];
-    if (cell.type === 'empty') return;
+    if (!cell || cell.type === 'empty' || cell.type === 'locked') return;
 
     this.dragBuilding = { row, col };
     this.scene.highlightMoveTargets(row, col);
@@ -77,16 +77,25 @@ class BuildingSystem {
     const srcCell = this.scene.grid[srcRow][srcCol];
     const targetCell = this.scene.grid[targetRow][targetCol];
 
+    if (targetCell.type === 'locked') {
+      this.scene.showToast('❌ Gesperrtes Feld!');
+      this.cancelDrag();
+      return;
+    }
+
     if (targetCell.type === 'empty') {
-      // Verschieben
-      const srcData = { type: srcCell.type, building: srcCell.building };
-      this.scene.grid[targetRow][targetCol].type = srcData.type;
-      this.scene.grid[targetRow][targetCol].building = srcData.building;
+      // Verschieben — preserve landType on both cells
+      const srcLand = srcCell.landType;
+      const tgtLand = targetCell.landType;
+      this.scene.grid[targetRow][targetCol].type = srcCell.type;
+      this.scene.grid[targetRow][targetCol].building = srcCell.building;
+      this.scene.grid[targetRow][targetCol].landType = tgtLand;
       this.scene.grid[srcRow][srcCol].type = 'empty';
       this.scene.grid[srcRow][srcCol].building = null;
+      this.scene.grid[srcRow][srcCol].landType = srcLand;
       this.scene.showToast('✅ Verschoben!');
-    } else {
-      // Tausch
+    } else if (targetCell.type !== 'locked') {
+      // Tausch — swap type+building, keep landType on their cells
       const srcData = { type: srcCell.type, building: srcCell.building };
       const tgtData = { type: targetCell.type, building: targetCell.building };
       this.scene.grid[srcRow][srcCol].type = tgtData.type;

@@ -167,12 +167,306 @@ function getDaysToNextStage(animal, animalSystem) {
   return 0;
 }
 
+/* ─── Riding System Helpers ─── */
+
+function findRidingBuildings(scene) {
+  const results = [];
+  const grid = scene.grid;
+  for (let r = 0; r < grid.length; r++) {
+    for (let c = 0; c < grid[r].length; c++) {
+      const cell = grid[r][c];
+      if (cell.building && BUILDING_CONFIG[cell.building.key]?.isRiding && !cell.building.constructing) {
+        const ridersToday = G.animals.filter(a => a._ridingAt === cell.building.id).length;
+        const cap = BUILDING_CONFIG[cell.building.key].cap;
+        if (ridersToday < cap) {
+          results.push({
+            building: cell.building,
+            config: BUILDING_CONFIG[cell.building.key],
+            freeSlots: cap - ridersToday,
+            row: r, col: c,
+          });
+        }
+      }
+    }
+  }
+  return results;
+}
+
+function showRidingChoiceMenu(scene, animal, ridingBuildings, stallRow, stallCol) {
+  if (ridingBuildings.length === 1) {
+    sendToRiding(scene, animal, ridingBuildings[0], stallRow, stallCol);
+    return;
+  }
+
+  const cam = scene.cameras.main;
+  const w = cam.width, h = cam.height;
+
+  if (scene._ridingMenu) scene._ridingMenu.forEach(it => it.destroy());
+  const items = [];
+
+  const overlay = scene.add.rectangle(w/2, h/2, w, h, 0x000000, 0.4)
+    .setScrollFactor(0).setDepth(250).setInteractive();
+  overlay.on('pointerdown', () => { items.forEach(it => it.destroy()); scene._ridingMenu = null; });
+  items.push(overlay);
+
+  const pw = 280, ph = 60 + ridingBuildings.length * 45;
+  const panel = scene.add.rectangle(w/2, h/2, pw, ph, 0xffffff, 0.95)
+    .setScrollFactor(0).setDepth(251).setStrokeStyle(2, 0xFF6B35);
+  items.push(panel);
+
+  const title = scene.add.text(w/2, h/2 - ph/2 + 18, `🏇 Wohin mit ${animal.name}?`, {
+    font: 'bold 14px Arial', color: '#333'
+  }).setOrigin(0.5).setScrollFactor(0).setDepth(252);
+  items.push(title);
+
+  let yPos = h/2 - ph/2 + 45;
+  ridingBuildings.forEach((rb) => {
+    const btn = scene.add.text(w/2, yPos, `${rb.config.emoji} ${rb.config.name} (+${rb.config.incomePerHorse}€/Tag, ${rb.freeSlots} frei)`, {
+      font: 'bold 12px Arial', color: '#fff',
+      backgroundColor: '#FF6B35', padding: { x: 12, y: 6 }
+    }).setOrigin(0.5).setScrollFactor(0).setDepth(252).setInteractive({ useHandCursor: true });
+    btn.on('pointerdown', () => {
+      items.forEach(it => it.destroy());
+      scene._ridingMenu = null;
+      sendToRiding(scene, animal, rb, stallRow, stallCol);
+    });
+    items.push(btn);
+    yPos += 40;
+  });
+
+  scene._ridingMenu = items;
+}
+
+function sendToRiding(scene, animal, ridingInfo, stallRow, stallCol) {
+  animal._ridingToday = true;
+  animal._ridingAt = ridingInfo.building.id;
+  animal._ridingIncome = ridingInfo.config.incomePerHorse;
+
+  scene.showToast(`🏇 ${animal.name} → ${ridingInfo.config.name}!`);
+
+  closeBuildingDetail(scene);
+  showBuildingDetailPanel(scene, stallRow, stallCol);
+  scene.renderAllTiles();
+}
+
+function showRidingPlaceInfo(scene, row, col) {
+  const cell = scene.grid[row][col];
+  const config = BUILDING_CONFIG[cell.building.key];
+  const riders = G.animals.filter(a => a._ridingAt === cell.building.id);
+
+  const cam = scene.cameras.main;
+  const w = cam.width, h = cam.height;
+
+  if (scene._ridingInfoPanel) scene._ridingInfoPanel.forEach(it => it.destroy());
+  const items = [];
+
+  const overlay = scene.add.rectangle(w/2, h/2, w, h, 0x000000, 0.4)
+    .setScrollFactor(0).setDepth(200).setInteractive();
+  overlay.on('pointerdown', () => { items.forEach(it => it.destroy()); scene._ridingInfoPanel = null; });
+  items.push(overlay);
+
+  const pw = 300, ph = 180 + riders.length * 28;
+  const panel = scene.add.rectangle(w/2, h/2, pw, ph, 0xffffff, 0.95)
+    .setScrollFactor(0).setDepth(201).setStrokeStyle(2, 0xFF6B35);
+  items.push(panel);
+
+  const title = scene.add.text(w/2, h/2 - ph/2 + 20, `${config.emoji} ${config.name}`, {
+    font: 'bold 18px Arial', color: '#333'
+  }).setOrigin(0.5).setScrollFactor(0).setDepth(202);
+  items.push(title);
+
+  const incomeLabel = scene.add.text(w/2, h/2 - ph/2 + 48, `💰 ${config.incomePerHorse}€ pro Pferd/Tag`, {
+    font: '14px Arial', color: '#FF6B35'
+  }).setOrigin(0.5).setScrollFactor(0).setDepth(202);
+  items.push(incomeLabel);
+
+  let yPos = h/2 - ph/2 + 78;
+
+  if (riders.length > 0) {
+    const ridersTitle = scene.add.text(w/2, yPos, 'Heute auf dem Platz:', {
+      font: 'bold 12px Arial', color: '#333'
+    }).setOrigin(0.5).setScrollFactor(0).setDepth(202);
+    items.push(ridersTitle);
+    yPos += 24;
+
+    riders.forEach(r => {
+      const riderLine = scene.add.text(w/2, yPos, `🐴 ${r.name} → +${config.incomePerHorse}€`, {
+        font: '12px Arial', color: '#555'
+      }).setOrigin(0.5).setScrollFactor(0).setDepth(202);
+      items.push(riderLine);
+      yPos += 24;
+    });
+
+    const totalLabel = scene.add.text(w/2, yPos + 5, `Gesamt: +${riders.length * config.incomePerHorse}€`, {
+      font: 'bold 13px Arial', color: '#24a56a'
+    }).setOrigin(0.5).setScrollFactor(0).setDepth(202);
+    items.push(totalLabel);
+  } else {
+    const emptyText = scene.add.text(w/2, yPos, 'Kein Pferd heute hier.', {
+      font: '12px Arial', color: '#888'
+    }).setOrigin(0.5).setScrollFactor(0).setDepth(202);
+    items.push(emptyText);
+    yPos += 22;
+
+    const hint = scene.add.text(w/2, yPos, 'Schicke Pferde vom Pferdestall! (🏇)', {
+      font: '11px Arial', color: '#aaa'
+    }).setOrigin(0.5).setScrollFactor(0).setDepth(202);
+    items.push(hint);
+  }
+
+  // Verschieben-Button
+  const moveBtn = scene.add.text(w/2 - 60, h/2 + ph/2 - 50, '🔄 Verschieben', {
+    font: 'bold 11px Arial', color: '#fff',
+    backgroundColor: '#4C97FF', padding: { x: 8, y: 5 }
+  }).setOrigin(0.5).setScrollFactor(0).setDepth(202).setInteractive({ useHandCursor: true });
+  moveBtn.on('pointerdown', () => {
+    items.forEach(it => it.destroy());
+    scene._ridingInfoPanel = null;
+    scene.buildingSystem.startDrag(row, col);
+  });
+  items.push(moveBtn);
+
+  const closeBtn = scene.add.text(w/2 + 60, h/2 + ph/2 - 50, '❌ Schließen', {
+    font: '11px Arial', color: '#E74C3C'
+  }).setOrigin(0.5).setScrollFactor(0).setDepth(202).setInteractive({ useHandCursor: true });
+  closeBtn.on('pointerdown', () => { items.forEach(it => it.destroy()); scene._ridingInfoPanel = null; });
+  items.push(closeBtn);
+
+  scene._ridingInfoPanel = items;
+}
+
+/* ─── Product Sell Menu ─── */
+
+function showProductSellMenu(scene) {
+  const cam = scene.cameras.main;
+  const w = cam.width, h = cam.height;
+
+  if (scene._sellMenu) scene._sellMenu.forEach(it => it.destroy());
+  const items = [];
+
+  const overlay = scene.add.rectangle(w/2, h/2, w, h, 0x000000, 0.5)
+    .setScrollFactor(0).setDepth(300).setInteractive();
+  overlay.on('pointerdown', () => { items.forEach(it => it.destroy()); scene._sellMenu = null; });
+  items.push(overlay);
+
+  const pw = 380, ph = 380;
+  const panel = scene.add.rectangle(w/2, h/2, pw, ph, 0xffffff, 0.95)
+    .setScrollFactor(0).setDepth(301).setStrokeStyle(3, 0x24a56a);
+  items.push(panel);
+
+  const title = scene.add.text(w/2, h/2 - ph/2 + 20, '📦 Produkte verkaufen', {
+    font: 'bold 18px Arial', color: '#333'
+  }).setOrigin(0.5).setScrollFactor(0).setDepth(302);
+  items.push(title);
+
+  let yPos = h/2 - ph/2 + 55;
+  let hasProducts = false;
+
+  for (const [key, amount] of Object.entries(G.products)) {
+    if (amount <= 0) continue;
+    const pc = PRODUCT_CONFIG[key];
+    if (!pc) continue;
+    hasProducts = true;
+
+    const totalPrice = pc.sellPrice * amount;
+
+    const label = scene.add.text(w/2 - pw/2 + 15, yPos,
+      `${pc.emoji} ${pc.name}: ${amount}x`, {
+      font: '14px Arial', color: '#333'
+    }).setScrollFactor(0).setDepth(302);
+    items.push(label);
+
+    const capturedKey = key;
+    const capturedAmt = amount;
+
+    const sell1Btn = scene.add.text(w/2 + pw/2 - 130, yPos, `1x (${pc.sellPrice}€)`, {
+      font: 'bold 11px Arial', color: '#fff',
+      backgroundColor: '#4C97FF', padding: { x: 6, y: 3 }
+    }).setScrollFactor(0).setDepth(302).setInteractive({ useHandCursor: true });
+    sell1Btn.on('pointerdown', () => {
+      G.products[capturedKey]--;
+      G.money += pc.sellPrice;
+      G.xp += pc.sellPrice;
+      scene.showToast(`💰 1x ${pc.emoji} für ${pc.sellPrice}€ verkauft!`);
+      items.forEach(it => it.destroy()); scene._sellMenu = null;
+      showProductSellMenu(scene);
+      const uiScene = scene.scene.get('UIScene');
+      if (uiScene) uiScene.updateAll();
+    });
+    items.push(sell1Btn);
+
+    const sellAllBtn = scene.add.text(w/2 + pw/2 - 15, yPos, `Alle (${totalPrice}€)`, {
+      font: 'bold 11px Arial', color: '#fff',
+      backgroundColor: '#24a56a', padding: { x: 6, y: 3 }
+    }).setOrigin(1, 0).setScrollFactor(0).setDepth(302).setInteractive({ useHandCursor: true });
+    sellAllBtn.on('pointerdown', () => {
+      G.money += totalPrice;
+      G.xp += totalPrice;
+      G.products[capturedKey] = 0;
+      scene.showToast(`💰 ${capturedAmt}x ${pc.emoji} für ${totalPrice}€ verkauft!`);
+      items.forEach(it => it.destroy()); scene._sellMenu = null;
+      showProductSellMenu(scene);
+      const uiScene = scene.scene.get('UIScene');
+      if (uiScene) uiScene.updateAll();
+    });
+    items.push(sellAllBtn);
+
+    yPos += 35;
+  }
+
+  if (!hasProducts) {
+    const empty = scene.add.text(w/2, h/2, '📦 Keine Produkte zum Verkaufen.', {
+      font: '14px Arial', color: '#888', fontStyle: 'italic'
+    }).setOrigin(0.5).setScrollFactor(0).setDepth(302);
+    items.push(empty);
+  }
+
+  if (hasProducts) {
+    const totalAll = Object.entries(G.products).reduce((sum, [k, v]) => {
+      return sum + (PRODUCT_CONFIG[k] ? PRODUCT_CONFIG[k].sellPrice * v : 0);
+    }, 0);
+
+    const sellEverything = scene.add.text(w/2, h/2 + ph/2 - 60, `💰 ALLES verkaufen (${totalAll}€)`, {
+      font: 'bold 14px Arial', color: '#fff',
+      backgroundColor: '#FF6B35', padding: { x: 16, y: 8 }
+    }).setOrigin(0.5).setScrollFactor(0).setDepth(302).setInteractive({ useHandCursor: true });
+    sellEverything.on('pointerdown', () => {
+      for (const [k, v] of Object.entries(G.products)) {
+        if (v > 0 && PRODUCT_CONFIG[k]) {
+          G.money += PRODUCT_CONFIG[k].sellPrice * v;
+          G.xp += PRODUCT_CONFIG[k].sellPrice * v;
+          G.products[k] = 0;
+        }
+      }
+      scene.showToast(`💰 Alles für ${totalAll}€ verkauft!`);
+      items.forEach(it => it.destroy()); scene._sellMenu = null;
+      const uiScene = scene.scene.get('UIScene');
+      if (uiScene) uiScene.updateAll();
+    });
+    items.push(sellEverything);
+  }
+
+  const closeBtn = scene.add.text(w/2, h/2 + ph/2 - 22, '❌ Schließen', {
+    font: '13px Arial', color: '#E74C3C'
+  }).setOrigin(0.5).setScrollFactor(0).setDepth(302).setInteractive({ useHandCursor: true });
+  closeBtn.on('pointerdown', () => { items.forEach(it => it.destroy()); scene._sellMenu = null; });
+  items.push(closeBtn);
+
+  scene._sellMenu = items;
+}
+
 function showBuildingDetailPanel(scene, row, col) {
   if (scene._detailPanel) closeBuildingDetail(scene);
   const cell = scene.grid[row][col];
   if (!cell.building) return;
   const config = BUILDING_CONFIG[cell.building.key];
   if (!config) return;
+
+  // Riding buildings: show riding info panel
+  if (config.isRiding) {
+    showRidingPlaceInfo(scene, row, col);
+    return;
+  }
 
   // Research buildings: show info panel
   if (config.isResearch) {
@@ -188,9 +482,10 @@ function showBuildingDetailPanel(scene, row, col) {
   const headerH = 55;
   const perAnimalH = 75;
   const footerH = 45;
-  const ph = Math.min(cam.height - 20, headerH + animals.length * perAnimalH + footerH);
+  const py = 65; // Under top bar (60px)
+  const maxPh = cam.height - py - 65; // 65px space for bottom bar
+  const ph = Math.min(maxPh, headerH + animals.length * perAnimalH + footerH);
   const px = cam.width - pw - 10;
-  const py = 55;
 
   const items = [];
 
@@ -375,6 +670,27 @@ function showBuildingDetailPanel(scene, row, col) {
       }
     });
     items.push(sellBtn);
+
+    // Reitstunden-Button (nur für erwachsene Pferde)
+    if (animal.type === 'pferd' && (stage === 'adult' || stage === 'senior')) {
+      const ridingBuildings = findRidingBuildings(scene);
+      if (ridingBuildings.length > 0) {
+        const rideAnimal = animal;
+        const rideBtn = scene.add.text(px + pw - 85, yPos - 2, '🏇', {
+          font: 'bold 14px Arial',
+          backgroundColor: rideAnimal._ridingToday ? '#f5f5f5' : '#FFF3E0',
+          padding: { x: 3, y: 1 }
+        }).setScrollFactor(0).setDepth(152).setInteractive({ useHandCursor: true });
+        if (rideAnimal._ridingToday) {
+          rideBtn.setAlpha(0.5);
+        } else {
+          rideBtn.on('pointerdown', () => {
+            showRidingChoiceMenu(scene, rideAnimal, ridingBuildings, row, col);
+          });
+        }
+        items.push(rideBtn);
+      }
+    }
 
     yPos += 14;
 
@@ -1325,7 +1641,7 @@ class FarmScene extends Phaser.Scene {
 
     // Debug/info text for building clicks
     const cam = this.cameras.main;
-    this.debugText = this.add.text(15, 58, '', {
+    this.debugText = this.add.text(15, 64, '', {
       font: '12px Arial',
       color: '#ffffff',
       backgroundColor: '#00000066',
@@ -1639,8 +1955,20 @@ class FarmScene extends Phaser.Scene {
         animateConstruction(this, cell.sprites.building);
       }
 
+      // ─── Reitende Pferde auf Reitplatz/Springplatz ───
+      if (config.isRiding) {
+        const riders = G.animals.filter(a => a._ridingAt === bldg.id);
+        riders.slice(0, 4).forEach((a, i) => {
+          const riderEmoji = this.add.text(
+            centerX - (riders.length - 1) * 12 + i * 24, y + this.TILE_HEIGHT - 34, '🐴', { font: '18px Arial' }
+          ).setOrigin(0.5).setDepth(8);
+          animateAnimal(this, riderEmoji, riderEmoji.x, riderEmoji.y);
+          cell.sprites['rider_' + i] = riderEmoji;
+        });
+      }
+
       // ─── Tiere auf Gebäude-Tiles anzeigen ───
-      if (config.cap > 0 && bldg.animals && bldg.animals.length > 0) {
+      if (config.cap > 0 && !config.isRiding && bldg.animals && bldg.animals.length > 0) {
         const animals = G.animals.filter(a => a.buildingId === bldg.id);
         const show = animals.slice(0, 6);
         const animalStartX = centerX - (show.length - 1) * 10;
@@ -1730,6 +2058,9 @@ class FarmScene extends Phaser.Scene {
 
       // Forschung
       this.researchSystem.processDaily();
+
+      // Reitstunden-Einkommen
+      this.processRidingIncome();
 
       // Hofladen & Café & Forschungs- & Land-Einnahmen
       this.economySystem.processHofladen();
@@ -1973,7 +2304,7 @@ class FarmScene extends Phaser.Scene {
 
       if (row >= 0 && row < this.GRID_ROWS && col >= 0 && col < this.GRID_COLS) {
         const cell = this.grid[row][col];
-        if (cell.type !== 'empty') {
+        if (cell.type !== 'empty' && cell.type !== 'locked') {
           this.longPressTimer = this.time.delayedCall(400, () => {
             this.longPressTimer = null;
             this.buildingSystem.startDrag(row, col);
@@ -2293,6 +2624,30 @@ class FarmScene extends Phaser.Scene {
     return false;
   }
 
+  processRidingIncome() {
+    let totalIncome = 0;
+    let riders = 0;
+
+    for (const animal of G.animals) {
+      if (animal._ridingToday && animal._ridingIncome) {
+        if (animal.happy >= 50) {
+          totalIncome += animal._ridingIncome;
+          riders++;
+        }
+        // Reset — horse returns to stable next day
+        animal._ridingToday = false;
+        animal._ridingAt = null;
+        animal._ridingIncome = 0;
+      }
+    }
+
+    if (totalIncome > 0) {
+      G.money += totalIncome;
+      G.xp += totalIncome;
+      this.showToast(`🏇 Reitstunden: ${riders} Pferde → +${totalIncome}€!`);
+    }
+  }
+
   processLandIncome() {
     let totalIncome = 0;
     let foodProduced = {};
@@ -2441,12 +2796,14 @@ class FarmScene extends Phaser.Scene {
   highlightMoveTargets(srcRow, srcCol) {
     for (let r = 0; r < this.GRID_ROWS; r++) {
       for (let c = 0; c < this.GRID_COLS; c++) {
-        const tile = this.grid[r][c].baseTile;
+        const cell = this.grid[r][c];
+        const tile = cell.baseTile;
         if (!tile) continue;
+        if (cell.type === 'locked') continue; // skip locked tiles
 
         if (r === srcRow && c === srcCol) {
           tile.setStrokeStyle(3, 0x4C97FF); // source = blue
-        } else if (this.grid[r][c].type === 'empty') {
+        } else if (cell.type === 'empty') {
           tile.setStrokeStyle(3, 0x24a56a);  // empty = green
         } else {
           tile.setStrokeStyle(3, 0xFF6B35);  // occupied = orange (swap)
@@ -2470,7 +2827,7 @@ class FarmScene extends Phaser.Scene {
 
   showToast(message) {
     const cam = this.cameras.main;
-    const yBase = 65;
+    const yBase = 70;
     const yOffset = this._toasts.length * 30;
 
     const toast = this.add.text(cam.width / 2, yBase + yOffset, message, {

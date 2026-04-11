@@ -15,11 +15,12 @@ class UIScene extends Phaser.Scene {
     this.farmScene = this.scene.get('FarmScene');
 
     // ─── OBERE STATUSLEISTE ───
-    this.topBar = this.add.rectangle(w / 2, 0, w, 73, 0xFF6B35, 0.92).setOrigin(0.5, 0);
+    const topBarH = 60;
+    this.topBar = this.add.rectangle(w / 2, 0, w, topBarH, 0xFF6B35, 0.92).setOrigin(0.5, 0);
 
     // LINKS: Farm-Name (clickable)
-    this.farmNameText = this.add.text(15, 12, '', {
-      font: 'bold 21px Arial', color: '#FFD700'
+    this.farmNameText = this.add.text(15, 6, '', {
+      font: 'bold 19px Arial', color: '#FFD700'
     }).setInteractive({ useHandCursor: true });
     this.farmNameText.on('pointerdown', () => {
       const newName = window.prompt('Farm umbenennen:', G._farmName || 'Meine Farm');
@@ -29,42 +30,42 @@ class UIScene extends Phaser.Scene {
       }
     });
 
-    this.moneyText = this.add.text(15, 38, '', {
-      font: 'bold 23px Arial', color: '#ffffff'
+    this.moneyText = this.add.text(15, 32, '', {
+      font: 'bold 21px Arial', color: '#ffffff'
     });
 
-    this.dayText = this.add.text(200, 38, '', {
-      font: 'bold 18px Arial', color: '#ffffff'
+    this.dayText = this.add.text(200, 32, '', {
+      font: 'bold 16px Arial', color: '#ffffff'
     });
 
-    this.seasonText = this.add.text(360, 38, '', {
-      font: '17px Arial', color: '#FFE0B2'
+    this.seasonText = this.add.text(340, 32, '', {
+      font: '15px Arial', color: '#FFE0B2'
     });
 
-    this.weatherText = this.add.text(560, 12, '', {
-      font: '17px Arial', color: '#ffffff'
+    this.weatherText = this.add.text(520, 6, '', {
+      font: '15px Arial', color: '#ffffff'
     });
 
-    this.levelText = this.add.text(200, 12, '', {
-      font: 'bold 17px Arial', color: '#FFE0B2'
+    this.levelText = this.add.text(200, 6, '', {
+      font: 'bold 15px Arial', color: '#FFE0B2'
     });
 
-    this.animalText = this.add.text(310, 12, '', {
-      font: '17px Arial', color: '#FFE0B2'
+    this.animalText = this.add.text(310, 6, '', {
+      font: '15px Arial', color: '#FFE0B2'
     });
 
     // familyText removed — family system deaktiviert
 
-    this.resourceText = this.add.text(560, 38, '', {
-      font: '17px Arial', color: '#FFE0B2'
+    this.resourceText = this.add.text(520, 32, '', {
+      font: '15px Arial', color: '#FFE0B2'
     });
 
     // RECHTS: Buttons — von rechts nach links mit festem Abstand
-    const btnY = 25;
+    const btnY = 22;
 
     this.nextDayBtn = this.add.text(w - 15, btnY, '🌅 Nächster Tag', {
-      font: 'bold 18px Arial', color: '#fff',
-      backgroundColor: '#C04010', padding: { x: 16, y: 10 }
+      font: 'bold 16px Arial', color: '#fff',
+      backgroundColor: '#C04010', padding: { x: 14, y: 8 }
     }).setOrigin(1, 0.5).setInteractive({ useHandCursor: true });
 
     this.nextDayBtn.on('pointerdown', () => {
@@ -79,8 +80,8 @@ class UIScene extends Phaser.Scene {
     const nextDayWidth = this.nextDayBtn.width + 10;
 
     this.menuBtn = this.add.text(w - nextDayRight - nextDayWidth, btnY, '🏠', {
-      font: '23px Arial', color: '#fff',
-      backgroundColor: '#00000044', padding: { x: 8, y: 5 }
+      font: '20px Arial', color: '#fff',
+      backgroundColor: '#00000044', padding: { x: 6, y: 4 }
     }).setOrigin(1, 0.5).setInteractive({ useHandCursor: true });
     this.menuBtn.on('pointerdown', () => {
       SaveManager.autoSave(this.farmScene.grid);
@@ -93,8 +94,8 @@ class UIScene extends Phaser.Scene {
     const menuWidth = this.menuBtn.width + 8;
 
     this.saveBtn = this.add.text(w - nextDayRight - nextDayWidth - menuWidth, btnY, '💾', {
-      font: '23px Arial', color: '#fff',
-      backgroundColor: '#00000044', padding: { x: 8, y: 5 }
+      font: '20px Arial', color: '#fff',
+      backgroundColor: '#00000044', padding: { x: 6, y: 4 }
     }).setOrigin(1, 0.5).setInteractive({ useHandCursor: true });
     this.saveBtn.on('pointerdown', () => {
       this.farmScene.manualSave();
@@ -112,7 +113,7 @@ class UIScene extends Phaser.Scene {
       { emoji: '💕', text: 'Züchten',   cb: () => { this.farmScene.animalSystem?.breedAll(); } },
       { emoji: '💰', text: 'Babys',     cb: () => { this.farmScene.animalSystem?.sellBabies(); this.updateAll(); } },
       { emoji: '💰', text: 'Alte',      cb: () => { this.farmScene.animalSystem?.sellOld(); this.updateAll(); } },
-      { emoji: '📦', text: 'Verkauf',   cb: () => { this.farmScene.animalSystem?.sellAllProducts(); this.updateAll(); } },
+      { emoji: '📦', text: 'Verkauf',   cb: () => { if (typeof showProductSellMenu === 'function') showProductSellMenu(this.farmScene); else { this.farmScene.animalSystem?.sellAllProducts(); this.updateAll(); } } },
       { emoji: '🛒', text: 'Futter',    cb: () => { if (typeof showFoodShop === 'function') showFoodShop(this.farmScene); else this.farmScene.economySystem?.buyAllFood(); this.updateAll(); } },
       { emoji: '🐾', text: 'Tier',      cb: () => { this.farmScene.showAnimalShop?.(); } },
       { emoji: '📊', text: 'Menü',      cb: () => { this.scene.launch('ShopScene', { tab: 'overview' }); } },
@@ -143,7 +144,7 @@ class UIScene extends Phaser.Scene {
     });
 
     // ─── ZOOM CONTROLS (oben links, unter Statusleiste) ───
-    const zoomY = 78;
+    const zoomY = 68;
     const zoomStyle = {
       font: 'bold 21px Arial', color: '#333',
       backgroundColor: '#ffffffcc', padding: { x: 10, y: 5 }
