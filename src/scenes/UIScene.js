@@ -62,7 +62,7 @@ class UIScene extends Phaser.Scene {
     this.nextDayBtn.on('pointerout', () => this.nextDayBtn.setAlpha(1));
 
     // 💾 Speichern Button
-    this.saveBtn = this.add.text(w - 130, 8, '💾', {
+    this.saveBtn = this.add.text(w - 250, 14, '💾', {
       font: 'bold 20px Arial', color: '#fff',
       backgroundColor: '#00000044', padding: { x: 8, y: 4 }
     }).setInteractive({ useHandCursor: true });
@@ -71,7 +71,7 @@ class UIScene extends Phaser.Scene {
     });
 
     // 🏠 Zurück zum Menü Button
-    this.menuBtn = this.add.text(w - 90, 8, '🏠', {
+    this.menuBtn = this.add.text(w - 215, 14, '🏠', {
       font: 'bold 20px Arial', color: '#fff',
       backgroundColor: '#00000044', padding: { x: 8, y: 4 }
     }).setInteractive({ useHandCursor: true });
@@ -191,7 +191,7 @@ class UIScene extends Phaser.Scene {
     const prog = this.farmScene.progressionSystem;
     if (prog) {
       const lvl = prog.getLevelInfo();
-      this.levelText.setText(`${lvl.badge} Lv.${lvl.level}`);
+      this.levelText.setText(lvl.badge);
     }
 
     // Tiere

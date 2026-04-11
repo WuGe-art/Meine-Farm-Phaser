@@ -12,7 +12,21 @@ class AnimalSystem {
     const cfg = ANIMAL_CONFIG[type];
     const names = ANIMAL_NAMES[type];
     const pool = gender === 'f' ? names.f : names.m;
-    const name = pool[randInt(0, pool.length - 1)];
+    const existingNames = G.animals.filter(a => a.type === type).map(a => a.name);
+    let name = pool[randInt(0, pool.length - 1)];
+    if (existingNames.includes(name)) {
+      const unused = pool.filter(n => !existingNames.includes(n));
+      if (unused.length > 0) {
+        name = unused[randInt(0, unused.length - 1)];
+      } else {
+        let suffix = 2;
+        const baseName = name;
+        while (existingNames.includes(name)) {
+          name = `${baseName} ${suffix}`;
+          suffix++;
+        }
+      }
+    }
 
     return {
       id: G.nextAnimalId++,
@@ -130,6 +144,26 @@ class AnimalSystem {
     }
     if (count > 0) this.scene.showToast(`🌿 ${count} Tiere gefüttert!`);
     else this.scene.showToast('⚠️ Nicht genug Futter!');
+    this.scene.renderAllTiles();
+    this.scene.updateHUD();
+  }
+
+  // ─── Einzelnes Tier füttern ───
+  feedAnimal(animalId) {
+    const animal = G.animals.find(a => a.id === animalId);
+    if (!animal) return false;
+    const cfg = ANIMAL_CONFIG[animal.type];
+    if ((G.food[cfg.food] || 0) < 1) {
+      this.scene.showToast(`⚠️ Kein ${FOOD_CONFIG[cfg.food]?.name || cfg.food}!`);
+      return false;
+    }
+    const give = Math.min(G.food[cfg.food], cfg.foodAmt);
+    G.food[cfg.food] -= give;
+    animal.hunger = Math.min(100, animal.hunger + give * 10);
+    this.scene.showToast(`🌿 ${animal.name} gefüttert!`);
+    this.scene.renderAllTiles();
+    this.scene.updateHUD();
+    return true;
   }
 
   // ─── Alle züchten ───

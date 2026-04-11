@@ -57,7 +57,11 @@ class BuildingSystem {
   // ─── Drag & Drop Verschieben ───
   startDrag(row, col) {
     const cell = this.scene.grid[row][col];
-    if (cell.type === 'empty' || cell.type === 'farmhouse') return;
+    if (cell.type === 'empty') return;
+    if (cell.type === 'farmhouse') {
+      this.scene.showToast('🏠 Farmhaus kann nicht verschoben werden!');
+      return;
+    }
 
     this.dragBuilding = { row, col };
     this.scene.highlightMoveTargets(row, col);
