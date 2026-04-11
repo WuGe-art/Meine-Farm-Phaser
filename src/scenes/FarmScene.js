@@ -836,12 +836,14 @@ class FarmScene extends Phaser.Scene {
     cam.centerOn(centerX, centerY);
 
     // ─── Mouse wheel zoom ───
-    this.input.on('wheel', (pointer, gameObjects, deltaX, deltaY) => {
-      const zoomStep = 0.1;
-      if (deltaY < 0) {
-        cam.zoom = Math.min(3.0, cam.zoom + zoomStep);
+    this.input.on('wheel', (pointer, gameObjects, deltaX, deltaY, deltaZ) => {
+      if (pointer.event.ctrlKey) {
+        const zoomStep = 0.05;
+        if (deltaY < 0) cam.zoom = Math.min(3.0, cam.zoom + zoomStep);
+        else cam.zoom = Math.max(0.4, cam.zoom - zoomStep);
       } else {
-        cam.zoom = Math.max(0.4, cam.zoom - zoomStep);
+        cam.scrollX += deltaX * 0.5 / cam.zoom;
+        cam.scrollY += deltaY * 0.5 / cam.zoom;
       }
     });
 
