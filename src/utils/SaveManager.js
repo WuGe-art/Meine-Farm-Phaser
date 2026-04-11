@@ -1,5 +1,5 @@
 /* ══════════════════════════════════════
-   SaveManager — Speichern & Laden
+   SaveManager — Speichern & Laden v3
 
    Slots:
    - 'autosave'     — Automatisch nach jedem Tag
@@ -8,7 +8,8 @@
    - 'slot_3'       — Manueller Slot 3
    ══════════════════════════════════════ */
 
-const SAVE_PREFIX = 'meineFarm_';
+const SAVE_PREFIX = 'meineFarm_v3_';
+const SAVE_PREFIX_OLD = 'meineFarm_';
 const SAVE_SLOTS = ['autosave', 'slot_1', 'slot_2', 'slot_3'];
 
 // Game State — globales Objekt
@@ -33,6 +34,10 @@ const G = {
   availableOrders: [],
   activeOrder: null,
   completedOrders: 0,
+  // Runtime-only (nicht gespeichert)
+  _activeSlot: null,
+  _farmName: 'Meine Farm',
+  _savedGrid: null,
 };
 
 class SaveManager {
@@ -45,9 +50,10 @@ class SaveManager {
     }
 
     const data = {
-      version: 3,
+      version: 4,
       slotId: slotId,
       slotName: slotName || SaveManager.generateSlotName(),
+      farmName: G._farmName || 'Meine Farm',
       savedAt: new Date().toISOString(),
 
       // Game State — Deep Copy
@@ -63,12 +69,12 @@ class SaveManager {
         totalBreeds: G.totalBreeds || 0,
         weather: G.weather,
         weatherForecast: G.weatherForecast ? [...G.weatherForecast] : [],
-        hofladen: G.hofladen ? { ...G.hofladen } : { level: 0, building: false, buildDaysLeft: 0 },
-        cafe: G.cafe ? { ...G.cafe } : { level: 0, building: false, buildDaysLeft: 0 },
-        shop: G.shop ? { ...G.shop } : { level: 0, building: false, buildDaysLeft: 0 },
+        hofladen: G.hofladen ? { ...G.hofladen } : { level: 0, building: false, buildDaysLeft: 0, targetLevel: 0 },
+        cafe: G.cafe ? { ...G.cafe } : { level: 0, building: false, buildDaysLeft: 0, targetLevel: 0 },
+        shop: G.shop ? { ...G.shop } : { level: 0, building: false, buildDaysLeft: 0, targetLevel: 0 },
         research: G.research ? { active: G.research.active ? { ...G.research.active } : null, completed: [...(G.research.completed || [])] } : { active: null, completed: [] },
         family: G.family ? { ...G.family } : { hunger: 100, satisfaction: 100 },
-        farmhouse: G.farmhouse ? { ...G.farmhouse } : { level: 1, building: false, buildDaysLeft: 0 },
+        farmhouse: G.farmhouse ? { ...G.farmhouse } : { level: 1, building: false, buildDaysLeft: 0, targetLevel: 0 },
         availableOrders: G.availableOrders ? G.availableOrders.map(o => ({ ...o })) : [],
         activeOrder: G.activeOrder ? { ...G.activeOrder } : null,
         completedOrders: G.completedOrders || 0,
@@ -85,6 +91,7 @@ class SaveManager {
         animalTypes: new Set(G.animals.map(a => a.type)).size,
         level: G.level,
         levelTitle: SaveManager.getLevelTitle(G.level),
+        farmName: G._farmName || 'Meine Farm',
       }
     };
 
@@ -113,8 +120,7 @@ class SaveManager {
     try {
       const raw = localStorage.getItem(SAVE_PREFIX + slotId);
       if (!raw) return null;
-      const data = JSON.parse(raw);
-      return data;
+      return JSON.parse(raw);
     } catch (e) {
       console.error('Load failed:', e);
       return null;
@@ -122,34 +128,41 @@ class SaveManager {
   }
 
   // ─── Save in Game State übernehmen ───
-  static restoreState(saveData) {
+  static restoreToGameState(saveData) {
     if (!saveData || !saveData.state) return false;
 
     const s = saveData.state;
 
-    G.money = s.money || 1000;
-    G.day = s.day || 1;
-    G.xp = s.xp || 0;
-    G.level = s.level || 1;
+    G.money = s.money ?? 1000;
+    G.day = s.day ?? 1;
+    G.xp = s.xp ?? 0;
+    G.level = s.level ?? 1;
+
+    // Food — sicherstellen dass alle Keys existieren
     G.food = s.food || {};
     if (G.food.heu === undefined) G.food.heu = 20;
     if (G.food.getreide === undefined) G.food.getreide = 80;
     if (G.food.schrot === undefined) G.food.schrot = 25;
+
     G.products = s.products || { ei: 0, milch: 0, wolle: 0, ziegenmilch: 0, lamawolle: 0, alpakawolle: 0 };
     G.animals = s.animals || [];
     G.nextAnimalId = s.nextAnimalId || (G.animals.length > 0 ? Math.max(...G.animals.map(a => a.id)) + 1 : 1);
     G.totalBreeds = s.totalBreeds || 0;
     G.weather = s.weather || 'sonnig';
     G.weatherForecast = s.weatherForecast || [];
-    G.hofladen = s.hofladen || { level: 0, building: false, buildDaysLeft: 0 };
-    G.cafe = s.cafe || { level: 0, building: false, buildDaysLeft: 0 };
-    G.shop = s.shop || { level: 0, building: false, buildDaysLeft: 0 };
+    G.hofladen = s.hofladen || { level: 0, building: false, buildDaysLeft: 0, targetLevel: 0 };
+    G.cafe = s.cafe || { level: 0, building: false, buildDaysLeft: 0, targetLevel: 0 };
+    G.shop = s.shop || { level: 0, building: false, buildDaysLeft: 0, targetLevel: 0 };
     G.research = s.research || { active: null, completed: [] };
     G.family = s.family || { hunger: 100, satisfaction: 100 };
-    G.farmhouse = s.farmhouse || { level: 1, building: false, buildDaysLeft: 0 };
+    G.farmhouse = s.farmhouse || { level: 1, building: false, buildDaysLeft: 0, targetLevel: 0 };
     G.availableOrders = s.availableOrders || [];
     G.activeOrder = s.activeOrder || null;
     G.completedOrders = s.completedOrders || 0;
+
+    // Runtime-Felder aus Save-Metadaten
+    G._farmName = saveData.farmName || 'Meine Farm';
+    G._savedGrid = saveData.grid || null;
 
     return true;
   }
@@ -169,7 +182,6 @@ class SaveManager {
           constructing: cell.building.constructing || false,
           buildDaysLeft: cell.building.buildDaysLeft || 0,
         } : null,
-        farmhouseSection: cell.farmhouseSection || null,
       };
     }));
   }
@@ -182,7 +194,6 @@ class SaveManager {
       return {
         type: cell.type || 'empty',
         building: cell.building ? { ...cell.building } : null,
-        farmhouseSection: cell.farmhouseSection || null,
         sprites: {},
         baseTile: null,
       };
@@ -203,6 +214,7 @@ class SaveManager {
         infos.push({
           slotId,
           slotName: data.slotName || slotId,
+          farmName: data.farmName || data.meta.farmName || 'Meine Farm',
           savedAt: data.savedAt,
           meta: data.meta,
           exists: true,
@@ -211,6 +223,7 @@ class SaveManager {
         infos.push({
           slotId,
           slotName: null,
+          farmName: null,
           savedAt: null,
           meta: null,
           exists: false,
@@ -246,47 +259,71 @@ class SaveManager {
     return titles[level] || `Level ${level}`;
   }
 
-  // ─── Migration: alte Saves (v2) → v3 ───
-  static migrateOldSave() {
+  // ─── Migration: alte Saves (v2/v3 altes Prefix) → v4 ───
+  static migrateOldSaves() {
+    let migrated = false;
+
+    // 1. Ganz altes Format (meineFarm_phaser)
     try {
       const raw = localStorage.getItem('meineFarm_phaser');
-      if (!raw) return false;
-      const old = JSON.parse(raw);
-      if (!old || !old.G) return false;
-
-      // Baue v3-Format
-      const fakeG = old.G;
-      // Temporär G überschreiben für save()
-      Object.assign(G, fakeG);
-      if (!G.weatherForecast) G.weatherForecast = [];
-
-      // Als Autosave speichern
-      const grid = old.grid || null;
-      const data = {
-        version: 3,
-        slotId: 'autosave',
-        slotName: '⏰ Migriert',
-        savedAt: new Date().toISOString(),
-        state: JSON.parse(JSON.stringify(G)),
-        grid: grid,
-        meta: {
-          day: G.day,
-          money: Math.round(G.money),
-          animalCount: G.animals ? G.animals.length : 0,
-          animalTypes: G.animals ? new Set(G.animals.map(a => a.type)).size : 0,
-          level: G.level,
-          levelTitle: SaveManager.getLevelTitle(G.level),
+      if (raw) {
+        const old = JSON.parse(raw);
+        if (old && old.G) {
+          Object.assign(G, old.G);
+          if (!G.weatherForecast) G.weatherForecast = [];
+          const grid = old.grid || null;
+          const data = {
+            version: 4,
+            slotId: 'autosave',
+            slotName: '⏰ Migriert',
+            farmName: 'Meine Farm',
+            savedAt: new Date().toISOString(),
+            state: JSON.parse(JSON.stringify(G)),
+            grid: grid,
+            meta: {
+              day: G.day,
+              money: Math.round(G.money),
+              animalCount: G.animals ? G.animals.length : 0,
+              animalTypes: G.animals ? new Set(G.animals.map(a => a.type)).size : 0,
+              level: G.level,
+              levelTitle: SaveManager.getLevelTitle(G.level),
+              farmName: 'Meine Farm',
+            }
+          };
+          localStorage.setItem(SAVE_PREFIX + 'autosave', JSON.stringify(data));
+          localStorage.removeItem('meineFarm_phaser');
+          console.log('Migrated meineFarm_phaser → v4 autosave');
+          migrated = true;
         }
-      };
-      localStorage.setItem(SAVE_PREFIX + 'autosave', JSON.stringify(data));
-
-      // Alten Key entfernen
-      localStorage.removeItem('meineFarm_phaser');
-      console.log('Migrated old save to autosave slot');
-      return true;
+      }
     } catch (e) {
-      console.error('Migration failed:', e);
-      return false;
+      console.error('Migration meineFarm_phaser failed:', e);
     }
+
+    // 2. Altes Prefix meineFarm_ → neues Prefix meineFarm_v3_
+    for (const slotId of SAVE_SLOTS) {
+      try {
+        const oldKey = SAVE_PREFIX_OLD + slotId;
+        const newKey = SAVE_PREFIX + slotId;
+        // Nur migrieren wenn neuer Key noch nicht existiert
+        if (localStorage.getItem(newKey)) continue;
+        const raw = localStorage.getItem(oldKey);
+        if (!raw) continue;
+        const data = JSON.parse(raw);
+        if (!data) continue;
+        // Version hochsetzen und farmName ergänzen
+        data.version = 4;
+        if (!data.farmName) data.farmName = 'Meine Farm';
+        if (data.meta && !data.meta.farmName) data.meta.farmName = 'Meine Farm';
+        localStorage.setItem(newKey, JSON.stringify(data));
+        localStorage.removeItem(oldKey);
+        console.log(`Migrated ${oldKey} → ${newKey}`);
+        migrated = true;
+      } catch (e) {
+        console.error(`Migration ${slotId} failed:`, e);
+      }
+    }
+
+    return migrated;
   }
 }

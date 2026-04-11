@@ -58,10 +58,6 @@ class BuildingSystem {
   startDrag(row, col) {
     const cell = this.scene.grid[row][col];
     if (cell.type === 'empty') return;
-    if (cell.type === 'farmhouse') {
-      this.scene.showToast('🏠 Farmhaus kann nicht verschoben werden!');
-      return;
-    }
 
     this.dragBuilding = { row, col };
     this.scene.highlightMoveTargets(row, col);
@@ -80,12 +76,6 @@ class BuildingSystem {
 
     const srcCell = this.scene.grid[srcRow][srcCol];
     const targetCell = this.scene.grid[targetRow][targetCol];
-
-    if (targetCell.type === 'farmhouse') {
-      this.scene.showToast('❌ Hier nicht möglich!');
-      this.cancelDrag();
-      return;
-    }
 
     if (targetCell.type === 'empty') {
       // Verschieben
@@ -118,7 +108,8 @@ class BuildingSystem {
   // ─── Abreißen ───
   demolish(row, col) {
     const cell = this.scene.grid[row][col];
-    if (cell.type === 'empty' || cell.type === 'farmhouse') return false;
+    if (cell.type === 'empty') return false;
+    if (cell.building && cell.building.key === 'farmhouse') return false;
     if (cell.building && cell.building.animals && cell.building.animals.length > 0) return false;
 
     const config = BUILDING_CONFIG[cell.building.key];

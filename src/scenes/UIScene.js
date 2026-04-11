@@ -16,36 +16,47 @@ class UIScene extends Phaser.Scene {
     // ─── OBERE STATUSLEISTE ───
     this.topBar = this.add.rectangle(w / 2, 0, w, 56, 0xFF6B35, 0.92).setOrigin(0.5, 0);
 
-    // LINKS: Status-Infos
-    this.moneyText = this.add.text(15, 12, '', {
+    // LINKS: Farm-Name (clickable)
+    this.farmNameText = this.add.text(15, 12, '', {
+      font: 'bold 16px Arial', color: '#FFD700'
+    }).setInteractive({ useHandCursor: true });
+    this.farmNameText.on('pointerdown', () => {
+      const newName = window.prompt('Farm umbenennen:', G._farmName || 'Meine Farm');
+      if (newName !== null && newName.trim()) {
+        G._farmName = newName.trim();
+        this.updateAll();
+      }
+    });
+
+    this.moneyText = this.add.text(15, 32, '', {
       font: 'bold 18px Arial', color: '#ffffff'
     });
 
-    this.dayText = this.add.text(160, 12, '', {
+    this.dayText = this.add.text(160, 32, '', {
       font: 'bold 14px Arial', color: '#ffffff'
     });
 
-    this.seasonText = this.add.text(280, 12, '', {
+    this.seasonText = this.add.text(280, 32, '', {
       font: '13px Arial', color: '#FFE0B2'
     });
 
-    this.weatherText = this.add.text(280, 30, '', {
+    this.weatherText = this.add.text(420, 12, '', {
       font: '13px Arial', color: '#ffffff'
     });
 
-    this.levelText = this.add.text(15, 32, '', {
-      font: 'bold 13px Arial', color: '#FFD700'
+    this.levelText = this.add.text(160, 12, '', {
+      font: 'bold 13px Arial', color: '#FFE0B2'
     });
 
-    this.animalText = this.add.text(130, 32, '', {
+    this.animalText = this.add.text(240, 12, '', {
       font: '13px Arial', color: '#FFE0B2'
     });
 
-    this.familyText = this.add.text(230, 32, '', {
+    this.familyText = this.add.text(340, 12, '', {
       font: '13px Arial', color: '#FFE0B2'
     });
 
-    this.resourceText = this.add.text(420, 12, '', {
+    this.resourceText = this.add.text(420, 32, '', {
       font: '13px Arial', color: '#FFE0B2'
     });
 
@@ -74,6 +85,7 @@ class UIScene extends Phaser.Scene {
     }).setOrigin(1, 0.5).setInteractive({ useHandCursor: true });
     this.menuBtn.on('pointerdown', () => {
       SaveManager.autoSave(this.farmScene.grid);
+      this.scene.stop('ShopScene');
       this.scene.stop('FarmScene');
       this.scene.stop('UIScene');
       this.scene.start('MenuScene');
@@ -173,6 +185,9 @@ class UIScene extends Phaser.Scene {
   }
 
   updateAll() {
+    // Farm-Name
+    this.farmNameText.setText(`🌾 ${G._farmName || 'Meine Farm'}`);
+
     // Geld
     this.moneyText.setText(`💰 ${Math.round(G.money)}€`);
 

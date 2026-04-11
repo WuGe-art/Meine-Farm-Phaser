@@ -155,11 +155,18 @@ function addSeasonalDecoration(scene) {
 function showBuildingDetailPanel(scene, row, col) {
   if (scene._detailPanel) closeBuildingDetail(scene);
   const cell = scene.grid[row][col];
-  const isFarmhouse = cell.type === 'farmhouse';
-  const config = BUILDING_CONFIG[cell.building?.key || 'farmhouse'];
+  const config = BUILDING_CONFIG[cell.building?.key];
+  if (!config) return;
+
+  // Research buildings: show info toast only
+  if (config.isResearch) {
+    scene.showToast(`${config.emoji} ${config.name} — Forschungsgebäude`);
+    return;
+  }
+
   const animals = G.animals.filter(a => a.buildingId === cell.building?.id);
   const cam = scene.cameras.main;
-  const pw = 240, ph = isFarmhouse ? 260 : 320;
+  const pw = 240, ph = 320;
   const px = cam.width - pw - 10, py = 60;
 
   const bg = scene.add.rectangle(px + pw / 2, py + ph / 2, pw, ph, 0xffffff, 0.92)
@@ -168,79 +175,14 @@ function showBuildingDetailPanel(scene, row, col) {
     font: 'bold 16px Arial', color: '#333'
   }).setOrigin(0.5).setScrollFactor(0).setDepth(151);
 
-  let capText;
-  if (isFarmhouse) {
-    const fh = FARMHOUSE_LEVELS[G.farmhouse.level];
-    capText = scene.add.text(px + pw / 2, py + 38, `${fh.name} (XP +${Math.round(fh.xpBonus * 100)}%)`, {
-      font: '13px Arial', color: '#666'
-    }).setOrigin(0.5).setScrollFactor(0).setDepth(151);
-  } else {
-    capText = scene.add.text(px + pw / 2, py + 38, `${animals.length}/${config.cap} Tiere`, {
-      font: '13px Arial', color: '#666'
-    }).setOrigin(0.5).setScrollFactor(0).setDepth(151);
-  }
+  const capText = scene.add.text(px + pw / 2, py + 38, `${animals.length}/${config.cap} Tiere`, {
+    font: '13px Arial', color: '#666'
+  }).setOrigin(0.5).setScrollFactor(0).setDepth(151);
 
   const items = [];
   let yPos = py + 60;
 
-  if (isFarmhouse) {
-    // ─── Farmhouse upgrade section ───
-    const curLevel = G.farmhouse.level;
-    const nextLevel = curLevel + 1;
-
-    if (G.farmhouse.building) {
-      const buildInfo = scene.add.text(px + 10, yPos, `🏗️ Ausbau läuft... (${G.farmhouse.buildDaysLeft} Tage)`, {
-        font: '12px Arial', color: '#FF6B35'
-      }).setScrollFactor(0).setDepth(151);
-      items.push(buildInfo);
-    } else if (nextLevel <= 4) {
-      const next = FARMHOUSE_LEVELS[nextLevel];
-      const infoLine1 = scene.add.text(px + 10, yPos, `Nächstes: ${next.emoji} ${next.name}`, {
-        font: '12px Arial', color: '#333'
-      }).setScrollFactor(0).setDepth(151);
-      items.push(infoLine1);
-      yPos += 20;
-
-      const infoLine2 = scene.add.text(px + 10, yPos, `Kosten: ${next.cost}€ | ${next.buildDays} Tage`, {
-        font: '11px Arial', color: '#666'
-      }).setScrollFactor(0).setDepth(151);
-      items.push(infoLine2);
-      yPos += 20;
-
-      const infoLine3 = scene.add.text(px + 10, yPos, `XP-Bonus: +${Math.round(next.xpBonus * 100)}%`, {
-        font: '11px Arial', color: '#666'
-      }).setScrollFactor(0).setDepth(151);
-      items.push(infoLine3);
-      yPos += 25;
-
-      const canAfford = G.money >= next.cost;
-      const upgradeBtn = scene.add.text(px + pw / 2, yPos, `⬆️ Ausbauen (${next.cost}€)`, {
-        font: 'bold 13px Arial', color: '#fff',
-        backgroundColor: canAfford ? '#24a56a' : '#999999',
-        padding: { x: 12, y: 6 }
-      }).setOrigin(0.5).setScrollFactor(0).setDepth(152);
-
-      if (canAfford) {
-        upgradeBtn.setInteractive({ useHandCursor: true });
-        upgradeBtn.on('pointerdown', () => {
-          G.money -= next.cost;
-          G.farmhouse.building = true;
-          G.farmhouse.buildDaysLeft = next.buildDays;
-          G.farmhouse.targetLevel = nextLevel;
-          closeBuildingDetail(scene);
-          scene.showToast(`🏗️ Ausbau zu ${next.name} gestartet!`);
-          scene.renderAllTiles();
-          scene.updateHUD();
-        });
-      }
-      items.push(upgradeBtn);
-    } else {
-      const maxText = scene.add.text(px + 10, yPos, '✨ Maximale Ausbaustufe erreicht!', {
-        font: '12px Arial', color: '#24a56a'
-      }).setScrollFactor(0).setDepth(151);
-      items.push(maxText);
-    }
-  } else {
+  {
     // ─── Regular building — animal list with feed buttons ───
     for (const a of animals.slice(0, 8)) {
       const stage = scene.animalSystem.getAgeStage(a);
@@ -284,7 +226,7 @@ function showBuildingDetailPanel(scene, row, col) {
   let moveBtn = null;
   let demolishBtn = null;
 
-  if (!isFarmhouse) {
+  {
     moveBtn = scene.add.text(px + 10, py + ph - 35, '🔄 Verschieben', {
       font: 'bold 11px Arial', color: '#fff', backgroundColor: '#4C97FF',
       padding: { x: 8, y: 4 }
@@ -319,6 +261,150 @@ function closeBuildingDetail(scene) {
   if (p.moveBtn) p.moveBtn.destroy();
   if (p.demolishBtn) p.demolishBtn.destroy();
   scene._detailPanel = null;
+}
+
+function showFarmhousePanel(scene) {
+  if (scene._farmhousePanel) closeFarmhousePanel(scene);
+  const cam = scene.cameras.main;
+  const w = cam.width, h = cam.height;
+  const panelW = 400, panelH = 380;
+  const px = (w - panelW) / 2, py = (h - panelH) / 2;
+  const items = [];
+
+  const overlay = scene.add.rectangle(w / 2, h / 2, w, h, 0x000000, 0.5)
+    .setScrollFactor(0).setDepth(300).setInteractive();
+  overlay.on('pointerdown', () => closeFarmhousePanel(scene));
+  items.push(overlay);
+
+  const bg = scene.add.rectangle(w / 2, h / 2, panelW, panelH, 0xffffff, 0.95)
+    .setScrollFactor(0).setDepth(301).setStrokeStyle(3, 0x24a56a);
+  items.push(bg);
+
+  const fhLevel = G.farmhouse?.level || 1;
+  const fhConfig = FARMHOUSE_LEVELS[fhLevel];
+  const titleStr = `${fhConfig?.emoji || '🏠'} ${fhConfig?.name || 'Farmhaus'}`;
+  const title = scene.add.text(w / 2, py + 25, titleStr, {
+    font: 'bold 20px Arial', color: '#333'
+  }).setOrigin(0.5).setScrollFactor(0).setDepth(302);
+  items.push(title);
+
+  // Farm Name
+  const farmName = scene.add.text(w / 2, py + 52, `🌾 ${G._farmName || 'Meine Farm'}`, {
+    font: '14px Arial', color: '#666'
+  }).setOrigin(0.5).setScrollFactor(0).setDepth(302);
+  items.push(farmName);
+
+  // Current level info
+  const xpBonusStr = fhConfig?.xpBonus ? `XP +${Math.round(fhConfig.xpBonus * 100)}%` : 'Keine Boni';
+  const levelInfo = scene.add.text(w / 2, py + 78, `Level ${fhLevel}/4 — ${xpBonusStr}`, {
+    font: '13px Arial', color: '#555'
+  }).setOrigin(0.5).setScrollFactor(0).setDepth(302);
+  items.push(levelInfo);
+
+  let yPos = py + 110;
+
+  if (G.farmhouse.building) {
+    // Ausbau läuft
+    const buildInfo = scene.add.text(w / 2, yPos, `🏗️ Ausbau läuft... (${G.farmhouse.buildDaysLeft} Tage)`, {
+      font: 'bold 14px Arial', color: '#FF6B35'
+    }).setOrigin(0.5).setScrollFactor(0).setDepth(302);
+    items.push(buildInfo);
+    yPos += 35;
+
+    const targetConfig = FARMHOUSE_LEVELS[G.farmhouse.targetLevel];
+    if (targetConfig) {
+      const targetInfo = scene.add.text(w / 2, yPos, `Wird zu: ${targetConfig.emoji} ${targetConfig.name}`, {
+        font: '13px Arial', color: '#555'
+      }).setOrigin(0.5).setScrollFactor(0).setDepth(302);
+      items.push(targetInfo);
+    }
+  } else if (fhLevel < 4) {
+    // Upgrade möglich
+    const nextLevel = fhLevel + 1;
+    const next = FARMHOUSE_LEVELS[nextLevel];
+
+    const upgradeTitle = scene.add.text(w / 2, yPos, `Nächstes Upgrade: ${next.emoji} ${next.name}`, {
+      font: 'bold 14px Arial', color: '#333'
+    }).setOrigin(0.5).setScrollFactor(0).setDepth(302);
+    items.push(upgradeTitle);
+    yPos += 25;
+
+    const costInfo = scene.add.text(w / 2, yPos, `💰 ${next.cost}€  |  🏗️ ${next.buildDays} Tage  |  XP +${Math.round(next.xpBonus * 100)}%`, {
+      font: '13px Arial', color: '#666'
+    }).setOrigin(0.5).setScrollFactor(0).setDepth(302);
+    items.push(costInfo);
+    yPos += 30;
+
+    const canAfford = G.money >= next.cost;
+    const upgradeBtn = scene.add.text(w / 2, yPos, `⬆️ Ausbauen (${next.cost}€)`, {
+      font: 'bold 15px Arial', color: '#fff',
+      backgroundColor: canAfford ? '#24a56a' : '#999999',
+      padding: { x: 20, y: 10 }
+    }).setOrigin(0.5).setScrollFactor(0).setDepth(302);
+
+    if (canAfford) {
+      upgradeBtn.setInteractive({ useHandCursor: true });
+      upgradeBtn.on('pointerdown', () => {
+        G.money -= next.cost;
+        G.farmhouse.building = true;
+        G.farmhouse.buildDaysLeft = next.buildDays;
+        G.farmhouse.targetLevel = nextLevel;
+        closeFarmhousePanel(scene);
+        scene.showToast(`🏗️ Ausbau zu ${next.name} gestartet!`);
+        scene.renderAllTiles();
+        scene.updateHUD();
+      });
+    }
+    items.push(upgradeBtn);
+  } else {
+    const maxText = scene.add.text(w / 2, yPos, '✨ Maximale Ausbaustufe erreicht!', {
+      font: 'bold 14px Arial', color: '#24a56a'
+    }).setOrigin(0.5).setScrollFactor(0).setDepth(302);
+    items.push(maxText);
+  }
+
+  // Familie-Status
+  yPos = py + panelH - 100;
+  if (G.family) {
+    const familyEmoji = G.family.hunger > 60 ? '😊' : G.family.hunger > 30 ? '😐' : '😢';
+    const familyInfo = scene.add.text(w / 2, yPos, `Familie: ${familyEmoji} Satt ${G.family.hunger}%  |  Zufrieden ${G.family.satisfaction}%`, {
+      font: '13px Arial', color: '#555'
+    }).setOrigin(0.5).setScrollFactor(0).setDepth(302);
+    items.push(familyInfo);
+  }
+
+  // Rename button
+  yPos = py + panelH - 65;
+  const renameBtn = scene.add.text(w / 2 - 80, yPos, '✏️ Umbenennen', {
+    font: 'bold 12px Arial', color: '#fff',
+    backgroundColor: '#4C97FF', padding: { x: 10, y: 6 }
+  }).setOrigin(0.5).setScrollFactor(0).setDepth(302).setInteractive({ useHandCursor: true });
+  renameBtn.on('pointerdown', () => {
+    const newName = window.prompt('Neuer Farm-Name:', G._farmName || 'Meine Farm');
+    if (newName !== null && newName.trim()) {
+      G._farmName = newName.trim();
+      closeFarmhousePanel(scene);
+      showFarmhousePanel(scene);
+      scene.updateHUD();
+    }
+  });
+  items.push(renameBtn);
+
+  // Close button
+  const closeBtn = scene.add.text(w / 2 + 80, yPos, '❌ Schließen', {
+    font: 'bold 12px Arial', color: '#E74C3C',
+    backgroundColor: '#fff0f0', padding: { x: 10, y: 6 }
+  }).setOrigin(0.5).setScrollFactor(0).setDepth(302).setInteractive({ useHandCursor: true });
+  closeBtn.on('pointerdown', () => closeFarmhousePanel(scene));
+  items.push(closeBtn);
+
+  scene._farmhousePanel = items;
+}
+
+function closeFarmhousePanel(scene) {
+  if (!scene._farmhousePanel) return;
+  scene._farmhousePanel.forEach(it => it.destroy());
+  scene._farmhousePanel = null;
 }
 
 function showFoodShop(scene) {
@@ -487,6 +573,12 @@ function getBuildingSize(key) {
     alpakastall:    { w: 0.38, h: 0.32 },
     cafe:           { w: 0.42, h: 0.35 },
     bauernladen:    { w: 0.42, h: 0.35 },
+    tierarzt:       { w: 0.35, h: 0.30 },
+    brutkasten:     { w: 0.28, h: 0.25 },
+    auto_fuetterung:{ w: 0.32, h: 0.28 },
+    marketing_buero:{ w: 0.35, h: 0.30 },
+    genetik_labor:  { w: 0.38, h: 0.32 },
+    premium_kueche: { w: 0.35, h: 0.30 },
   };
   return sizes[key] || { w: 0.38, h: 0.32 };
 }
@@ -507,6 +599,9 @@ function drawBuildingGraphic(scene, key, cx, cy, tileW, tileH) {
     kaninchenstall: [0xF5DEB3, 0xD2691E], eselstall:      [0xC8AD7F, 0x8B7D6B],
     lamastall:      [0xD4C5A9, 0xB8860B], alpakastall:    [0xEED9C4, 0xD4A76A],
     cafe:           [0xFFF8DC, 0xE74C3C], bauernladen:    [0xFFFACD, 0x24a56a],
+    tierarzt:       [0xFFFFFF, 0xE74C3C], brutkasten:     [0xFFF5EE, 0xD4A76A],
+    auto_fuetterung:[0xE0E0E0, 0x607D8B], marketing_buero:[0xE3F2FD, 0x1565C0],
+    genetik_labor:  [0xE8F5E9, 0x2E7D32], premium_kueche: [0xFFF3E0, 0xFF8F00],
   };
   const [wall, roof] = colors[key] || [0xBBBBBB, 0x888888];
 
@@ -549,39 +644,112 @@ function drawFarmhouseGraphic(scene, level, cx, cy, w, h) {
   g.setPosition(cx, cy);
   const hw = w * 0.42;
   const hh = h * 0.38;
-  const fhColors = [null, [0xCD853F, 0x8B4513], [0xBBBBBB, 0x696969], [0xD2B48C, 0x8B0000], [0xFFF8DC, 0x4B0082]];
-  const [wall, roof] = fhColors[level] || fhColors[1];
-  g.fillStyle(wall, 1);
-  g.fillRect(-hw, -hh * 0.3, hw * 2, hh * 1.3);
-  g.lineStyle(2, 0x555555, 0.5);
-  g.strokeRect(-hw, -hh * 0.3, hw * 2, hh * 1.3);
-  g.fillStyle(roof, 1);
-  g.fillTriangle(-hw - 5, -hh * 0.3, hw + 5, -hh * 0.3, 0, -hh);
-  g.fillStyle(0x8B4513, 1);
-  g.fillRect(-hw * 0.1, hh * 0.3, hw * 0.2, hh * 0.7);
-  g.fillStyle(0xADD8E6, 0.8);
-  g.fillRect(-hw * 0.55, -hh * 0.1, hw * 0.25, hw * 0.2);
-  g.fillRect(hw * 0.35, -hh * 0.1, hw * 0.25, hw * 0.2);
-  g.lineStyle(1, 0x555555, 0.5);
-  g.strokeRect(-hw * 0.55, -hh * 0.1, hw * 0.25, hw * 0.2);
-  g.strokeRect(hw * 0.35, -hh * 0.1, hw * 0.25, hw * 0.2);
-  g.fillStyle(0x8B4513, 1);
-  g.fillRect(hw * 0.3, -hh * 0.8, hw * 0.15, hh * 0.35);
-  if (level >= 3) {
-    g.fillStyle(wall, 1);
-    g.fillRect(-hw * 0.65, -hh * 0.75, hw * 1.3, hh * 0.45);
-    g.fillStyle(roof, 1);
-    g.fillTriangle(-hw * 0.7, -hh * 0.75, hw * 0.7, -hh * 0.75, 0, -hh * 1.1);
+
+  if (level === 1) {
+    // Holzhaus — einfaches Holzhaus
+    g.fillStyle(0xCD853F, 1);
+    g.fillRect(-hw, -hh * 0.3, hw * 2, hh * 1.3);
+    g.lineStyle(2, 0x8B4513, 0.6);
+    g.strokeRect(-hw, -hh * 0.3, hw * 2, hh * 1.3);
+    g.fillStyle(0x8B4513, 1);
+    g.fillTriangle(-hw - 5, -hh * 0.3, hw + 5, -hh * 0.3, 0, -hh);
+    g.fillStyle(0x654321, 1);
+    g.fillRect(-hw * 0.1, hh * 0.3, hw * 0.2, hh * 0.7);
     g.fillStyle(0xADD8E6, 0.8);
-    g.fillRect(-hw * 0.2, -hh * 0.65, hw * 0.15, hw * 0.15);
-    g.fillRect(hw * 0.1, -hh * 0.65, hw * 0.15, hw * 0.15);
+    g.fillRect(hw * 0.35, -hh * 0.1, hw * 0.25, hw * 0.2);
+    g.lineStyle(1, 0x555555, 0.5);
+    g.strokeRect(hw * 0.35, -hh * 0.1, hw * 0.25, hw * 0.2);
+    g.fillStyle(0x8B4513, 1);
+    g.fillRect(hw * 0.3, -hh * 0.8, hw * 0.12, hh * 0.35);
+  } else if (level === 2) {
+    // Steinhaus — grauer Stein, stämmig
+    g.fillStyle(0xBBBBBB, 1);
+    g.fillRect(-hw, -hh * 0.3, hw * 2, hh * 1.3);
+    g.lineStyle(2, 0x696969, 0.6);
+    g.strokeRect(-hw, -hh * 0.3, hw * 2, hh * 1.3);
+    // Steinmuster
+    g.lineStyle(1, 0x999999, 0.3);
+    for (let sy = -hh * 0.2; sy < hh * 0.8; sy += hh * 0.25) {
+      g.strokeLineShape(new Phaser.Geom.Line(-hw, sy, hw, sy));
+    }
+    g.fillStyle(0x696969, 1);
+    g.fillTriangle(-hw - 5, -hh * 0.3, hw + 5, -hh * 0.3, 0, -hh);
+    g.fillStyle(0x654321, 1);
+    g.fillRect(-hw * 0.12, hh * 0.3, hw * 0.24, hh * 0.7);
+    g.fillStyle(0xADD8E6, 0.8);
+    g.fillRect(-hw * 0.55, -hh * 0.1, hw * 0.25, hw * 0.2);
+    g.fillRect(hw * 0.35, -hh * 0.1, hw * 0.25, hw * 0.2);
+    g.lineStyle(1, 0x555555, 0.5);
+    g.strokeRect(-hw * 0.55, -hh * 0.1, hw * 0.25, hw * 0.2);
+    g.strokeRect(hw * 0.35, -hh * 0.1, hw * 0.25, hw * 0.2);
+    g.fillStyle(0x696969, 1);
+    g.fillRect(hw * 0.3, -hh * 0.8, hw * 0.15, hh * 0.35);
+  } else if (level === 3) {
+    // Gutshof — größer, Erdgeschoss + Dachgeschoss
+    g.fillStyle(0xD2B48C, 1);
+    g.fillRect(-hw, -hh * 0.3, hw * 2, hh * 1.3);
+    g.lineStyle(2, 0x8B7355, 0.6);
+    g.strokeRect(-hw, -hh * 0.3, hw * 2, hh * 1.3);
+    g.fillStyle(0x8B0000, 1);
+    g.fillTriangle(-hw - 5, -hh * 0.3, hw + 5, -hh * 0.3, 0, -hh);
+    g.fillStyle(0x654321, 1);
+    g.fillRect(-hw * 0.1, hh * 0.3, hw * 0.2, hh * 0.7);
+    g.fillStyle(0xADD8E6, 0.8);
+    g.fillRect(-hw * 0.55, -hh * 0.1, hw * 0.25, hw * 0.2);
+    g.fillRect(hw * 0.35, -hh * 0.1, hw * 0.25, hw * 0.2);
+    g.lineStyle(1, 0x555555, 0.5);
+    g.strokeRect(-hw * 0.55, -hh * 0.1, hw * 0.25, hw * 0.2);
+    g.strokeRect(hw * 0.35, -hh * 0.1, hw * 0.25, hw * 0.2);
+    // Anbau (Dachgeschoss)
+    g.fillStyle(0xD2B48C, 1);
+    g.fillRect(-hw * 0.6, -hh * 0.75, hw * 1.2, hh * 0.45);
+    g.fillStyle(0x8B0000, 1);
+    g.fillTriangle(-hw * 0.65, -hh * 0.75, hw * 0.65, -hh * 0.75, 0, -hh * 1.1);
+    g.fillStyle(0xADD8E6, 0.8);
+    g.fillRect(-hw * 0.15, -hh * 0.65, hw * 0.12, hw * 0.12);
+    g.fillRect(hw * 0.08, -hh * 0.65, hw * 0.12, hw * 0.12);
+    g.fillStyle(0x8B4513, 1);
+    g.fillRect(hw * 0.3, -hh * 0.8, hw * 0.15, hh * 0.35);
+  } else {
+    // Herrenhaus — prächtig, Türmchen
+    g.fillStyle(0xFFF8DC, 1);
+    g.fillRect(-hw, -hh * 0.3, hw * 2, hh * 1.3);
+    g.lineStyle(2, 0x8B7355, 0.6);
+    g.strokeRect(-hw, -hh * 0.3, hw * 2, hh * 1.3);
+    g.fillStyle(0x4B0082, 1);
+    g.fillTriangle(-hw - 5, -hh * 0.3, hw + 5, -hh * 0.3, 0, -hh);
+    // Große Tür
+    g.fillStyle(0x654321, 1);
+    g.fillRect(-hw * 0.12, hh * 0.2, hw * 0.24, hh * 0.8);
+    g.fillStyle(0xFFD700, 1);
+    g.fillCircle(hw * 0.08, hh * 0.55, 2);
+    // Fenster (3 Stück)
+    g.fillStyle(0xADD8E6, 0.8);
+    g.fillRect(-hw * 0.65, -hh * 0.1, hw * 0.2, hw * 0.2);
+    g.fillRect(-hw * 0.25, -hh * 0.1, hw * 0.2, hw * 0.2);
+    g.fillRect(hw * 0.45, -hh * 0.1, hw * 0.2, hw * 0.2);
+    g.lineStyle(1, 0x555555, 0.5);
+    g.strokeRect(-hw * 0.65, -hh * 0.1, hw * 0.2, hw * 0.2);
+    g.strokeRect(-hw * 0.25, -hh * 0.1, hw * 0.2, hw * 0.2);
+    g.strokeRect(hw * 0.45, -hh * 0.1, hw * 0.2, hw * 0.2);
+    // Anbau/Dachgeschoss
+    g.fillStyle(0xFFF8DC, 1);
+    g.fillRect(-hw * 0.6, -hh * 0.75, hw * 1.2, hh * 0.45);
+    g.fillStyle(0x4B0082, 1);
+    g.fillTriangle(-hw * 0.65, -hh * 0.75, hw * 0.65, -hh * 0.75, 0, -hh * 1.1);
+    g.fillStyle(0xADD8E6, 0.8);
+    g.fillRect(-hw * 0.15, -hh * 0.65, hw * 0.12, hw * 0.12);
+    g.fillRect(hw * 0.08, -hh * 0.65, hw * 0.12, hw * 0.12);
+    // Türmchen rechts
+    g.fillStyle(0xFFF8DC, 1);
+    g.fillRect(hw * 0.5, -hh * 1.0, hw * 0.3, hh * 0.55);
+    g.fillStyle(0x4B0082, 1);
+    g.fillTriangle(hw * 0.45, -hh * 1.0, hw * 0.85, -hh * 1.0, hw * 0.65, -hh * 1.25);
+    // Schornstein
+    g.fillStyle(0x8B4513, 1);
+    g.fillRect(-hw * 0.4, -hh * 0.95, hw * 0.12, hh * 0.35);
   }
-  if (level >= 4) {
-    g.fillStyle(wall, 1);
-    g.fillRect(hw * 0.5, -hh * 0.95, hw * 0.3, hh * 0.5);
-    g.fillStyle(roof, 1);
-    g.fillTriangle(hw * 0.45, -hh * 0.95, hw * 0.85, -hh * 0.95, hw * 0.65, -hh * 1.2);
-  }
+
   g.setDepth(5);
   return g;
 }
@@ -617,6 +785,7 @@ class FarmScene extends Phaser.Scene {
     this.buildMenu = null;
     this.shopMenu = null;
     this.longPressTimer = null;
+    this._farmhousePanel = null;
   }
 
   create(data) {
@@ -638,8 +807,13 @@ class FarmScene extends Phaser.Scene {
       G._farmName = data.farmName || 'Meine Farm';
       G.weather = this.weatherSystem.generateWeather();
       this.initGrid();
-    } else if (G._savedGrid) {
+    } else if (data && data.fromSave && G._savedGrid) {
       // Geladenes Spiel — Grid aus Save
+      this.grid = SaveManager.deserializeGrid(G._savedGrid);
+      G._savedGrid = null;
+      isLoaded = true;
+    } else if (G._savedGrid) {
+      // Fallback: savedGrid vorhanden ohne fromSave flag
       this.grid = SaveManager.deserializeGrid(G._savedGrid);
       G._savedGrid = null;
       isLoaded = true;
@@ -716,16 +890,9 @@ class FarmScene extends Phaser.Scene {
       }
     }
 
-    // Farmhaus (2x2: [1][1] primary, [1][2], [2][1], [2][2])
-    this.grid[1][1].type = 'farmhouse';
-    this.grid[1][1].building = { key: 'farmhouse', level: 1 };
-    this.grid[1][1].farmhouseSection = [0, 0];
-    this.grid[1][2].type = 'farmhouse';
-    this.grid[1][2].farmhouseSection = [0, 1];
-    this.grid[2][1].type = 'farmhouse';
-    this.grid[2][1].farmhouseSection = [1, 0];
-    this.grid[2][2].type = 'farmhouse';
-    this.grid[2][2].farmhouseSection = [1, 1];
+    // Farmhaus (1x1)
+    this.grid[1][1].type = 'building';
+    this.grid[1][1].building = { key: 'farmhouse', id: 'farmhouse_1', animals: [], constructing: false, buildDaysLeft: 0 };
 
     // Start-Ställe (leer)
     this.grid[1][3].type = 'building';
@@ -842,22 +1009,12 @@ class FarmScene extends Phaser.Scene {
       }
 
     } else if (cell.type === 'farmhouse') {
-      // 2x2 Farmhouse: only primary section [0,0] renders
-      const fs = cell.farmhouseSection;
-      if (fs && (fs[0] !== 0 || fs[1] !== 0)) {
-        return;
-      }
+      // Legacy 2x2 farmhouse from old saves — render as 1x1
       const fhLevel = G.farmhouse?.level || 1;
-      const is2x2 = !!fs;
-      const fhCX = is2x2 ? centerX + this.TILE_WIDTH / 2 : centerX;
-      const fhCY = is2x2 ? centerY + this.TILE_HEIGHT / 2 : centerY;
-      const fhW = is2x2 ? this.TILE_WIDTH * 1.8 : this.TILE_WIDTH * 0.9;
-      const fhH = is2x2 ? this.TILE_HEIGHT * 1.6 : this.TILE_HEIGHT * 0.8;
-      cell.sprites.building = drawFarmhouseGraphic(this, fhLevel, fhCX, fhCY - 10, fhW, fhH);
+      cell.sprites.building = drawFarmhouseGraphic(this, fhLevel, centerX, centerY - 10, this.TILE_WIDTH * 0.9, this.TILE_HEIGHT * 0.8);
       addChimneySmoke(this, cell.sprites.building);
       const fhConfig = FARMHOUSE_LEVELS[fhLevel];
-      const labelY = is2x2 ? fhCY + this.TILE_HEIGHT * 0.7 : y + this.TILE_HEIGHT - 12;
-      cell.sprites.label = this.add.text(fhCX, labelY, fhConfig?.name || 'Farmhaus', {
+      cell.sprites.label = this.add.text(centerX, y + this.TILE_HEIGHT - 12, fhConfig?.name || 'Farmhaus', {
         font: 'bold 14px Arial',
         color: '#333333',
         backgroundColor: '#ffffffcc',
@@ -869,7 +1026,21 @@ class FarmScene extends Phaser.Scene {
       const config = BUILDING_CONFIG[bldg.key];
       if (!config) return;
 
-      // Drawn building graphic
+      // Drawn building graphic — Farmhouse uses special drawing
+      if (bldg.key === 'farmhouse') {
+        const fhLevel = G.farmhouse?.level || 1;
+        cell.sprites.building = drawFarmhouseGraphic(this, fhLevel, centerX, centerY - 10, this.TILE_WIDTH * 0.9, this.TILE_HEIGHT * 0.8);
+        addChimneySmoke(this, cell.sprites.building);
+        const fhConfig = FARMHOUSE_LEVELS[fhLevel];
+        cell.sprites.label = this.add.text(centerX, y + this.TILE_HEIGHT - 12, fhConfig?.name || 'Farmhaus', {
+          font: 'bold 14px Arial',
+          color: '#333333',
+          backgroundColor: '#ffffffcc',
+          padding: { x: 6, y: 3 }
+        }).setOrigin(0.5).setDepth(10);
+        return; // Farmhouse has no animals on tile
+      }
+
       cell.sprites.building = drawBuildingGraphic(this, bldg.key, centerX, centerY - 10, this.TILE_WIDTH, this.TILE_HEIGHT);
 
       // Name-Label
@@ -1190,7 +1361,9 @@ class FarmScene extends Phaser.Scene {
     });
 
     this.input.keyboard.on('keydown-ESC', () => {
-      if (this._detailPanel) {
+      if (this._farmhousePanel) {
+        closeFarmhousePanel(this);
+      } else if (this._detailPanel) {
         closeBuildingDetail(this);
       } else if (this.buildMenu) {
         this.closeBuildMenu();
@@ -1286,16 +1459,20 @@ class FarmScene extends Phaser.Scene {
       // Leeres Feld → Bau-Menü
       this.showBuildMenu(row, col);
     } else if (cell.type === 'farmhouse') {
-      // Redirect non-primary farmhouse sections to primary
+      // Legacy 2x2 farmhouse from old saves
       const fs = cell.farmhouseSection;
       if (fs && (fs[0] !== 0 || fs[1] !== 0)) {
         this.onTileClick(row - fs[0], col - fs[1]);
         return;
       }
-      this.showToast('🏠 Farmhaus — Zentrum deiner Farm!');
-      showBuildingDetailPanel(this, row, col);
+      showFarmhousePanel(this);
     } else if (cell.type === 'building') {
-      this.showBuildingInfo(row, col);
+      // Farmhouse as building (new 1x1 format)
+      if (cell.building && cell.building.key === 'farmhouse') {
+        showFarmhousePanel(this);
+      } else {
+        this.showBuildingInfo(row, col);
+      }
     }
   }
 
@@ -1332,6 +1509,7 @@ class FarmScene extends Phaser.Scene {
 
     for (const [key, config] of Object.entries(BUILDING_CONFIG)) {
       if (key === 'farmhouse') continue;
+      if (config.isResearch) continue;
       if (yPos > maxY) break;
 
       const locked = G.level < config.minLevel;

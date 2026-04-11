@@ -22,4 +22,12 @@ const BUILDING_CONFIG = {
   alpakastall:   { name: 'Alpakastall',    emoji: '🦙', cap: 4,  types: ['alpaka'],  price: 400,  minLevel: 7,  buildDays: 1, asset: null },
   cafe:          { name: 'Bauernhofcafé',  emoji: '☕', cap: 0,  types: [],          price: 3000, minLevel: 8,  buildDays: 4, asset: 'roofSingleWall' },
   bauernladen:   { name: 'Bauernladen',    emoji: '🏪', cap: 0,  types: [],          price: 5000, minLevel: 10, buildDays: 5, asset: 'woodWallWindowGlass' },
+
+  // ─── Forschungs-Gebäude (automatisch platziert) ───
+  tierarzt:       { name: 'Tierarzt-Station', emoji: '🏥', cap: 0, types: [], price: 0, minLevel: 1, buildDays: 0, asset: null, isResearch: true },
+  brutkasten:     { name: 'Brutkasten',       emoji: '🥚', cap: 0, types: [], price: 0, minLevel: 1, buildDays: 0, asset: null, isResearch: true },
+  auto_fuetterung:{ name: 'Auto-Fütterung',   emoji: '⚙️', cap: 0, types: [], price: 0, minLevel: 1, buildDays: 0, asset: null, isResearch: true },
+  marketing_buero:{ name: 'Marketing-Büro',   emoji: '📢', cap: 0, types: [], price: 0, minLevel: 1, buildDays: 0, asset: null, isResearch: true },
+  genetik_labor:  { name: 'Genetik-Labor',    emoji: '🧬', cap: 0, types: [], price: 0, minLevel: 1, buildDays: 0, asset: null, isResearch: true },
+  premium_kueche: { name: 'Premium-Küche',    emoji: '🥗', cap: 0, types: [], price: 0, minLevel: 1, buildDays: 0, asset: null, isResearch: true },
 };
