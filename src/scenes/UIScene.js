@@ -103,7 +103,7 @@ class UIScene extends Phaser.Scene {
     });
 
     // ─── UNTERE AKTIONSLEISTE (iPad-safe) ───
-    const safeBottom = 15;
+    const safeBottom = 18;
     const barHeight = 48;
     const barY = h - safeBottom - barHeight / 2;
 

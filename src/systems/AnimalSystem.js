@@ -360,14 +360,11 @@ class AnimalSystem {
     }
     for (const { baby, motherBuildingId } of babies) {
       G.animals.push(baby);
-      // Baby in den Stall der Mutter
+      // Baby IMMER in den Stall der Mutter (auch bei Überbelegung)
       if (motherBuildingId) {
         const motherBuilding = this.findBuildingById(motherBuildingId);
         if (motherBuilding) {
-          const bc = BUILDING_CONFIG[motherBuilding.key];
-          if (bc && motherBuilding.animals.length < bc.cap) {
-            this.assignToBuilding(baby, motherBuilding);
-          }
+          this.assignToBuilding(baby, motherBuilding);
         }
       }
       this.scene.showToast(`🍼 ${baby.name} geboren!`);
