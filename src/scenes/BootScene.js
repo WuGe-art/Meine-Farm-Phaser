@@ -110,6 +110,6 @@ class BootScene extends Phaser.Scene {
   }
 
   create() {
-    this.scene.start('FarmScene');
+    this.scene.start('MenuScene');
   }
 }

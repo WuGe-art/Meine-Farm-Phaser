@@ -421,7 +421,7 @@ class FarmScene extends Phaser.Scene {
     this.longPressTimer = null;
   }
 
-  create() {
+  create(data) {
     this.buildingSystem = new BuildingSystem(this);
     this.animalSystem = new AnimalSystem(this);
     this.economySystem = new EconomySystem(this);
@@ -431,28 +431,25 @@ class FarmScene extends Phaser.Scene {
     this.researchSystem = new ResearchSystem(this);
     this.familySystem = new FamilySystem(this);
 
-    this.initGrid();
+    let isLoaded = false;
 
-    // Try to load saved game
-    const saved = loadGame();
-    if (saved) {
-      Object.assign(G, saved.G);
-      if (!G.weather) G.weather = 'sonnig';
-      // Ensure P5 state defaults for older saves
-      if (!G.hofladen) G.hofladen = { level: 0, building: false, buildDaysLeft: 0, targetLevel: 0 };
-      if (!G.cafe) G.cafe = { level: 0, building: false, buildDaysLeft: 0, targetLevel: 0 };
-      if (!G.shop) G.shop = { level: 0, building: false, buildDaysLeft: 0, targetLevel: 0 };
-      if (!G.research) G.research = { active: null, completed: [] };
-      if (!G.family) G.family = { hunger: 100, satisfaction: 100 };
-      if (!G.farmhouse) G.farmhouse = { level: 1, building: false, buildDaysLeft: 0, targetLevel: 0 };
-      if (!G.availableOrders) G.availableOrders = [];
-      if (G.activeOrder === undefined) G.activeOrder = null;
-      if (!G.completedOrders) G.completedOrders = 0;
-      if (!G.weatherForecast) G.weatherForecast = [];
-      restoreGrid(saved.grid, this.grid);
-    } else {
+    if (data && data.newGame) {
+      // Neues Spiel
+      this.resetGameState();
+      G._activeSlot = data.slotId;
+      G._farmName = data.farmName || 'Meine Farm';
       G.weather = this.weatherSystem.generateWeather();
-      showWelcomeScreen(this);
+      this.initGrid();
+    } else if (G._savedGrid) {
+      // Geladenes Spiel — Grid aus Save
+      this.grid = SaveManager.deserializeGrid(G._savedGrid);
+      G._savedGrid = null;
+      isLoaded = true;
+    } else {
+      // Fallback (sollte nicht passieren)
+      this.resetGameState();
+      G.weather = this.weatherSystem.generateWeather();
+      this.initGrid();
     }
 
     // Generate initial orders
@@ -478,9 +475,32 @@ class FarmScene extends Phaser.Scene {
     // Launch UIScene overlay
     this.scene.launch('UIScene');
 
-    if (saved) {
+    if (isLoaded) {
       this.showToast('💾 Spiel geladen!');
     }
+  }
+
+  resetGameState() {
+    G.money = 1000;
+    G.day = 1;
+    G.xp = 0;
+    G.level = 1;
+    G.food = { heu: 20, getreide: 80, schrot: 25 };
+    G.products = { ei: 0, milch: 0, wolle: 0, ziegenmilch: 0, lamawolle: 0, alpakawolle: 0 };
+    G.animals = [];
+    G.nextAnimalId = 1;
+    G.totalBreeds = 0;
+    G.weather = 'sonnig';
+    G.weatherForecast = [];
+    G.hofladen = { level: 0, building: false, buildDaysLeft: 0, targetLevel: 0 };
+    G.cafe = { level: 0, building: false, buildDaysLeft: 0, targetLevel: 0 };
+    G.shop = { level: 0, building: false, buildDaysLeft: 0, targetLevel: 0 };
+    G.research = { active: null, completed: [] };
+    G.family = { hunger: 100, satisfaction: 100 };
+    G.farmhouse = { level: 1, building: false, buildDaysLeft: 0, targetLevel: 0 };
+    G.availableOrders = [];
+    G.activeOrder = null;
+    G.completedOrders = 0;
   }
 
   // ─────────── GRID ───────────
@@ -804,8 +824,8 @@ class FarmScene extends Phaser.Scene {
         }
       }
 
-      // Speichern
-      saveGame(this.grid);
+      // Auto-Save
+      SaveManager.autoSave(this.grid);
 
       // Render
       this.renderAllTiles();
@@ -815,6 +835,67 @@ class FarmScene extends Phaser.Scene {
 
       this._dayTransitioning = false;
     });
+  }
+
+  // ─────────── SAVE ───────────
+
+  manualSave() {
+    if (G._activeSlot) {
+      const name = G._farmName ? `${G._farmName} — Tag ${G.day}` : SaveManager.generateSlotName();
+      if (SaveManager.save(G._activeSlot, this.grid, name)) {
+        this.showToast('💾 Gespeichert!');
+      } else {
+        this.showToast('⚠️ Speichern fehlgeschlagen!');
+      }
+    } else {
+      this.showSaveSlotPicker();
+    }
+  }
+
+  showSaveSlotPicker() {
+    const cam = this.cameras.main;
+    const w = cam.width, h = cam.height;
+
+    const overlay = this.add.rectangle(w / 2, h / 2, w, h, 0x000000, 0.5)
+      .setScrollFactor(0).setDepth(400).setInteractive();
+
+    const panel = this.add.rectangle(w / 2, h / 2, 350, 220, 0xffffff, 0.95)
+      .setScrollFactor(0).setDepth(401).setStrokeStyle(3, 0x24a56a);
+
+    const title = this.add.text(w / 2, h / 2 - 80, '💾 Wo speichern?', {
+      font: 'bold 18px Arial', color: '#333'
+    }).setOrigin(0.5).setScrollFactor(0).setDepth(402);
+
+    const items = [overlay, panel, title];
+
+    ['slot_1', 'slot_2', 'slot_3'].forEach((slotId, i) => {
+      const existing = SaveManager.load(slotId);
+      const label = existing ? `Slot ${i + 1}: Überschreiben` : `Slot ${i + 1}: Leer`;
+      const color = existing ? '#FF6B35' : '#24a56a';
+
+      const btn = this.add.text(w / 2, h / 2 - 30 + i * 40, label, {
+        font: 'bold 14px Arial', color: '#fff',
+        backgroundColor: color, padding: { x: 20, y: 8 }
+      }).setOrigin(0.5).setScrollFactor(0).setDepth(402).setInteractive({ useHandCursor: true });
+
+      btn.on('pointerdown', () => {
+        G._activeSlot = slotId;
+        const name = G._farmName ? `${G._farmName} — Tag ${G.day}` : SaveManager.generateSlotName();
+        SaveManager.save(slotId, this.grid, name);
+        this.showToast('💾 Gespeichert!');
+        items.forEach(it => it.destroy());
+      });
+      items.push(btn);
+    });
+
+    const cancelBtn = this.add.text(w / 2, h / 2 + 95, '❌ Abbrechen', {
+      font: 'bold 13px Arial', color: '#E74C3C'
+    }).setOrigin(0.5).setScrollFactor(0).setDepth(402).setInteractive({ useHandCursor: true });
+    cancelBtn.on('pointerdown', () => {
+      items.forEach(it => it.destroy());
+      cancelBtn.destroy();
+    });
+    items.push(cancelBtn);
   }
 
   // ─────────── CAMERA ───────────

@@ -62,17 +62,25 @@ class UIScene extends Phaser.Scene {
     this.nextDayBtn.on('pointerout', () => this.nextDayBtn.setAlpha(1));
 
     // 💾 Speichern Button
-    this.saveBtn = this.add.text(w - 15, 55, '💾 Speichern', {
-      font: 'bold 14px Arial', color: '#fff',
-      backgroundColor: '#2980b9', padding: { x: 12, y: 6 }
-    }).setOrigin(1, 0).setInteractive({ useHandCursor: true });
-
+    this.saveBtn = this.add.text(w - 130, 8, '💾', {
+      font: 'bold 20px Arial', color: '#fff',
+      backgroundColor: '#00000044', padding: { x: 8, y: 4 }
+    }).setInteractive({ useHandCursor: true });
     this.saveBtn.on('pointerdown', () => {
-      if (saveGame(this.farmScene.grid)) this.farmScene.showToast('💾 Gespeichert!');
-      else this.farmScene.showToast('❌ Speichern fehlgeschlagen.');
+      this.farmScene.manualSave();
     });
-    this.saveBtn.on('pointerover', () => this.saveBtn.setAlpha(0.85));
-    this.saveBtn.on('pointerout', () => this.saveBtn.setAlpha(1));
+
+    // 🏠 Zurück zum Menü Button
+    this.menuBtn = this.add.text(w - 90, 8, '🏠', {
+      font: 'bold 20px Arial', color: '#fff',
+      backgroundColor: '#00000044', padding: { x: 8, y: 4 }
+    }).setInteractive({ useHandCursor: true });
+    this.menuBtn.on('pointerdown', () => {
+      SaveManager.autoSave(this.farmScene.grid);
+      this.scene.stop('FarmScene');
+      this.scene.stop('UIScene');
+      this.scene.start('MenuScene');
+    });
 
     // ─── UNTERE AKTIONSLEISTE ───
     this.bottomBar = this.add.rectangle(w / 2, h, w, 54, 0x000000, 0.4).setOrigin(0.5, 1);
@@ -150,8 +158,7 @@ class UIScene extends Phaser.Scene {
       this.farmScene.animalSystem.breedAll();
     });
     this.input.keyboard.on('keydown-S', () => {
-      if (saveGame(this.farmScene.grid)) this.farmScene.showToast('💾 Gespeichert!');
-      else this.farmScene.showToast('❌ Speichern fehlgeschlagen.');
+      this.farmScene.manualSave();
     });
 
     // Initial Update

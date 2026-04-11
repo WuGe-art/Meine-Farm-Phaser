@@ -20,7 +20,7 @@ const config = {
   input: {
     activePointers: 3
   },
-  scene: [BootScene, FarmScene, UIScene, ShopScene]
+  scene: [BootScene, MenuScene, FarmScene, UIScene, ShopScene]
 };
 
 const game = new Phaser.Game(config);
