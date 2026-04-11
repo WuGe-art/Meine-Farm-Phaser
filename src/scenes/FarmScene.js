@@ -174,9 +174,9 @@ function showBuildingDetailPanel(scene, row, col) {
   const config = BUILDING_CONFIG[cell.building.key];
   if (!config) return;
 
-  // Research buildings: show info toast only
+  // Research buildings: show info panel
   if (config.isResearch) {
-    scene.showToast(`${config.emoji} ${config.name} — Forschungsgebäude`);
+    showResearchBuildingInfo(scene, row, col);
     return;
   }
 
@@ -330,7 +330,7 @@ function showBuildingDetailPanel(scene, row, col) {
 
     // Füttern-Button
     const capturedId = animal.id;
-    const feedBtn = scene.add.text(px + pw - 35, yPos - 2, '🌿', {
+    const feedBtn = scene.add.text(px + pw - 60, yPos - 2, '🌿', {
       font: 'bold 14px Arial',
       backgroundColor: animal.hunger < 95 ? '#e8f5e9' : '#f5f5f5',
       padding: { x: 3, y: 1 }
@@ -341,6 +341,40 @@ function showBuildingDetailPanel(scene, row, col) {
       showBuildingDetailPanel(scene, row, col);
     });
     items.push(feedBtn);
+
+    // Verkaufen-Button
+    const sellAnimal = animal;
+    const sellBtn = scene.add.text(px + pw - 35, yPos - 2, '💰', {
+      font: 'bold 14px Arial',
+      backgroundColor: '#fff0f0',
+      padding: { x: 3, y: 1 }
+    }).setScrollFactor(0).setDepth(152).setInteractive({ useHandCursor: true });
+    sellBtn.on('pointerdown', () => {
+      const sCfg = ANIMAL_CONFIG[sellAnimal.type];
+      const sStage = scene.animalSystem.getAgeStage(sellAnimal);
+      const basePrice = sCfg.sellBase || sCfg.buyCost || 10;
+      const actualPrice = (sStage === 'baby' || sStage === 'young')
+        ? Math.round(basePrice * 0.5)
+        : (sStage === 'old' || sStage === 'senior')
+          ? Math.round(basePrice * 0.3)
+          : basePrice;
+      const confirmed = window.confirm(
+        `${sCfg.emoji} ${sellAnimal.name} (${sStage}) verkaufen für ${actualPrice}€?`
+      );
+      if (confirmed) {
+        G.money += actualPrice;
+        G.xp += actualPrice;
+        scene.animalSystem.removeFromBuilding(sellAnimal);
+        G.animals = G.animals.filter(a => a.id !== sellAnimal.id);
+        scene.showToast(`💰 ${sellAnimal.name} für ${actualPrice}€ verkauft!`);
+        closeBuildingDetail(scene);
+        showBuildingDetailPanel(scene, row, col);
+        scene.renderAllTiles();
+        const uiScene = scene.scene.get('UIScene');
+        if (uiScene) uiScene.updateAll();
+      }
+    });
+    items.push(sellBtn);
 
     yPos += 14;
 
@@ -444,6 +478,82 @@ function closeBuildingDetail(scene) {
   if (!scene._detailPanel) return;
   scene._detailPanel.forEach(it => { if (it && it.destroy) it.destroy(); });
   scene._detailPanel = null;
+}
+
+function showResearchBuildingInfo(scene, row, col) {
+  const cell = scene.grid[row][col];
+  const key = cell.building.key;
+
+  const researchInfo = {
+    'tierarzt':        { title: '🏥 Tierarztpraxis',  effect: 'Tiere leben 20% länger',       income: 30, incomeDesc: 'Behandlungen für Nachbar-Höfe' },
+    'brutkasten':      { title: '🥚 Brutstation',     effect: 'Tragezeit -30%',               income: 15, incomeDesc: 'Brut-Service für andere Farmer' },
+    'auto_fuetterung': { title: '⚙️ Futterautomat',   effect: 'Futterverbrauch -20%',         income: 10, incomeDesc: 'Futter-Effizienz-Beratung' },
+    'marketing_buero': { title: '📢 Marketing-Büro',  effect: 'Hofladen +50% Kapazität',      income: 40, incomeDesc: 'Werbung für andere Höfe' },
+    'genetik_labor':   { title: '🧬 Genetik-Labor',   effect: 'Bessere Zucht-Ergebnisse',     income: 50, incomeDesc: 'Genetik-Beratung' },
+    'premium_kueche':  { title: '🥗 Futterküche',     effect: 'Milch +25%, Eier +20%',        income: 25, incomeDesc: 'Premium-Futter verkaufen' },
+  };
+
+  const info = researchInfo[key];
+  if (!info) return;
+
+  const cam = scene.cameras.main;
+  const w = cam.width, h = cam.height;
+
+  if (scene._researchPanel) {
+    scene._researchPanel.forEach(it => it.destroy());
+  }
+
+  const items = [];
+
+  const overlay = scene.add.rectangle(w / 2, h / 2, w, h, 0x000000, 0.4)
+    .setScrollFactor(0).setDepth(200).setInteractive();
+  overlay.on('pointerdown', () => { items.forEach(it => it.destroy()); scene._researchPanel = null; });
+  items.push(overlay);
+
+  const pw = 300, ph = 220;
+  const panel = scene.add.rectangle(w / 2, h / 2, pw, ph, 0xffffff, 0.95)
+    .setScrollFactor(0).setDepth(201).setStrokeStyle(2, 0x9B59B6);
+  items.push(panel);
+
+  const title = scene.add.text(w / 2, h / 2 - ph / 2 + 20, info.title, {
+    font: 'bold 18px Arial', color: '#333'
+  }).setOrigin(0.5).setScrollFactor(0).setDepth(202);
+  items.push(title);
+
+  const effectText = scene.add.text(w / 2, h / 2 - 15, `✅ Bonus: ${info.effect}`, {
+    font: '14px Arial', color: '#24a56a'
+  }).setOrigin(0.5).setScrollFactor(0).setDepth(202);
+  items.push(effectText);
+
+  const incomeText = scene.add.text(w / 2, h / 2 + 15, `💰 Einkommen: +${info.income}€/Tag`, {
+    font: 'bold 14px Arial', color: '#FF6B35'
+  }).setOrigin(0.5).setScrollFactor(0).setDepth(202);
+  items.push(incomeText);
+
+  const incomeDesc = scene.add.text(w / 2, h / 2 + 38, `(${info.incomeDesc})`, {
+    font: '12px Arial', color: '#888'
+  }).setOrigin(0.5).setScrollFactor(0).setDepth(202);
+  items.push(incomeDesc);
+
+  // Verschieben-Button
+  const moveBtn = scene.add.text(w / 2, h / 2 + 65, '🔄 Verschieben', {
+    font: 'bold 12px Arial', color: '#fff',
+    backgroundColor: '#4C97FF', padding: { x: 10, y: 5 }
+  }).setOrigin(0.5).setScrollFactor(0).setDepth(202).setInteractive({ useHandCursor: true });
+  moveBtn.on('pointerdown', () => {
+    items.forEach(it => it.destroy());
+    scene._researchPanel = null;
+    scene.buildingSystem.startDrag(row, col);
+  });
+  items.push(moveBtn);
+
+  const closeBtn = scene.add.text(w / 2, h / 2 + ph / 2 - 20, '❌ Schließen', {
+    font: '13px Arial', color: '#E74C3C'
+  }).setOrigin(0.5).setScrollFactor(0).setDepth(202).setInteractive({ useHandCursor: true });
+  closeBtn.on('pointerdown', () => { items.forEach(it => it.destroy()); scene._researchPanel = null; });
+  items.push(closeBtn);
+
+  scene._researchPanel = items;
 }
 
 function showFarmhousePanel(scene) {
@@ -1539,15 +1649,16 @@ class FarmScene extends Phaser.Scene {
       // Tiere (Produktion mit Wetter-Multiplikator)
       this.animalSystem.processDailyUpdate();
 
-      // Familie (Hunger/Zufriedenheit)
-      this.familySystem.processDaily();
+      // Familie deaktiviert
+      // this.familySystem.processDaily();
 
       // Forschung
       this.researchSystem.processDaily();
 
-      // Hofladen & Café Einnahmen
+      // Hofladen & Café & Forschungs-Einnahmen
       this.economySystem.processHofladen();
       this.economySystem.processCafe();
+      this.economySystem.processResearchIncome();
 
       // Aufträge nachfüllen
       this.orderSystem.generateOrders();

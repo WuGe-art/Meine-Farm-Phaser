@@ -6,16 +6,16 @@ const ANIMAL_CONFIG = {
   huhn:      { name:'Huhn',      plural:'Hühner',    emoji:'🐔', food:'getreide', foodAmt:2, produces:'ei',          produceAmt:[2,4], gender:true, breedDays:4,  buyCost:15,  sellBase:8,   maxAge:80,  minLevel:1 },
   hund:      { name:'Hund',      plural:'Hunde',     emoji:'🐕', food:'getreide', foodAmt:3, produces:null,          produceAmt:[0],   gender:true, breedDays:6,  buyCost:40,  sellBase:20,  maxAge:80,  minLevel:1 },
   kaninchen: { name:'Kaninchen', plural:'Kaninchen',  emoji:'🐰', food:'heu',      foodAmt:1, produces:null,          produceAmt:[0],   gender:true, breedDays:3,  buyCost:20,  sellBase:10,  maxAge:40,  minLevel:2 },
-  schwein:   { name:'Schwein',   plural:'Schweine',   emoji:'🐷', food:'schrot',   foodAmt:3, produces:null,          produceAmt:[0],   gender:true, breedDays:5,  buyCost:40,  sellBase:20,  maxAge:50,  minLevel:2 },
+  schwein:   { name:'Schwein',   plural:'Schweine',   emoji:'🐷', food:'schrot',   foodAmt:3, produces:null,          produceAmt:[0],   gender:true, breedDays:5,  buyCost:40,  sellBase:20,  maxAge:50,  minLevel:3 },
   kuh:       { name:'Kuh',       plural:'Kühe',       emoji:'🐄', food:'heu',      foodAmt:4, produces:'milch',       produceAmt:[2,3], gender:true, breedDays:9,  buyCost:80,  sellBase:40,  maxAge:70,  minLevel:3 },
   esel:      { name:'Esel',      plural:'Esel',       emoji:'🫏', food:'heu',      foodAmt:3, produces:null,          produceAmt:[0],   gender:true, breedDays:10, buyCost:120, sellBase:60,  maxAge:80,  minLevel:4 },
-  schaf:     { name:'Schaf',     plural:'Schafe',     emoji:'🐑', food:'heu',      foodAmt:3, produces:'wolle',       produceAmt:[1],   gender:true, breedDays:7,  buyCost:60,  sellBase:30,  maxAge:65,  minLevel:4 },
-  pferd:     { name:'Pferd',     plural:'Pferde',     emoji:'🐴', food:'heu',      foodAmt:5, produces:null,          produceAmt:[0],   gender:true, breedDays:11, buyCost:200, sellBase:100, maxAge:85,  minLevel:5 },
-  ziege:     { name:'Ziege',     plural:'Ziegen',     emoji:'🐐', food:'heu',      foodAmt:3, produces:'ziegenmilch', produceAmt:[1,2], gender:true, breedDays:6,  buyCost:60,  sellBase:30,  maxAge:65,  minLevel:6 },
-  lama:      { name:'Lama',      plural:'Lamas',      emoji:'🦙', food:'heu',      foodAmt:4, produces:'lamawolle',   produceAmt:[1],   gender:true, breedDays:9,  buyCost:150, sellBase:75,  maxAge:70,  minLevel:6 },
+  schaf:     { name:'Schaf',     plural:'Schafe',     emoji:'🐑', food:'heu',      foodAmt:3, produces:'wolle',       produceAmt:[1],   gender:true, breedDays:7,  buyCost:60,  sellBase:30,  maxAge:65,  minLevel:5 },
+  pferd:     { name:'Pferd',     plural:'Pferde',     emoji:'🐴', food:'heu',      foodAmt:5, produces:null,          produceAmt:[0],   gender:true, breedDays:11, buyCost:200, sellBase:100, maxAge:85,  minLevel:6 },
+  ziege:     { name:'Ziege',     plural:'Ziegen',     emoji:'🐐', food:'heu',      foodAmt:3, produces:'ziegenmilch', produceAmt:[1,2], gender:true, breedDays:6,  buyCost:60,  sellBase:30,  maxAge:65,  minLevel:5 },
+  lama:      { name:'Lama',      plural:'Lamas',      emoji:'🦙', food:'heu',      foodAmt:4, produces:'lamawolle',   produceAmt:[1],   gender:true, breedDays:9,  buyCost:150, sellBase:75,  maxAge:70,  minLevel:7 },
   katze:     { name:'Katze',     plural:'Katzen',     emoji:'🐱', food:'schrot',   foodAmt:2, produces:null,          produceAmt:[0],   gender:true, breedDays:5,  buyCost:40,  sellBase:20,  maxAge:80,  minLevel:7 },
-  alpaka:    { name:'Alpaka',    plural:'Alpakas',    emoji:'🦙', food:'heu',      foodAmt:3, produces:'alpakawolle', produceAmt:[1,2], gender:true, breedDays:8,  buyCost:200, sellBase:100, maxAge:70,  minLevel:7 },
-  pinguin:   { name:'Pinguin',   plural:'Pinguine',   emoji:'🐧', food:'getreide', foodAmt:3, produces:null,          produceAmt:[0],   gender:true, breedDays:8,  buyCost:300, sellBase:150, maxAge:100, minLevel:8 },
+  alpaka:    { name:'Alpaka',    plural:'Alpakas',    emoji:'🦙', food:'heu',      foodAmt:3, produces:'alpakawolle', produceAmt:[1,2], gender:true, breedDays:8,  buyCost:200, sellBase:100, maxAge:70,  minLevel:8 },
+  pinguin:   { name:'Pinguin',   plural:'Pinguine',   emoji:'🐧', food:'getreide', foodAmt:3, produces:null,          produceAmt:[0],   gender:true, breedDays:8,  buyCost:300, sellBase:150, maxAge:100, minLevel:9 },
 };
 
 const ANIMAL_NAMES = {

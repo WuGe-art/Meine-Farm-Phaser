@@ -68,4 +68,34 @@ class EconomySystem {
     prog.earnMoney(cafe.income);
     this.scene.showToast(`☕ Café: +${cafe.income}€`);
   }
+
+  processResearchIncome() {
+    const researchIncome = {
+      'tierarzt': 30,
+      'brutkasten': 15,
+      'auto_fuetterung': 10,
+      'marketing_buero': 40,
+      'genetik_labor': 50,
+      'premium_kueche': 25,
+    };
+
+    let totalIncome = 0;
+    const grid = this.scene.grid;
+    if (!grid) return;
+
+    for (let r = 0; r < grid.length; r++) {
+      for (let c = 0; c < grid[r].length; c++) {
+        const cell = grid[r][c];
+        if (cell.building && researchIncome[cell.building.key]) {
+          totalIncome += researchIncome[cell.building.key];
+        }
+      }
+    }
+
+    if (totalIncome > 0) {
+      G.money += totalIncome;
+      G.xp += Math.round(totalIncome / 2);
+      this.scene.showToast(`🔬 Forschungs-Einkommen: +${totalIncome}€`);
+    }
+  }
 }

@@ -53,9 +53,7 @@ class UIScene extends Phaser.Scene {
       font: '13px Arial', color: '#FFE0B2'
     });
 
-    this.familyText = this.add.text(340, 12, '', {
-      font: '13px Arial', color: '#FFE0B2'
-    });
+    // familyText removed — family system deaktiviert
 
     this.resourceText = this.add.text(420, 32, '', {
       font: '13px Arial', color: '#FFE0B2'
@@ -102,93 +100,47 @@ class UIScene extends Phaser.Scene {
       this.farmScene.manualSave();
     });
 
-    // ─── UNTERE AKTIONSLEISTE (iPad-safe) ───
-    const safeBottom = 18;
-    const barHeight = 48;
-    const barY = h - safeBottom - barHeight / 2;
+    // ─── UNTERE AKTIONSLEISTE (iPad-safe, bullet-proof) ───
+    const bottomY = h - 30;
 
-    this.bottomBar = this.add.rectangle(w / 2, barY, w, barHeight, 0x000000, 0.5)
-      .setOrigin(0.5, 0.5);
+    console.log('UIScene dimensions:', w, h, 'Bottom bar Y:', bottomY);
+
+    this.bottomBar = this.add.rectangle(w / 2, bottomY, w, 50, 0x222222, 0.85);
 
     const actions = [
-      { label: '🌿', text: 'Füttern',  cb: () => { this.farmScene.animalSystem.feedAll(); this.updateAll(); } },
-      { label: '💕', text: 'Züchten',   cb: () => { this.farmScene.animalSystem.breedAll(); } },
-      { label: '💰', text: 'Babys',     cb: () => { this.farmScene.animalSystem.sellBabies(); this.updateAll(); } },
-      { label: '💰', text: 'Alte',      cb: () => { this.farmScene.animalSystem.sellOld(); this.updateAll(); } },
-      { label: '📦', text: 'Verkauf',   cb: () => { this.farmScene.animalSystem.sellAllProducts(); this.updateAll(); } },
-      { label: '🛒', text: 'Futter',    cb: () => { if (typeof showFoodShop === 'function') showFoodShop(this.farmScene); else this.farmScene.economySystem.buyAllFood(); this.updateAll(); } },
-      { label: '🐾', text: 'Tier',      cb: () => { this.farmScene.showAnimalShop(); } },
-      { label: '📊', text: 'Menü',      cb: () => { this.scene.launch('ShopScene', { tab: 'overview' }); } },
+      { emoji: '🌿', text: 'Füttern',  cb: () => { this.farmScene.animalSystem?.feedAll(); this.updateAll(); } },
+      { emoji: '💕', text: 'Züchten',   cb: () => { this.farmScene.animalSystem?.breedAll(); } },
+      { emoji: '💰', text: 'Babys',     cb: () => { this.farmScene.animalSystem?.sellBabies(); this.updateAll(); } },
+      { emoji: '💰', text: 'Alte',      cb: () => { this.farmScene.animalSystem?.sellOld(); this.updateAll(); } },
+      { emoji: '📦', text: 'Verkauf',   cb: () => { this.farmScene.animalSystem?.sellAllProducts(); this.updateAll(); } },
+      { emoji: '🛒', text: 'Futter',    cb: () => { if (typeof showFoodShop === 'function') showFoodShop(this.farmScene); else this.farmScene.economySystem?.buyAllFood(); this.updateAll(); } },
+      { emoji: '🐾', text: 'Tier',      cb: () => { this.farmScene.showAnimalShop?.(); } },
+      { emoji: '📊', text: 'Menü',      cb: () => { this.scene.launch('ShopScene', { tab: 'overview' }); } },
     ];
 
-    if (w < 700) {
-      // Schmal (iPad Portrait / iPhone) → 2 Reihen à 4 Buttons
-      const doubleBarH = barHeight + 24;
-      this.bottomBar.setSize(w, doubleBarH);
-      this.bottomBar.setY(h - safeBottom - doubleBarH / 2);
+    const spacing = w / actions.length;
 
-      const row1 = actions.slice(0, 4);
-      const row2 = actions.slice(4);
-      const rowSpacing = w / 4;
-      const row1Y = h - safeBottom - doubleBarH + 16;
-      const row2Y = row1Y + 28;
+    actions.forEach((a, i) => {
+      const bx = spacing / 2 + i * spacing;
 
-      row1.forEach((a, i) => {
-        const bx = rowSpacing / 2 + i * rowSpacing;
-        this.add.text(bx, row1Y, `${a.label} ${a.text}`, {
-          font: 'bold 11px Arial', color: '#fff'
-        }).setOrigin(0.5);
-        const hit = this.add.rectangle(bx, row1Y, rowSpacing - 2, 26, 0xffffff, 0.001)
-          .setInteractive({ useHandCursor: true });
-        hit.on('pointerdown', () => {
-          hit.setFillStyle(0xffffff, 0.2);
-          this.time.delayedCall(150, () => hit.setFillStyle(0xffffff, 0.001));
-          a.cb();
-        });
+      // Emoji + Text als EIN Objekt
+      this.add.text(bx, bottomY, `${a.emoji}\n${a.text}`, {
+        font: 'bold 10px Arial',
+        color: '#ffffff',
+        align: 'center',
+        lineSpacing: 2,
+      }).setOrigin(0.5);
+
+      // Klick-Fläche
+      const hit = this.add.rectangle(bx, bottomY, spacing - 2, 50, 0xffffff, 0.001)
+        .setInteractive({ useHandCursor: true });
+
+      hit.on('pointerdown', () => {
+        hit.setFillStyle(0xffffff, 0.2);
+        this.time.delayedCall(200, () => hit.setFillStyle(0xffffff, 0.001));
+        try { a.cb(); } catch (e) { console.error('Action error:', e); }
       });
-
-      row2.forEach((a, i) => {
-        const bx = rowSpacing / 2 + i * rowSpacing;
-        this.add.text(bx, row2Y, `${a.label} ${a.text}`, {
-          font: 'bold 11px Arial', color: '#fff'
-        }).setOrigin(0.5);
-        const hit = this.add.rectangle(bx, row2Y, rowSpacing - 2, 26, 0xffffff, 0.001)
-          .setInteractive({ useHandCursor: true });
-        hit.on('pointerdown', () => {
-          hit.setFillStyle(0xffffff, 0.2);
-          this.time.delayedCall(150, () => hit.setFillStyle(0xffffff, 0.001));
-          a.cb();
-        });
-      });
-    } else {
-      // Breit genug → 1 Reihe mit Emoji + Text
-      const btnCount = actions.length;
-      const btnSpacing = w / btnCount;
-
-      actions.forEach((a, i) => {
-        const bx = btnSpacing / 2 + i * btnSpacing;
-
-        // Emoji oben
-        this.add.text(bx, barY - 8, a.label, {
-          font: '18px Arial'
-        }).setOrigin(0.5);
-
-        // Text unten
-        this.add.text(bx, barY + 10, a.text, {
-          font: 'bold 9px Arial', color: '#ffffff'
-        }).setOrigin(0.5);
-
-        // Klickbare Fläche (fast unsichtbar, über Emoji + Text)
-        const hitArea = this.add.rectangle(bx, barY, btnSpacing - 2, barHeight, 0xffffff, 0.001)
-          .setInteractive({ useHandCursor: true });
-
-        hitArea.on('pointerdown', () => {
-          hitArea.setFillStyle(0xffffff, 0.2);
-          this.time.delayedCall(150, () => hitArea.setFillStyle(0xffffff, 0.001));
-          a.cb();
-        });
-      });
-    }
+    });
 
     // ─── ZOOM CONTROLS (oben links, unter Statusleiste) ───
     const zoomY = 58;
@@ -279,11 +231,7 @@ class UIScene extends Phaser.Scene {
     // Tiere
     this.animalText.setText(`🐾 ${G.animals.length} Tiere`);
 
-    // Familie
-    if (G.family) {
-      const emoji = G.family.hunger > 60 ? '😊' : G.family.hunger > 30 ? '😐' : '😢';
-      this.familyText.setText(`🍽️ ${emoji} ${G.family.hunger}%`);
-    }
+    // Familie deaktiviert
 
     // Ressourcen
     const food = Object.entries(G.food).map(([k, v]) => `${FOOD_CONFIG[k]?.emoji || ''} ${v}`).join('  ');
