@@ -75,5 +75,8 @@ class WeatherSystem {
       };
       if (msgs[seasonKey]) this.scene.showToast(msgs[seasonKey]);
     }
+
+    // Saisonale Dekoration
+    addSeasonalDecoration(this.scene);
   }
 }

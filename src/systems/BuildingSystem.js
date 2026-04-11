@@ -45,6 +45,11 @@ class BuildingSystem {
 
     this.exitBuildMode();
     this.scene.renderTile(row, col);
+
+    // Pop-In Animation
+    const bldgSprite = this.scene.grid[row][col].sprites?.building;
+    if (bldgSprite) animateBuildingPlace(this.scene, bldgSprite);
+
     this.scene.showToast(`✅ ${config.name} gebaut!`);
     return true;
   }

@@ -5,6 +5,293 @@
    animals, core gameplay
    ══════════════════════════════════════ */
 
+/* ─── Animation & Visual Helpers ─── */
+
+function animateAnimal(scene, sprite, baseX, baseY) {
+  const pattern = randInt(0, 2);
+  if (pattern === 0) {
+    scene.tweens.add({
+      targets: sprite, y: baseY - 3,
+      duration: 800 + randInt(0, 400), yoyo: true, repeat: -1,
+      ease: 'Sine.easeInOut', delay: randInt(0, 1000),
+    });
+  } else if (pattern === 1) {
+    scene.tweens.add({
+      targets: sprite, x: baseX + randInt(-8, 8),
+      duration: 1500 + randInt(0, 500), yoyo: true, repeat: -1,
+      ease: 'Sine.easeInOut', delay: randInt(0, 1500),
+    });
+  } else {
+    scene.tweens.add({
+      targets: sprite, x: baseX + randInt(-5, 5), y: baseY - randInt(2, 5),
+      duration: 2000 + randInt(0, 800), yoyo: true, repeat: -1,
+      ease: 'Sine.easeInOut', delay: randInt(0, 2000),
+    });
+  }
+}
+
+function animateBuildingPlace(scene, sprite) {
+  sprite.setScale(0);
+  scene.tweens.add({
+    targets: sprite, scaleX: 1.15, scaleY: 1.15,
+    duration: 200, ease: 'Back.easeOut',
+    onComplete: () => {
+      scene.tweens.add({ targets: sprite, scaleX: 1, scaleY: 1, duration: 100 });
+    }
+  });
+}
+
+function animateConstruction(scene, sprite) {
+  scene.tweens.add({
+    targets: sprite, alpha: 0.6,
+    duration: 800, yoyo: true, repeat: -1,
+    ease: 'Sine.easeInOut',
+  });
+}
+
+function addChimneySmoke(scene, buildingSprite) {
+  scene.time.addEvent({
+    delay: 2000, loop: true,
+    callback: () => {
+      if (!buildingSprite || !buildingSprite.active) return;
+      const smoke = scene.add.circle(
+        buildingSprite.x + 15, buildingSprite.y - 25,
+        3, 0xffffff, 0.5
+      ).setDepth((buildingSprite.depth || 5) + 1);
+      scene.tweens.add({
+        targets: smoke, y: smoke.y - 20,
+        scaleX: 2.5, scaleY: 2.5, alpha: 0,
+        duration: 2500, onComplete: () => smoke.destroy()
+      });
+    }
+  });
+}
+
+function playDayTransition(scene, callback) {
+  const cam = scene.cameras.main;
+  const w = cam.width, h = cam.height;
+  const overlay = scene.add.rectangle(w / 2, h / 2, w, h, 0x000033, 0)
+    .setScrollFactor(0).setDepth(400);
+  const nightText = scene.add.text(w / 2, h / 2, '🌙 Nacht...', {
+    font: 'bold 24px Arial', color: '#FFD700'
+  }).setOrigin(0.5).setScrollFactor(0).setDepth(401).setAlpha(0);
+  const dayText = scene.add.text(w / 2, h / 2, `☀️ Tag ${G.day + 1}`, {
+    font: 'bold 24px Arial', color: '#ffffff'
+  }).setOrigin(0.5).setScrollFactor(0).setDepth(401).setAlpha(0);
+
+  scene.tweens.add({ targets: overlay, alpha: 0.7, duration: 400 });
+  scene.tweens.add({ targets: nightText, alpha: 1, duration: 300, delay: 300 });
+  scene.tweens.add({ targets: nightText, alpha: 0, duration: 300, delay: 800 });
+  scene.tweens.add({ targets: dayText, alpha: 1, duration: 300, delay: 1000 });
+  scene.tweens.add({ targets: overlay, alpha: 0, duration: 400, delay: 1300 });
+  scene.tweens.add({
+    targets: dayText, alpha: 0, duration: 200, delay: 1500,
+    onComplete: () => {
+      overlay.destroy(); nightText.destroy(); dayText.destroy();
+      if (callback) callback();
+    }
+  });
+}
+
+function showMoneyFloat(scene, amount, x, y) {
+  const isPositive = amount > 0;
+  const cam = scene.cameras.main;
+  const text = scene.add.text(x || cam.width / 2, y || 50,
+    `${isPositive ? '+' : ''}${amount}€`, {
+    font: 'bold 18px Arial',
+    color: isPositive ? '#24a56a' : '#E74C3C',
+    stroke: '#000000', strokeThickness: 2,
+  }).setOrigin(0.5).setScrollFactor(0).setDepth(350);
+  scene.tweens.add({
+    targets: text, y: text.y - 30, alpha: 0,
+    duration: 1200, ease: 'Quad.easeOut',
+    onComplete: () => text.destroy()
+  });
+}
+
+function addSeasonalDecoration(scene) {
+  if (scene._seasonDecor) scene._seasonDecor.forEach(d => d.destroy());
+  scene._seasonDecor = [];
+  const season = scene.weatherSystem.getSeason();
+  const gridW = scene.GRID_COLS * scene.TILE_WIDTH;
+  const gridH = scene.GRID_ROWS * scene.TILE_HEIGHT;
+  const treeEmoji = { fruehling: '🌸', sommer: '🌳', herbst: '🍂', winter: '🌲' }[season] || '🌳';
+
+  for (let i = 0; i < 8; i++) {
+    const side = i % 4;
+    let x, y;
+    if (side === 0) { x = 20; y = 80 + i * 100; }
+    else if (side === 1) { x = gridW + 80; y = 60 + i * 90; }
+    else if (side === 2) { x = 100 + i * 120; y = 20; }
+    else { x = 80 + i * 130; y = gridH + 80; }
+    const tree = scene.add.text(x, y, treeEmoji, {
+      font: `${randInt(24, 36)}px Arial`
+    }).setOrigin(0.5).setDepth(1);
+    scene.tweens.add({
+      targets: tree, angle: randInt(-3, 3),
+      duration: 2000 + randInt(0, 1000), yoyo: true, repeat: -1,
+      ease: 'Sine.easeInOut',
+    });
+    scene._seasonDecor.push(tree);
+  }
+
+  if (season === 'fruehling') {
+    const flowers = ['🌷', '🌻', '🌺', '💐'];
+    for (let r = 0; r < scene.GRID_ROWS; r++) {
+      for (let c = 0; c < scene.GRID_COLS; c++) {
+        if (scene.grid[r][c].type === 'empty' && Math.random() < 0.3) {
+          const fx = 50 + c * scene.TILE_WIDTH + randInt(20, scene.TILE_WIDTH - 20);
+          const fy = 50 + r * scene.TILE_HEIGHT + randInt(20, scene.TILE_HEIGHT - 20);
+          const flower = scene.add.text(fx, fy, flowers[randInt(0, flowers.length - 1)], {
+            font: '14px Arial'
+          }).setOrigin(0.5).setAlpha(0.6).setDepth(2);
+          scene._seasonDecor.push(flower);
+        }
+      }
+    }
+  }
+}
+
+function showBuildingDetailPanel(scene, row, col) {
+  if (scene._detailPanel) closeBuildingDetail(scene);
+  const cell = scene.grid[row][col];
+  const config = BUILDING_CONFIG[cell.building.key];
+  const animals = G.animals.filter(a => a.buildingId === cell.building.id);
+  const cam = scene.cameras.main;
+  const pw = 220, ph = 300;
+  const px = cam.width - pw - 10, py = 60;
+
+  const bg = scene.add.rectangle(px + pw / 2, py + ph / 2, pw, ph, 0xffffff, 0.92)
+    .setScrollFactor(0).setDepth(150).setStrokeStyle(2, 0x24a56a);
+  const title = scene.add.text(px + pw / 2, py + 15, `${config.emoji} ${config.name}`, {
+    font: 'bold 16px Arial', color: '#333'
+  }).setOrigin(0.5).setScrollFactor(0).setDepth(151);
+
+  let capText;
+  if (config.cap > 0) {
+    capText = scene.add.text(px + pw / 2, py + 38, `${animals.length}/${config.cap} Tiere`, {
+      font: '13px Arial', color: '#666'
+    }).setOrigin(0.5).setScrollFactor(0).setDepth(151);
+  } else {
+    const fh = FARMHOUSE_LEVELS[G.farmhouse.level];
+    capText = scene.add.text(px + pw / 2, py + 38, `${fh.name} (XP +${Math.round(fh.xpBonus * 100)}%)`, {
+      font: '13px Arial', color: '#666'
+    }).setOrigin(0.5).setScrollFactor(0).setDepth(151);
+  }
+
+  const items = [];
+  let yPos = py + 60;
+  for (const a of animals.slice(0, 8)) {
+    const stage = scene.animalSystem.getAgeStage(a);
+    const gSym = a.gender === 'f' ? '♀' : '♂';
+    const emoji = ANIMAL_CONFIG[a.type]?.emoji || '🐾';
+    const pregIcon = a.pregnant ? ' 🤰' : '';
+    const text = scene.add.text(px + 10, yPos,
+      `${emoji} ${a.name} ${gSym} (${stage})${pregIcon}  ❤️${a.happy}%`, {
+      font: '11px Arial', color: '#333'
+    }).setScrollFactor(0).setDepth(151);
+    items.push(text);
+    yPos += 18;
+  }
+  if (animals.length > 8) {
+    const more = scene.add.text(px + 10, yPos, `... +${animals.length - 8} weitere`, {
+      font: '11px Arial', color: '#888', fontStyle: 'italic'
+    }).setScrollFactor(0).setDepth(151);
+    items.push(more);
+  }
+
+  const closeBtn = scene.add.text(px + pw - 10, py + 5, '✕', {
+    font: 'bold 16px Arial', color: '#E74C3C'
+  }).setOrigin(1, 0).setScrollFactor(0).setDepth(152)
+    .setInteractive({ useHandCursor: true });
+  closeBtn.on('pointerdown', () => closeBuildingDetail(scene));
+
+  const moveBtn = scene.add.text(px + 10, py + ph - 35, '🔄 Verschieben', {
+    font: 'bold 11px Arial', color: '#fff', backgroundColor: '#4C97FF',
+    padding: { x: 8, y: 4 }
+  }).setScrollFactor(0).setDepth(152).setInteractive({ useHandCursor: true });
+  moveBtn.on('pointerdown', () => {
+    closeBuildingDetail(scene);
+    scene.buildingSystem.startDrag(row, col);
+  });
+
+  let demolishBtn = null;
+  if (cell.type !== 'farmhouse' && animals.length === 0) {
+    demolishBtn = scene.add.text(px + 130, py + ph - 35, '🗑️ Abreißen', {
+      font: 'bold 11px Arial', color: '#fff', backgroundColor: '#E74C3C',
+      padding: { x: 8, y: 4 }
+    }).setScrollFactor(0).setDepth(152).setInteractive({ useHandCursor: true });
+    demolishBtn.on('pointerdown', () => {
+      closeBuildingDetail(scene);
+      const refund = scene.buildingSystem.demolish(row, col);
+      if (refund) scene.progressionSystem.earnMoney(refund);
+    });
+  }
+
+  scene._detailPanel = { bg, title, capText, items, closeBtn, moveBtn, demolishBtn };
+}
+
+function closeBuildingDetail(scene) {
+  if (!scene._detailPanel) return;
+  const p = scene._detailPanel;
+  p.bg.destroy(); p.title.destroy(); p.capText.destroy();
+  p.items.forEach(i => i.destroy());
+  p.closeBtn.destroy(); p.moveBtn.destroy();
+  if (p.demolishBtn) p.demolishBtn.destroy();
+  scene._detailPanel = null;
+}
+
+function showWelcomeScreen(scene) {
+  const cam = scene.cameras.main;
+  const w = cam.width, h = cam.height;
+  const bg = scene.add.rectangle(w / 2, h / 2, w, h, 0x4C97FF)
+    .setScrollFactor(0).setDepth(500);
+  const title = scene.add.text(w / 2, h / 3, '🌾 Meine Farm', {
+    font: 'bold 48px Arial', color: '#ffffff',
+    stroke: '#2c3e50', strokeThickness: 4,
+  }).setOrigin(0.5).setScrollFactor(0).setDepth(501);
+  const subtitle = scene.add.text(w / 2, h / 3 + 50, 'Baue deine Traumfarm!', {
+    font: '20px Arial', color: '#FFE0B2'
+  }).setOrigin(0.5).setScrollFactor(0).setDepth(501);
+  const startBtn = scene.add.text(w / 2, h / 2 + 40, '🎮 Neues Spiel starten', {
+    font: 'bold 22px Arial', color: '#fff',
+    backgroundColor: '#24a56a', padding: { x: 24, y: 12 }
+  }).setOrigin(0.5).setScrollFactor(0).setDepth(501)
+    .setInteractive({ useHandCursor: true });
+  scene.tweens.add({
+    targets: startBtn, scaleX: 1.05, scaleY: 1.05,
+    duration: 600, yoyo: true, repeat: -1
+  });
+
+  const decorEmojis = ['🐔', '🐄', '🐴', '🐑', '🐷', '🐰', '🐱', '🐧'];
+  const decorSprites = [];
+  for (let i = 0; i < 12; i++) {
+    const emoji = decorEmojis[randInt(0, decorEmojis.length - 1)];
+    const ex = randInt(50, w - 50);
+    const ey = randInt(h / 2 + 80, h - 30);
+    const e = scene.add.text(ex, ey, emoji, {
+      font: `${randInt(20, 36)}px Arial`
+    }).setOrigin(0.5).setScrollFactor(0).setDepth(501).setAlpha(0.6);
+    scene.tweens.add({
+      targets: e, y: ey - randInt(5, 15),
+      duration: 1000 + randInt(0, 500), yoyo: true, repeat: -1,
+      ease: 'Sine.easeInOut', delay: randInt(0, 1000),
+    });
+    decorSprites.push(e);
+  }
+
+  startBtn.on('pointerdown', () => {
+    scene.tweens.add({
+      targets: [bg, title, subtitle, startBtn, ...decorSprites],
+      alpha: 0, duration: 500,
+      onComplete: () => {
+        bg.destroy(); title.destroy(); subtitle.destroy(); startBtn.destroy();
+        decorSprites.forEach(s => s.destroy());
+      }
+    });
+  });
+}
+
 class FarmScene extends Phaser.Scene {
   constructor() {
     super('FarmScene');
@@ -16,6 +303,10 @@ class FarmScene extends Phaser.Scene {
     this._didPan = false;
     this._lastPinchDist = null;
     this._toasts = [];
+    this._animalSprites = {};
+    this._detailPanel = null;
+    this._seasonDecor = [];
+    this._dayTransitioning = false;
     this.buildMenu = null;
     this.shopMenu = null;
     this.longPressTimer = null;
@@ -51,6 +342,7 @@ class FarmScene extends Phaser.Scene {
       restoreGrid(saved.grid, this.grid);
     } else {
       G.weather = this.weatherSystem.generateWeather();
+      showWelcomeScreen(this);
     }
 
     // Generate initial orders
@@ -164,9 +456,21 @@ class FarmScene extends Phaser.Scene {
   }
 
   renderAllTiles() {
+    const cam = this.cameras.main;
+    const bounds = {
+      left: cam.scrollX - 100,
+      right: cam.scrollX + cam.width / cam.zoom + 100,
+      top: cam.scrollY - 100,
+      bottom: cam.scrollY + cam.height / cam.zoom + 100,
+    };
     for (let row = 0; row < this.GRID_ROWS; row++) {
       for (let col = 0; col < this.GRID_COLS; col++) {
-        this.renderTile(row, col);
+        const x = 50 + col * this.TILE_WIDTH;
+        const y = 50 + row * this.TILE_HEIGHT;
+        if (x + this.TILE_WIDTH > bounds.left && x < bounds.right &&
+            y + this.TILE_HEIGHT > bounds.top && y < bounds.bottom) {
+          this.renderTile(row, col);
+        }
       }
     }
   }
@@ -175,6 +479,7 @@ class FarmScene extends Phaser.Scene {
     const cell = this.grid[row][col];
     if (cell.sprites) {
       Object.values(cell.sprites).forEach(s => {
+        if (s && s._animalId) delete this._animalSprites[s._animalId];
         if (s && s.destroy) s.destroy();
       });
     }
@@ -217,6 +522,11 @@ class FarmScene extends Phaser.Scene {
         }).setOrigin(0.5).setDepth(5);
       }
 
+      // Farmhaus Schornstein-Rauch
+      if (cell.type === 'farmhouse') {
+        addChimneySmoke(this, cell.sprites.building);
+      }
+
       // Name-Label
       cell.sprites.label = this.add.text(centerX, y + this.TILE_HEIGHT - 12, config.name, {
         font: 'bold 11px Arial',
@@ -245,6 +555,7 @@ class FarmScene extends Phaser.Scene {
           backgroundColor: '#FFD700cc',
           padding: { x: 6, y: 3 }
         }).setOrigin(0.5).setDepth(10);
+        animateConstruction(this, cell.sprites.building);
       }
 
       // ─── Tiere auf Gebäude-Tiles anzeigen ───
@@ -255,21 +566,33 @@ class FarmScene extends Phaser.Scene {
 
         show.forEach((a, i) => {
           const emoji = ANIMAL_CONFIG[a.type]?.emoji || '🐾';
-          const aSprite = this.add.text(animalStartX + i * 24, y + this.TILE_HEIGHT - 30, emoji, {
+          const ax = animalStartX + i * 24;
+          const ay = y + this.TILE_HEIGHT - 30;
+          const aSprite = this.add.text(ax, ay, emoji, {
             font: '18px Arial'
           }).setOrigin(0.5).setDepth(8);
 
-          // Idle-Animation: leichtes Wippen
-          this.tweens.add({
-            targets: aSprite,
-            y: aSprite.y - 3,
-            duration: 1000 + i * 200,
-            yoyo: true,
-            repeat: -1,
-            ease: 'Sine.easeInOut'
-          });
+          // Age-based scaling
+          const stage = this.animalSystem.getAgeStage(a);
+          if (stage === 'baby') aSprite.setScale(0.6);
+          else if (stage === 'young') aSprite.setScale(0.8);
+          else if (stage === 'old') aSprite.setScale(0.9);
 
+          // Varied idle animation
+          animateAnimal(this, aSprite, ax, ay);
+
+          // Store ref for heart particles
+          aSprite._animalId = a.id;
+          this._animalSprites[a.id] = aSprite;
           cell.sprites['animal_' + i] = aSprite;
+
+          // Pregnancy indicator
+          if (a.pregnant) {
+            const pregIcon = this.add.text(ax + 10, ay - 12, '💕', {
+              font: '10px Arial'
+            }).setOrigin(0.5).setDepth(9).setAlpha(0.8);
+            cell.sprites['preg_' + i] = pregIcon;
+          }
         });
 
         if (animals.length > 4) {
@@ -292,72 +615,76 @@ class FarmScene extends Phaser.Scene {
   // ─────────── NEXT DAY ───────────
 
   nextDay() {
-    G.day++;
+    if (this._dayTransitioning) return;
+    this._dayTransitioning = true;
 
-    // Wetter
-    this.weatherSystem.processNewDay();
-    this.weatherSystem.applySeasonVisuals();
+    playDayTransition(this, () => {
+      G.day++;
 
-    // Tiere (Produktion mit Wetter-Multiplikator)
-    this.animalSystem.processDailyUpdate();
+      // Wetter
+      this.weatherSystem.processNewDay();
+      this.weatherSystem.applySeasonVisuals();
 
-    // Familie (Hunger/Zufriedenheit)
-    this.familySystem.processDaily();
+      // Tiere (Produktion mit Wetter-Multiplikator)
+      this.animalSystem.processDailyUpdate();
 
-    // Forschung
-    this.researchSystem.processDaily();
+      // Familie (Hunger/Zufriedenheit)
+      this.familySystem.processDaily();
 
-    // Hofladen & Café Einnahmen
-    this.economySystem.processHofladen();
-    this.economySystem.processCafe();
+      // Forschung
+      this.researchSystem.processDaily();
 
-    // Aufträge nachfüllen
-    this.orderSystem.generateOrders();
+      // Hofladen & Café Einnahmen
+      this.economySystem.processHofladen();
+      this.economySystem.processCafe();
 
-    // Baustellen-Fortschritt: Farmhaus
-    if (G.farmhouse.building) {
-      G.farmhouse.buildDaysLeft--;
-      if (G.farmhouse.buildDaysLeft <= 0) {
-        G.farmhouse.level = G.farmhouse.targetLevel;
-        G.farmhouse.building = false;
-        const fh = FARMHOUSE_LEVELS[G.farmhouse.level];
-        this.showToast(`🏠 ${fh.name} fertig!`);
+      // Aufträge nachfüllen
+      this.orderSystem.generateOrders();
+
+      // Baustellen-Fortschritt: Farmhaus
+      if (G.farmhouse.building) {
+        G.farmhouse.buildDaysLeft--;
+        if (G.farmhouse.buildDaysLeft <= 0) {
+          G.farmhouse.level = G.farmhouse.targetLevel;
+          G.farmhouse.building = false;
+          const fh = FARMHOUSE_LEVELS[G.farmhouse.level];
+          this.showToast(`🏠 ${fh.name} fertig!`);
+        }
       }
-    }
 
-    // Baustellen-Fortschritt: Hofladen
-    if (G.hofladen.building) {
-      G.hofladen.buildDaysLeft--;
-      if (G.hofladen.buildDaysLeft <= 0) {
-        G.hofladen.level = G.hofladen.targetLevel;
-        G.hofladen.building = false;
-        const hl = HOFLADEN_LEVELS[G.hofladen.level];
-        this.showToast(`🏪 ${hl.name} fertig!`);
+      // Baustellen-Fortschritt: Hofladen
+      if (G.hofladen.building) {
+        G.hofladen.buildDaysLeft--;
+        if (G.hofladen.buildDaysLeft <= 0) {
+          G.hofladen.level = G.hofladen.targetLevel;
+          G.hofladen.building = false;
+          const hl = HOFLADEN_LEVELS[G.hofladen.level];
+          this.showToast(`🏪 ${hl.name} fertig!`);
+        }
       }
-    }
 
-    // Baustellen-Fortschritt: Café
-    if (G.cafe.building) {
-      G.cafe.buildDaysLeft--;
-      if (G.cafe.buildDaysLeft <= 0) {
-        G.cafe.level = G.cafe.targetLevel;
-        G.cafe.building = false;
-        const cf = CAFE_LEVELS[G.cafe.level];
-        this.showToast(`☕ ${cf.name} fertig!`);
+      // Baustellen-Fortschritt: Café
+      if (G.cafe.building) {
+        G.cafe.buildDaysLeft--;
+        if (G.cafe.buildDaysLeft <= 0) {
+          G.cafe.level = G.cafe.targetLevel;
+          G.cafe.building = false;
+          const cf = CAFE_LEVELS[G.cafe.level];
+          this.showToast(`☕ ${cf.name} fertig!`);
+        }
       }
-    }
 
-    // Speichern
-    saveGame(this.grid);
+      // Speichern
+      saveGame(this.grid);
 
-    // Render
-    this.renderAllTiles();
+      // Render
+      this.renderAllTiles();
 
-    // UI aktualisieren
-    this.updateHUD();
+      // UI aktualisieren
+      this.updateHUD();
 
-    // Flash-Effekt
-    this.cameras.main.flash(200, 255, 200, 100);
+      this._dayTransitioning = false;
+    });
   }
 
   // ─────────── CAMERA ───────────
@@ -452,7 +779,9 @@ class FarmScene extends Phaser.Scene {
     });
 
     this.input.keyboard.on('keydown-ESC', () => {
-      if (this.buildMenu) {
+      if (this._detailPanel) {
+        closeBuildingDetail(this);
+      } else if (this.buildMenu) {
         this.closeBuildMenu();
       } else if (this.shopMenu) {
         this.closeShopMenu();
@@ -513,6 +842,7 @@ class FarmScene extends Phaser.Scene {
 
   onTileClick(row, col) {
     if (this._didPan) return;
+    if (this._detailPanel) closeBuildingDetail(this);
 
     // Build-Modus aktiv → Platzieren
     if (this.buildingSystem.buildMode) {
@@ -745,32 +1075,7 @@ class FarmScene extends Phaser.Scene {
   // ─────────── BUILDING INFO ───────────
 
   showBuildingInfo(row, col) {
-    const cell = this.grid[row][col];
-    const config = BUILDING_CONFIG[cell.building.key];
-    const animals = G.animals.filter(a => a.buildingId === cell.building.id);
-
-    let info = `${config.emoji} ${config.name} — ${animals.length}/${config.cap}`;
-    if (animals.length > 0) {
-      info += '\n' + animals.map(a => {
-        const stage = this.animalSystem.getAgeStage(a);
-        const gSym = a.gender === 'f' ? '♀' : '♂';
-        return `${ANIMAL_CONFIG[a.type].emoji} ${a.name} ${gSym} (${stage})`;
-      }).join('\n');
-    }
-
-    this.debugText.setText(info);
-
-    // Visueller Highlight
-    if (cell.sprites && cell.sprites.building) {
-      const target = cell.sprites.building;
-      this.tweens.add({
-        targets: target,
-        scaleX: (target.scaleX || 1) * 1.1,
-        scaleY: (target.scaleY || 1) * 1.1,
-        duration: 150,
-        yoyo: true,
-      });
-    }
+    showBuildingDetailPanel(this, row, col);
   }
 
   // ─────────── HIGHLIGHTS ───────────
@@ -861,6 +1166,32 @@ class FarmScene extends Phaser.Scene {
   // ─────────── GAME LOOP ───────────
 
   update(time, delta) {
-    // Reserved for future animation/game logic
+    // Heart particles for happy/pregnant animals (throttled)
+    if (!this._lastHeartCheck || time - this._lastHeartCheck > 200) {
+      this._lastHeartCheck = time;
+      for (const [id, sprite] of Object.entries(this._animalSprites)) {
+        if (!sprite || !sprite.active) { delete this._animalSprites[id]; continue; }
+        const animal = G.animals.find(a => a.id == id);
+        if (!animal) { delete this._animalSprites[id]; continue; }
+        if (animal.happy > 80 && Math.random() < 0.015) {
+          const heart = this.add.text(sprite.x + randInt(-10, 10), sprite.y - 10, '❤️', {
+            font: '10px Arial'
+          }).setDepth(200);
+          this.tweens.add({
+            targets: heart, y: heart.y - 25, alpha: 0, scale: 0.5,
+            duration: 1500, onComplete: () => heart.destroy()
+          });
+        }
+        if (animal.pregnant && Math.random() < 0.02) {
+          const heart = this.add.text(sprite.x, sprite.y - 15, '💕', {
+            font: '12px Arial'
+          }).setDepth(200);
+          this.tweens.add({
+            targets: heart, y: heart.y - 20, alpha: 0,
+            duration: 1200, onComplete: () => heart.destroy()
+          });
+        }
+      }
+    }
   }
 }

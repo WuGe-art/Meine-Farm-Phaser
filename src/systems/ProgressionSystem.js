@@ -32,10 +32,12 @@ class ProgressionSystem {
   earnMoney(amount) {
     G.money += amount;
     this.earnXP(amount);
+    showMoneyFloat(this.scene, amount);
   }
 
   spendMoney(amount) {
     G.money -= amount;
+    showMoneyFloat(this.scene, -amount);
   }
 
   checkLevelUp() {
