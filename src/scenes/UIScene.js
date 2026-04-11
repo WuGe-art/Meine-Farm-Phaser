@@ -16,42 +16,45 @@ class UIScene extends Phaser.Scene {
     // ─── OBERE STATUSLEISTE ───
     this.topBar = this.add.rectangle(w / 2, 0, w, 56, 0xFF6B35, 0.92).setOrigin(0.5, 0);
 
-    this.moneyText = this.add.text(15, 6, '', {
-      font: 'bold 22px Arial', color: '#ffffff'
-    });
-
-    this.dayText = this.add.text(200, 6, '', {
+    // LINKS: Status-Infos
+    this.moneyText = this.add.text(15, 12, '', {
       font: 'bold 18px Arial', color: '#ffffff'
     });
 
-    this.seasonText = this.add.text(340, 6, '', {
-      font: 'bold 16px Arial', color: '#FFE0B2'
+    this.dayText = this.add.text(160, 12, '', {
+      font: 'bold 14px Arial', color: '#ffffff'
     });
 
-    this.weatherText = this.add.text(520, 6, '', {
-      font: 'bold 16px Arial', color: '#ffffff'
+    this.seasonText = this.add.text(280, 12, '', {
+      font: '13px Arial', color: '#FFE0B2'
     });
 
-    this.levelText = this.add.text(740, 6, '', {
-      font: 'bold 16px Arial', color: '#FFD700'
+    this.weatherText = this.add.text(280, 30, '', {
+      font: '13px Arial', color: '#ffffff'
     });
 
-    this.animalText = this.add.text(15, 32, '', {
-      font: '14px Arial', color: '#FFE0B2'
+    this.levelText = this.add.text(15, 32, '', {
+      font: 'bold 13px Arial', color: '#FFD700'
     });
 
-    this.familyText = this.add.text(200, 32, '', {
-      font: '14px Arial', color: '#FFE0B2'
+    this.animalText = this.add.text(130, 32, '', {
+      font: '13px Arial', color: '#FFE0B2'
     });
 
-    this.resourceText = this.add.text(420, 32, '', {
-      font: '14px Arial', color: '#FFE0B2'
+    this.familyText = this.add.text(230, 32, '', {
+      font: '13px Arial', color: '#FFE0B2'
     });
 
-    // "Nächster Tag" Button
-    this.nextDayBtn = this.add.text(w - 15, 28, '🌅 Nächster Tag', {
-      font: 'bold 18px Arial', color: '#fff',
-      backgroundColor: '#C04010', padding: { x: 16, y: 10 }
+    this.resourceText = this.add.text(420, 12, '', {
+      font: '13px Arial', color: '#FFE0B2'
+    });
+
+    // RECHTS: Buttons — von rechts nach links mit festem Abstand
+    const btnY = 25;
+
+    this.nextDayBtn = this.add.text(w - 15, btnY, '🌅 Nächster Tag', {
+      font: 'bold 14px Arial', color: '#fff',
+      backgroundColor: '#C04010', padding: { x: 12, y: 8 }
     }).setOrigin(1, 0.5).setInteractive({ useHandCursor: true });
 
     this.nextDayBtn.on('pointerdown', () => {
@@ -61,20 +64,14 @@ class UIScene extends Phaser.Scene {
     this.nextDayBtn.on('pointerover', () => this.nextDayBtn.setAlpha(0.85));
     this.nextDayBtn.on('pointerout', () => this.nextDayBtn.setAlpha(1));
 
-    // 💾 Speichern Button
-    this.saveBtn = this.add.text(w - 250, 14, '💾', {
-      font: 'bold 20px Arial', color: '#fff',
-      backgroundColor: '#00000044', padding: { x: 8, y: 4 }
-    }).setInteractive({ useHandCursor: true });
-    this.saveBtn.on('pointerdown', () => {
-      this.farmScene.manualSave();
-    });
+    // Berechne Position links vom "Nächster Tag" Button
+    const nextDayRight = 15;
+    const nextDayWidth = this.nextDayBtn.width + 10;
 
-    // 🏠 Zurück zum Menü Button
-    this.menuBtn = this.add.text(w - 215, 14, '🏠', {
-      font: 'bold 20px Arial', color: '#fff',
-      backgroundColor: '#00000044', padding: { x: 8, y: 4 }
-    }).setInteractive({ useHandCursor: true });
+    this.menuBtn = this.add.text(w - nextDayRight - nextDayWidth, btnY, '🏠', {
+      font: '18px Arial', color: '#fff',
+      backgroundColor: '#00000044', padding: { x: 6, y: 4 }
+    }).setOrigin(1, 0.5).setInteractive({ useHandCursor: true });
     this.menuBtn.on('pointerdown', () => {
       SaveManager.autoSave(this.farmScene.grid);
       this.scene.stop('FarmScene');
@@ -82,32 +79,42 @@ class UIScene extends Phaser.Scene {
       this.scene.start('MenuScene');
     });
 
+    const menuWidth = this.menuBtn.width + 8;
+
+    this.saveBtn = this.add.text(w - nextDayRight - nextDayWidth - menuWidth, btnY, '💾', {
+      font: '18px Arial', color: '#fff',
+      backgroundColor: '#00000044', padding: { x: 6, y: 4 }
+    }).setOrigin(1, 0.5).setInteractive({ useHandCursor: true });
+    this.saveBtn.on('pointerdown', () => {
+      this.farmScene.manualSave();
+    });
+
     // ─── UNTERE AKTIONSLEISTE ───
     this.bottomBar = this.add.rectangle(w / 2, h, w, 54, 0x000000, 0.4).setOrigin(0.5, 1);
 
-    const btnStyle = {
-      font: 'bold 15px Arial', color: '#333',
-      backgroundColor: '#ffffffdd', padding: { x: 12, y: 8 }
-    };
-
     const actions = [
-      { label: '🌿 Füttern',    cb: () => { this.farmScene.animalSystem.feedAll(); this.updateAll(); } },
-      { label: '💕 Züchten',     cb: () => { this.farmScene.animalSystem.breedAll(); } },
-      { label: '💰 Babys',       cb: () => { this.farmScene.animalSystem.sellBabies(); this.updateAll(); } },
-      { label: '💰 Alte',        cb: () => { this.farmScene.animalSystem.sellOld(); this.updateAll(); } },
-      { label: '📦 Verkauf',     cb: () => { this.farmScene.animalSystem.sellAllProducts(); this.updateAll(); } },
-      { label: '🛒 Futter',      cb: () => { this.farmScene.economySystem.buyAllFood(); this.updateAll(); } },
-      { label: '🐾 Tier kaufen', cb: () => { this.farmScene.showAnimalShop(); } },
-      { label: '📊 Menü',        cb: () => { this.scene.launch('ShopScene', { tab: 'overview' }); } },
+      { label: '🌿 Füttern',  cb: () => { this.farmScene.animalSystem.feedAll(); this.updateAll(); } },
+      { label: '💕 Züchten',   cb: () => { this.farmScene.animalSystem.breedAll(); } },
+      { label: '💰 Babys',     cb: () => { this.farmScene.animalSystem.sellBabies(); this.updateAll(); } },
+      { label: '💰 Alte',      cb: () => { this.farmScene.animalSystem.sellOld(); this.updateAll(); } },
+      { label: '📦 Verkauf',   cb: () => { this.farmScene.animalSystem.sellAllProducts(); this.updateAll(); } },
+      { label: '🛒 Futter',    cb: () => { showFoodShop(this.farmScene); } },
+      { label: '🐾 Tier',      cb: () => { this.farmScene.showAnimalShop(); } },
+      { label: '📊 Menü',      cb: () => { this.scene.launch('ShopScene', { tab: 'overview' }); } },
     ];
 
     const totalBtns = actions.length;
-    const spacing = Math.min(120, (w - 30) / totalBtns);
-    const startX = 15;
+    const buttonWidth = Math.floor((w - 20) / totalBtns);
+    const btnStartX = 10;
+    const btnBottomY = h - 30;
 
     actions.forEach((a, i) => {
-      const btn = this.add.text(startX + i * spacing, h - 40, a.label, btnStyle)
-        .setInteractive({ useHandCursor: true });
+      const btn = this.add.text(btnStartX + i * buttonWidth, btnBottomY, a.label, {
+        font: 'bold 11px Arial', color: '#333',
+        backgroundColor: '#ffffffdd', padding: { x: 4, y: 6 },
+        fixedWidth: buttonWidth - 6,
+        align: 'center'
+      }).setInteractive({ useHandCursor: true });
       btn.on('pointerdown', a.cb);
       btn.on('pointerover', () => btn.setBackgroundColor('#e0ffe0'));
       btn.on('pointerout', () => btn.setBackgroundColor('#ffffffdd'));

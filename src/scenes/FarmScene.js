@@ -321,6 +321,99 @@ function closeBuildingDetail(scene) {
   scene._detailPanel = null;
 }
 
+function showFoodShop(scene) {
+  if (scene._foodShopItems) {
+    scene._foodShopItems.forEach(it => it.destroy());
+    scene._foodShopItems = null;
+  }
+
+  const cam = scene.cameras.main;
+  const w = cam.width, h = cam.height;
+
+  const overlay = scene.add.rectangle(w / 2, h / 2, w, h, 0x000000, 0.5)
+    .setScrollFactor(0).setDepth(300).setInteractive();
+  overlay.on('pointerdown', () => closeFoodShop());
+
+  const panelW = 350, panelH = 280;
+  const panel = scene.add.rectangle(w / 2, h / 2, panelW, panelH, 0xffffff, 0.95)
+    .setScrollFactor(0).setDepth(301).setStrokeStyle(3, 0x24a56a);
+
+  const title = scene.add.text(w / 2, h / 2 - panelH / 2 + 20, '🛒 Futter kaufen', {
+    font: 'bold 18px Arial', color: '#333'
+  }).setOrigin(0.5).setScrollFactor(0).setDepth(302);
+
+  const items = [overlay, panel, title];
+  let yPos = h / 2 - panelH / 2 + 55;
+
+  for (const [type, fc] of Object.entries(FOOD_CONFIG)) {
+    const stock = G.food[type] || 0;
+    const totalCost = fc.buyPrice * fc.buyAmount;
+
+    const label = scene.add.text(w / 2 - panelW / 2 + 20, yPos,
+      `${fc.emoji} ${fc.name}: ${stock} Stück`, {
+      font: '14px Arial', color: '#333'
+    }).setScrollFactor(0).setDepth(302);
+    items.push(label);
+
+    const capturedType = type;
+    const buyBtn = scene.add.text(w / 2 + panelW / 2 - 20, yPos,
+      `${fc.buyAmount}x für ${totalCost}€`, {
+      font: 'bold 13px Arial', color: '#fff',
+      backgroundColor: G.money >= totalCost ? '#24a56a' : '#aaa',
+      padding: { x: 10, y: 4 }
+    }).setOrigin(1, 0).setScrollFactor(0).setDepth(302)
+      .setInteractive({ useHandCursor: true });
+
+    buyBtn.on('pointerdown', () => {
+      if (G.money < totalCost) {
+        scene.showToast('💸 Nicht genug Geld!');
+        return;
+      }
+      G.money -= totalCost;
+      G.food[capturedType] = (G.food[capturedType] || 0) + fc.buyAmount;
+      scene.showToast(`🛒 ${fc.buyAmount}x ${fc.emoji} ${fc.name} gekauft!`);
+      closeFoodShop();
+      showFoodShop(scene);
+      const uiScene = scene.scene.get('UIScene');
+      if (uiScene) uiScene.updateAll();
+    });
+    items.push(buyBtn);
+
+    yPos += 40;
+  }
+
+  // "Alles kaufen" Button
+  const allBtn = scene.add.text(w / 2, yPos + 10, '🛒 Alles nachkaufen', {
+    font: 'bold 14px Arial', color: '#fff',
+    backgroundColor: '#FF6B35', padding: { x: 16, y: 8 }
+  }).setOrigin(0.5).setScrollFactor(0).setDepth(302)
+    .setInteractive({ useHandCursor: true });
+  allBtn.on('pointerdown', () => {
+    scene.economySystem.buyAllFood();
+    closeFoodShop();
+    showFoodShop(scene);
+    const uiScene = scene.scene.get('UIScene');
+    if (uiScene) uiScene.updateAll();
+  });
+  items.push(allBtn);
+
+  const closeBtn = scene.add.text(w / 2, h / 2 + panelH / 2 - 20, '❌ Schließen', {
+    font: 'bold 13px Arial', color: '#E74C3C'
+  }).setOrigin(0.5).setScrollFactor(0).setDepth(302)
+    .setInteractive({ useHandCursor: true });
+  closeBtn.on('pointerdown', () => closeFoodShop());
+  items.push(closeBtn);
+
+  scene._foodShopItems = items;
+
+  function closeFoodShop() {
+    if (scene._foodShopItems) {
+      scene._foodShopItems.forEach(it => it.destroy());
+      scene._foodShopItems = null;
+    }
+  }
+}
+
 function showWelcomeScreen(scene) {
   const cam = scene.cameras.main;
   const w = cam.width, h = cam.height;

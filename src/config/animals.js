@@ -35,9 +35,9 @@ const ANIMAL_NAMES = {
 };
 
 const FOOD_CONFIG = {
-  heu:      { name: 'Heu',      emoji: '🌿', buyPrice: 2,  buyAmount: 20 },
-  getreide: { name: 'Getreide', emoji: '🌾', buyPrice: 1,  buyAmount: 30 },
-  schrot:   { name: 'Schrot',   emoji: '🫘', buyPrice: 2,  buyAmount: 20 },
+  heu:      { name: 'Heu',      emoji: '🌿', buyPrice: 1,  buyAmount: 30 },
+  getreide: { name: 'Getreide', emoji: '🌾', buyPrice: 1,  buyAmount: 40 },
+  schrot:   { name: 'Schrot',   emoji: '🫘', buyPrice: 1,  buyAmount: 30 },
 };
 
 const PRODUCT_CONFIG = {

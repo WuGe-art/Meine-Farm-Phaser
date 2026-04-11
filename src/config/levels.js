@@ -27,16 +27,16 @@ const LEVELS = [
 
 const HOFLADEN_LEVELS = [
   null,
-  { level:1, name:'Marktstand',   priceMult:2.0, capacity:10, cost:500,  buildDays:0, reqTypes:3 },
-  { level:2, name:'Hofladen',     priceMult:2.5, capacity:20, cost:2000, buildDays:2, reqTypes:3 },
-  { level:3, name:'Bio-Hofladen', priceMult:3.0, capacity:40, cost:5000, buildDays:3, reqTypes:5 },
+  { level:1, name:'Marktstand',   priceMult:2.0, capacity:10, cost:200,  buildDays:0, reqTypes:2 },
+  { level:2, name:'Hofladen',     priceMult:2.5, capacity:20, cost:800,  buildDays:1, reqTypes:3 },
+  { level:3, name:'Bio-Hofladen', priceMult:3.0, capacity:40, cost:2500, buildDays:2, reqTypes:4 },
 ];
 
 const CAFE_LEVELS = [
   null,
-  { level:1, name:'Imbissbude',       income:50,  reqProducts:{ei:2},            cost:3000,  buildDays:4 },
-  { level:2, name:'Hofcafé',          income:120, reqProducts:{ei:3,milch:2},    cost:6000,  buildDays:5 },
-  { level:3, name:'Bauernrestaurant', income:250, reqProducts:{ei:5,milch:3},    cost:12000, buildDays:7 },
+  { level:1, name:'Imbissbude',       income:50,  reqProducts:{ei:2},            cost:1000,  buildDays:2 },
+  { level:2, name:'Hofcafé',          income:120, reqProducts:{ei:3,milch:2},    cost:3000,  buildDays:3 },
+  { level:3, name:'Bauernrestaurant', income:250, reqProducts:{ei:5,milch:3},    cost:8000,  buildDays:5 },
 ];
 
 const SHOP_LEVELS = [
@@ -58,7 +58,7 @@ const RESEARCH_CONFIG = {
 const FARMHOUSE_LEVELS = [
   null,
   { level:1, name:'Holzhaus',   emoji:'🏠', cost:0,     buildDays:0, xpBonus:0,    capBonus:0 },
-  { level:2, name:'Steinhaus',  emoji:'🏡', cost:2000,  buildDays:3, xpBonus:0.10, capBonus:0 },
-  { level:3, name:'Gutshof',    emoji:'🏘️', cost:5000,  buildDays:5, xpBonus:0.20, capBonus:0 },
-  { level:4, name:'Herrenhaus mit Gästehaus', emoji:'🏰', cost:15000, buildDays:7, xpBonus:0.30, capBonus:1 },
+  { level:2, name:'Steinhaus',  emoji:'🏡', cost:800,   buildDays:2, xpBonus:0.10, capBonus:0 },
+  { level:3, name:'Gutshof',    emoji:'🏘️', cost:2500,  buildDays:3, xpBonus:0.20, capBonus:0 },
+  { level:4, name:'Herrenhaus', emoji:'🏰', cost:8000,  buildDays:5, xpBonus:0.30, capBonus:1 },
 ];
