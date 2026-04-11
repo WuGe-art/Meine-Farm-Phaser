@@ -477,14 +477,24 @@ function showBuildingDetailPanel(scene, row, col) {
   const animals = G.animals.filter(a => a.buildingId === cell.building.id);
   const cam = scene.cameras.main;
 
-  // Panel-Größe anpassen an Anzahl Tiere
+  // Panel-Größe anpassen an Anzahl Tiere — ALLE Tiere zeigen
   const pw = 280;
   const headerH = 55;
   const perAnimalH = 75;
   const footerH = 45;
   const py = 65; // Under top bar (60px)
   const maxPh = cam.height - py - 65; // 65px space for bottom bar
-  const ph = Math.min(maxPh, headerH + animals.length * perAnimalH + footerH);
+  // Shrink per-animal height if many animals to fit them all
+  const neededH = headerH + animals.length * perAnimalH + footerH;
+  let actualPerAnimalH = perAnimalH;
+  let ph;
+  if (neededH > maxPh && animals.length > 0) {
+    // Compact mode: reduce per-animal height to fit all
+    actualPerAnimalH = Math.max(50, Math.floor((maxPh - headerH - footerH) / animals.length));
+    ph = maxPh;
+  } else {
+    ph = Math.min(maxPh, neededH);
+  }
   const px = cam.width - pw - 10;
 
   const items = [];
@@ -516,16 +526,9 @@ function showBuildingDetailPanel(scene, row, col) {
   // ─── Pro Tier ───
   let yPos = py + headerH;
 
-  for (const animal of animals) {
-    if (yPos + perAnimalH > py + ph - footerH) {
-      const moreCount = animals.length - animals.indexOf(animal);
-      const more = scene.add.text(px + pw / 2, yPos + 5, `... und ${moreCount} weitere`, {
-        font: 'italic 11px Arial', color: '#888'
-      }).setOrigin(0.5, 0).setScrollFactor(0).setDepth(151);
-      items.push(more);
-      break;
-    }
+  const isCompact = actualPerAnimalH < 65;
 
+  for (const animal of animals) {
     const cfg = ANIMAL_CONFIG[animal.type];
     const stage = scene.animalSystem.getAgeStage(animal);
     const gSym = animal.gender === 'f' ? '♀' : '♂';
@@ -538,7 +541,7 @@ function showBuildingDetailPanel(scene, row, col) {
       line.lineBetween(px + 10, yPos, px + pw - 10, yPos);
       items.push(line);
     }
-    yPos += 3;
+    yPos += 2;
 
     // ─── Zeile 1: Name + Geschlecht + Alter ───
     let stageName;
@@ -582,7 +585,7 @@ function showBuildingDetailPanel(scene, row, col) {
     }).setScrollFactor(0).setDepth(151);
     items.push(stageText);
 
-    yPos += 30;
+    yPos += isCompact ? 24 : 30;
 
     // ─── Zeile 2: Hunger-Balken ───
     const hungerLabel = scene.add.text(px + 10, yPos, 'Hunger:', {
@@ -592,7 +595,7 @@ function showBuildingDetailPanel(scene, row, col) {
 
     const barX = px + 60;
     const barW = 120;
-    const barH = 10;
+    const barH = isCompact ? 8 : 10;
 
     const hungerBg = scene.add.graphics().setScrollFactor(0).setDepth(151);
     hungerBg.fillStyle(0xdddddd);
@@ -692,31 +695,33 @@ function showBuildingDetailPanel(scene, row, col) {
       }
     }
 
-    yPos += 14;
+    yPos += isCompact ? 10 : 14;
 
     // ─── Zeile 3: Glück-Balken ───
-    const happyLabel = scene.add.text(px + 10, yPos, 'Glück:', {
-      font: '10px Arial', color: '#666'
-    }).setScrollFactor(0).setDepth(151);
-    items.push(happyLabel);
+    if (!isCompact) {
+      const happyLabel = scene.add.text(px + 10, yPos, 'Glück:', {
+        font: '10px Arial', color: '#666'
+      }).setScrollFactor(0).setDepth(151);
+      items.push(happyLabel);
 
-    const happyBg = scene.add.graphics().setScrollFactor(0).setDepth(151);
-    happyBg.fillStyle(0xdddddd);
-    happyBg.fillRoundedRect(barX, yPos, barW, barH, 3);
-    items.push(happyBg);
+      const happyBg = scene.add.graphics().setScrollFactor(0).setDepth(151);
+      happyBg.fillStyle(0xdddddd);
+      happyBg.fillRoundedRect(barX, yPos, barW, barH, 3);
+      items.push(happyBg);
 
-    const happyFill = scene.add.graphics().setScrollFactor(0).setDepth(152);
-    happyFill.fillStyle(0x9B59B6);
-    const happyFillW = Math.max(0, barW * (animal.happy / 100));
-    if (happyFillW > 0) happyFill.fillRoundedRect(barX, yPos, happyFillW, barH, 3);
-    items.push(happyFill);
+      const happyFill = scene.add.graphics().setScrollFactor(0).setDepth(152);
+      happyFill.fillStyle(0x9B59B6);
+      const happyFillW = Math.max(0, barW * (animal.happy / 100));
+      if (happyFillW > 0) happyFill.fillRoundedRect(barX, yPos, happyFillW, barH, 3);
+      items.push(happyFill);
 
-    const happyPct = scene.add.text(barX + barW + 5, yPos - 1, `${Math.round(animal.happy)}%`, {
-      font: 'bold 10px Arial', color: '#333'
-    }).setScrollFactor(0).setDepth(151);
-    items.push(happyPct);
+      const happyPct = scene.add.text(barX + barW + 5, yPos - 1, `${Math.round(animal.happy)}%`, {
+        font: 'bold 10px Arial', color: '#333'
+      }).setScrollFactor(0).setDepth(151);
+      items.push(happyPct);
 
-    yPos += 16;
+      yPos += 16;
+    }
 
     // ─── Zeile 4: Status-Info (Trächtigkeit) ───
     if (animal.pregnant) {
@@ -725,10 +730,10 @@ function showBuildingDetailPanel(scene, row, col) {
         font: 'bold 10px Arial', color: '#E91E63'
       }).setScrollFactor(0).setDepth(151);
       items.push(pregText);
-      yPos += 14;
+      yPos += isCompact ? 10 : 14;
     }
 
-    yPos += 4;
+    yPos += isCompact ? 2 : 4;
   }
 
   // ─── Footer: Buttons ───
@@ -1958,27 +1963,33 @@ class FarmScene extends Phaser.Scene {
       // ─── Reitende Pferde auf Reitplatz/Springplatz ───
       if (config.isRiding) {
         const riders = G.animals.filter(a => a._ridingAt === bldg.id);
-        riders.slice(0, 4).forEach((a, i) => {
+        const rSpacing = riders.length > 1 ? Math.min(24, (this.TILE_WIDTH - 30) / (riders.length - 1)) : 0;
+        riders.forEach((a, i) => {
           const riderEmoji = this.add.text(
-            centerX - (riders.length - 1) * 12 + i * 24, y + this.TILE_HEIGHT - 34, '🐴', { font: '18px Arial' }
+            centerX - (riders.length - 1) * rSpacing / 2 + i * rSpacing, y + this.TILE_HEIGHT - 34, '🐴', { font: '18px Arial' }
           ).setOrigin(0.5).setDepth(8);
           animateAnimal(this, riderEmoji, riderEmoji.x, riderEmoji.y);
           cell.sprites['rider_' + i] = riderEmoji;
         });
       }
 
-      // ─── Tiere auf Gebäude-Tiles anzeigen ───
+      // ─── Tiere auf Gebäude-Tiles anzeigen (ALLE) ───
       if (config.cap > 0 && !config.isRiding && bldg.animals && bldg.animals.length > 0) {
         const animals = G.animals.filter(a => a.buildingId === bldg.id);
-        const show = animals.slice(0, 6);
-        const animalStartX = centerX - (show.length - 1) * 10;
+        // Adaptive spacing: shrink if many animals
+        const maxSpread = this.TILE_WIDTH - 30;
+        const idealSpacing = 20;
+        const spacing = animals.length > 1 ? Math.min(idealSpacing, maxSpread / (animals.length - 1)) : 0;
+        const totalWidth = (animals.length - 1) * spacing;
+        const animalStartX = centerX - totalWidth / 2;
+        const fontSize = animals.length > 8 ? 14 : animals.length > 5 ? 16 : 20;
 
-        show.forEach((a, i) => {
+        animals.forEach((a, i) => {
           const emoji = ANIMAL_CONFIG[a.type]?.emoji || '🐾';
-          const ax = animalStartX + i * 20;
+          const ax = animalStartX + i * spacing;
           const ay = y + this.TILE_HEIGHT - 34;
           const aSprite = this.add.text(ax, ay, emoji, {
-            font: '20px Arial'
+            font: `${fontSize}px Arial`
           }).setOrigin(0.5).setDepth(8);
 
           // Age-based scaling
@@ -1995,37 +2006,32 @@ class FarmScene extends Phaser.Scene {
           this._animalSprites[a.id] = aSprite;
           cell.sprites['animal_' + i] = aSprite;
 
-          // Pregnancy indicator
-          if (a.pregnant) {
+          // Pregnancy indicator (skip if very crowded)
+          if (a.pregnant && animals.length <= 8) {
             const pregIcon = this.add.text(ax + 10, ay - 14, '💕', {
               font: '11px Arial'
             }).setOrigin(0.5).setDepth(9).setAlpha(0.8);
             cell.sprites['preg_' + i] = pregIcon;
           }
 
-          // Hunger bar under animal (color-coded)
-          const hbarG = this.add.graphics();
-          const hbarX = ax - 9;
-          const hbarY = ay + 12;
-          const hbw = 18, hbh = 3;
-          hbarG.fillStyle(0x333333, 0.3);
-          hbarG.fillRect(hbarX, hbarY, hbw, hbh);
-          let hbc;
-          if (a.hunger > 60) hbc = 0x24a56a;
-          else if (a.hunger > 30) hbc = 0xFFD700;
-          else hbc = 0xE74C3C;
-          hbarG.fillStyle(hbc);
-          hbarG.fillRect(hbarX, hbarY, hbw * (a.hunger / 100), hbh);
-          hbarG.setDepth(9);
-          cell.sprites['hunger_' + i] = hbarG;
+          // Hunger bar under animal (skip if very crowded)
+          if (animals.length <= 8) {
+            const hbarG = this.add.graphics();
+            const hbarX = ax - 9;
+            const hbarY = ay + 12;
+            const hbw = 18, hbh = 3;
+            hbarG.fillStyle(0x333333, 0.3);
+            hbarG.fillRect(hbarX, hbarY, hbw, hbh);
+            let hbc;
+            if (a.hunger > 60) hbc = 0x24a56a;
+            else if (a.hunger > 30) hbc = 0xFFD700;
+            else hbc = 0xE74C3C;
+            hbarG.fillStyle(hbc);
+            hbarG.fillRect(hbarX, hbarY, hbw * (a.hunger / 100), hbh);
+            hbarG.setDepth(9);
+            cell.sprites['hunger_' + i] = hbarG;
+          }
         });
-
-        if (animals.length > 6) {
-          cell.sprites.moreLabel = this.add.text(centerX + 50, y + this.TILE_HEIGHT - 34, `+${animals.length - 6}`, {
-            font: 'bold 12px Arial',
-            color: '#555'
-          }).setOrigin(0.5).setDepth(8);
-        }
       }
     }
   }
