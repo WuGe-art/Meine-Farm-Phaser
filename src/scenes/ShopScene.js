@@ -72,13 +72,29 @@ class ShopScene extends Phaser.Scene {
 
     let text = `${lvl.badge} ${lvl.title}\n`;
     text += `💰 ${Math.round(G.money)}€  |  📅 Tag ${G.day}  |  🐾 ${G.animals.length} Tiere\n`;
-    text += `⭐ ${G.xp} XP ${next ? `(nächstes Level: ${next.xp} XP)` : '(MAX)'}\n\n`;
 
-    // Familie
-    if (G.family) {
-      const emoji = G.family.hunger > 60 ? '😊' : G.family.hunger > 30 ? '😐' : '😢';
-      text += `🍽️ Familie: ${emoji} ${G.family.hunger}% satt, ${G.family.satisfaction}% zufrieden\n`;
+    // XP Progress
+    if (next) {
+      const xpNeeded = next.xp - G.xp;
+      text += `⭐ ${G.xp}/${next.xp} XP — noch ${xpNeeded} XP bis ${next.title}\n`;
+    } else {
+      text += `⭐ ${G.xp} XP (Maximales Level erreicht!)\n`;
     }
+
+    // What unlocks at next level
+    if (next) {
+      const unlocksBuildings = Object.entries(BUILDING_CONFIG)
+        .filter(([k, c]) => c.minLevel === next.level && !c.isResearch && k !== 'farmhouse')
+        .map(([k, c]) => `${c.emoji} ${c.name}`);
+      const unlocksAnimals = Object.entries(ANIMAL_CONFIG)
+        .filter(([k, c]) => c.minLevel === next.level)
+        .map(([k, c]) => `${c.emoji} ${c.name}`);
+      const unlocks = [...new Set([...unlocksBuildings, ...unlocksAnimals])];
+      if (unlocks.length > 0) {
+        text += `🔓 Bei Level ${next.level}: ${unlocks.join(', ')}\n`;
+      }
+    }
+    text += '\n';
 
     // Hofladen
     if (G.hofladen.level > 0) {
@@ -210,16 +226,28 @@ class ShopScene extends Phaser.Scene {
     // Farmhaus
     const fh = FARMHOUSE_LEVELS[G.farmhouse.level];
     const fhNext = G.farmhouse.level < FARMHOUSE_LEVELS.length - 1 ? FARMHOUSE_LEVELS[G.farmhouse.level + 1] : null;
-    this.add.text(x, yPos, `🏠 Farmhaus: ${fh.name}`, { font: 'bold 13px Arial', color: '#333' });
+    this.add.text(x, yPos, `🏠 Farmhaus: ${fh.name} (XP +${Math.round(fh.xpBonus * 100)}%)`, { font: 'bold 13px Arial', color: '#333' });
     yPos += 18;
     if (fhNext && !G.farmhouse.building) {
-      const btn = this.add.text(x, yPos, `⬆️ ${fhNext.name} (${fhNext.cost}€, ${fhNext.buildDays}T)`, {
-        font: '12px Arial', color: '#fff',
-        backgroundColor: G.money >= fhNext.cost ? '#FF6B35' : '#aaa',
-        padding: { x: 8, y: 4 }
+      const canBuild = G.money >= fhNext.cost;
+      this.add.text(x + 10, yPos, `Nächste Stufe: ${fhNext.name} · XP +${Math.round(fhNext.xpBonus * 100)}%`, {
+        font: '11px Arial', color: '#666'
+      });
+      yPos += 16;
+      const reqParts = [];
+      reqParts.push(canBuild ? `✅ ${fhNext.cost}€` : `❌ ${fhNext.cost}€ (hast ${Math.round(G.money)}€)`);
+      if (fhNext.buildDays > 0) reqParts.push(`⏱ ${fhNext.buildDays} Tage Bauzeit`);
+      this.add.text(x + 10, yPos, reqParts.join('  ·  '), {
+        font: '10px Arial', color: canBuild ? '#24a56a' : '#CC6600'
+      });
+      yPos += 16;
+      const btn = this.add.text(x + 10, yPos, `⬆️ Ausbauen`, {
+        font: 'bold 12px Arial', color: '#fff',
+        backgroundColor: canBuild ? '#FF6B35' : '#aaa',
+        padding: { x: 10, y: 4 }
       }).setInteractive({ useHandCursor: true });
       btn.on('pointerdown', () => {
-        if (G.money < fhNext.cost) return;
+        if (!canBuild) { this.farmScene.showToast(`💸 ${fhNext.name} kostet ${fhNext.cost}€`); return; }
         prog.spendMoney(fhNext.cost);
         G.farmhouse.building = true;
         G.farmhouse.buildDaysLeft = fhNext.buildDays;
@@ -228,25 +256,42 @@ class ShopScene extends Phaser.Scene {
         this.scene.restart({ tab: 'upgrades' });
       });
     } else if (G.farmhouse.building) {
-      this.add.text(x, yPos, `🏗️ Bau: ${G.farmhouse.buildDaysLeft} Tage`, { font: '12px Arial', color: '#FF6B35' });
+      this.add.text(x + 10, yPos, `🏗️ Bau läuft: noch ${G.farmhouse.buildDaysLeft} Tage`, { font: '12px Arial', color: '#FF6B35' });
+    } else if (!fhNext) {
+      this.add.text(x + 10, yPos, '✅ Maximale Ausbaustufe erreicht', { font: '12px Arial', color: '#24a56a' });
     }
-    yPos += 30;
+    yPos += 32;
 
     // Hofladen
     const hlNext = G.hofladen.level < HOFLADEN_LEVELS.length - 1 ? HOFLADEN_LEVELS[G.hofladen.level + 1] : null;
     const hlCurrent = G.hofladen.level > 0 ? HOFLADEN_LEVELS[G.hofladen.level] : null;
-    this.add.text(x, yPos, `🏪 Hofladen: ${hlCurrent ? hlCurrent.name : 'Nicht gebaut'}`, { font: 'bold 13px Arial', color: '#333' });
+    this.add.text(x, yPos, `🏪 Hofladen: ${hlCurrent ? `${hlCurrent.name} (${hlCurrent.priceMult}x Preise)` : 'Nicht gebaut'}`, { font: 'bold 13px Arial', color: '#333' });
     yPos += 18;
     if (hlNext && !G.hofladen.building) {
       const types = prog.getAnimalTypes();
-      const canBuild = G.money >= hlNext.cost && types >= hlNext.reqTypes;
-      const btn = this.add.text(x, yPos, `⬆️ ${hlNext.name} (${hlNext.cost}€, ${hlNext.reqTypes} Tierarten)`, {
-        font: '12px Arial', color: '#fff',
+      const hasMoney = G.money >= hlNext.cost;
+      const hasTypes = types >= hlNext.reqTypes;
+      const canBuild = hasMoney && hasTypes;
+      this.add.text(x + 10, yPos, `Nächste Stufe: ${hlNext.name} · ${hlNext.priceMult}x Verkaufspreise`, {
+        font: '11px Arial', color: '#666'
+      });
+      yPos += 16;
+      const reqLines = [];
+      reqLines.push(hasMoney ? `✅ ${hlNext.cost}€` : `❌ ${hlNext.cost}€ (hast ${Math.round(G.money)}€)`);
+      reqLines.push(hasTypes ? `✅ ${hlNext.reqTypes} Tierarten` : `❌ ${hlNext.reqTypes} Tierarten (hast ${types})`);
+      if (hlNext.buildDays > 0) reqLines.push(`⏱ ${hlNext.buildDays} Tage Bauzeit`);
+      this.add.text(x + 10, yPos, reqLines.join('  ·  '), {
+        font: '10px Arial', color: canBuild ? '#24a56a' : '#CC6600'
+      });
+      yPos += 16;
+      const btn = this.add.text(x + 10, yPos, `⬆️ Bauen`, {
+        font: 'bold 12px Arial', color: '#fff',
         backgroundColor: canBuild ? '#24a56a' : '#aaa',
-        padding: { x: 8, y: 4 }
+        padding: { x: 10, y: 4 }
       }).setInteractive({ useHandCursor: true });
       btn.on('pointerdown', () => {
-        if (!canBuild) { this.farmScene.showToast('⚠️ Voraussetzungen nicht erfüllt!'); return; }
+        if (!hasMoney) { this.farmScene.showToast(`💸 ${hlNext.name} kostet ${hlNext.cost}€`); return; }
+        if (!hasTypes) { this.farmScene.showToast(`⚠️ Du brauchst ${hlNext.reqTypes} verschiedene Tierarten (hast ${types})`); return; }
         prog.spendMoney(hlNext.cost);
         G.hofladen.building = true;
         G.hofladen.buildDaysLeft = hlNext.buildDays;
@@ -255,23 +300,39 @@ class ShopScene extends Phaser.Scene {
         this.scene.restart({ tab: 'upgrades' });
       });
     } else if (G.hofladen.building) {
-      this.add.text(x, yPos, `🏗️ Bau: ${G.hofladen.buildDaysLeft} Tage`, { font: '12px Arial', color: '#FF6B35' });
+      this.add.text(x + 10, yPos, `🏗️ Bau läuft: noch ${G.hofladen.buildDaysLeft} Tage`, { font: '12px Arial', color: '#FF6B35' });
+    } else if (!hlNext) {
+      this.add.text(x + 10, yPos, '✅ Maximale Ausbaustufe erreicht', { font: '12px Arial', color: '#24a56a' });
     }
-    yPos += 30;
+    yPos += 32;
 
     // Café
     const cafeNext = G.cafe.level < CAFE_LEVELS.length - 1 ? CAFE_LEVELS[G.cafe.level + 1] : null;
     const cafeCurrent = G.cafe.level > 0 ? CAFE_LEVELS[G.cafe.level] : null;
-    this.add.text(x, yPos, `☕ Café: ${cafeCurrent ? cafeCurrent.name : 'Nicht gebaut'}`, { font: 'bold 13px Arial', color: '#333' });
+    this.add.text(x, yPos, `☕ Café: ${cafeCurrent ? `${cafeCurrent.name} (+${cafeCurrent.income}€/Tag)` : 'Nicht gebaut'}`, { font: 'bold 13px Arial', color: '#333' });
     yPos += 18;
-    if (cafeNext && !G.cafe.building && G.level >= 8) {
-      const btn = this.add.text(x, yPos, `⬆️ ${cafeNext.name} (${cafeNext.cost}€, ${cafeNext.buildDays}T)`, {
-        font: '12px Arial', color: '#fff',
-        backgroundColor: G.money >= cafeNext.cost ? '#8B4513' : '#aaa',
-        padding: { x: 8, y: 4 }
+    if (G.level < 8 && !cafeCurrent) {
+      this.add.text(x + 10, yPos, `🔒 Wird bei Level 8 freigeschaltet (du bist Level ${G.level})`, { font: '11px Arial', color: '#999' });
+    } else if (cafeNext && !G.cafe.building) {
+      const canBuild = G.money >= cafeNext.cost;
+      this.add.text(x + 10, yPos, `Nächste Stufe: ${cafeNext.name} · +${cafeNext.income}€/Tag`, {
+        font: '11px Arial', color: '#666'
+      });
+      yPos += 16;
+      const reqParts = [];
+      reqParts.push(canBuild ? `✅ ${cafeNext.cost}€` : `❌ ${cafeNext.cost}€ (hast ${Math.round(G.money)}€)`);
+      if (cafeNext.buildDays > 0) reqParts.push(`⏱ ${cafeNext.buildDays} Tage Bauzeit`);
+      this.add.text(x + 10, yPos, reqParts.join('  ·  '), {
+        font: '10px Arial', color: canBuild ? '#24a56a' : '#CC6600'
+      });
+      yPos += 16;
+      const btn = this.add.text(x + 10, yPos, `⬆️ Bauen`, {
+        font: 'bold 12px Arial', color: '#fff',
+        backgroundColor: canBuild ? '#8B4513' : '#aaa',
+        padding: { x: 10, y: 4 }
       }).setInteractive({ useHandCursor: true });
       btn.on('pointerdown', () => {
-        if (G.money < cafeNext.cost) return;
+        if (!canBuild) { this.farmScene.showToast(`💸 ${cafeNext.name} kostet ${cafeNext.cost}€`); return; }
         prog.spendMoney(cafeNext.cost);
         G.cafe.building = true;
         G.cafe.buildDaysLeft = cafeNext.buildDays;
@@ -280,11 +341,9 @@ class ShopScene extends Phaser.Scene {
         this.scene.restart({ tab: 'upgrades' });
       });
     } else if (G.cafe.building) {
-      this.add.text(x, yPos, `🏗️ Bau: ${G.cafe.buildDaysLeft} Tage`, { font: '12px Arial', color: '#FF6B35' });
-    } else if (!cafeNext && G.cafe.level > 0) {
-      this.add.text(x, yPos, '✅ Max Level', { font: '12px Arial', color: '#24a56a' });
-    } else if (G.level < 8) {
-      this.add.text(x, yPos, `🔒 Ab Level 8`, { font: '12px Arial', color: '#999' });
+      this.add.text(x + 10, yPos, `🏗️ Bau läuft: noch ${G.cafe.buildDaysLeft} Tage`, { font: '12px Arial', color: '#FF6B35' });
+    } else if (!cafeNext && cafeCurrent) {
+      this.add.text(x + 10, yPos, '✅ Maximale Ausbaustufe erreicht', { font: '12px Arial', color: '#24a56a' });
     }
     yPos += 30;
   }

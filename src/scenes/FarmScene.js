@@ -481,7 +481,7 @@ function showBuildingDetailPanel(scene, row, col) {
   const pw = 280;
   const headerH = 55;
   const perAnimalH = 75;
-  const footerH = 45;
+  const footerH = 50;
   const py = 65; // Under top bar (60px)
   const maxPh = cam.height - py - 65; // 65px space for bottom bar
   // Shrink per-animal height if many animals to fit them all
@@ -490,12 +490,14 @@ function showBuildingDetailPanel(scene, row, col) {
   let ph;
   if (neededH > maxPh && animals.length > 0) {
     // Compact mode: reduce per-animal height to fit all
-    actualPerAnimalH = Math.max(50, Math.floor((maxPh - headerH - footerH) / animals.length));
+    actualPerAnimalH = Math.max(42, Math.floor((maxPh - headerH - footerH) / animals.length));
     ph = maxPh;
   } else {
     ph = Math.min(maxPh, neededH);
   }
   const px = cam.width - pw - 10;
+  // Absolute limit where animal list must stop
+  const animalListMaxY = py + ph - footerH - 5;
 
   const items = [];
 
@@ -525,10 +527,24 @@ function showBuildingDetailPanel(scene, row, col) {
 
   // ─── Pro Tier ───
   let yPos = py + headerH;
+  let animalsShown = 0;
 
   const isCompact = actualPerAnimalH < 65;
 
   for (const animal of animals) {
+    // Stop drawing if we'd overflow into footer
+    if (yPos + 30 > animalListMaxY) {
+      const remaining = animals.length - animalsShown;
+      if (remaining > 0) {
+        const moreText = scene.add.text(px + pw / 2, yPos, `... +${remaining} weitere Tiere`, {
+          font: 'italic 10px Arial', color: '#888'
+        }).setOrigin(0.5, 0).setScrollFactor(0).setDepth(151);
+        items.push(moreText);
+      }
+      break;
+    }
+    animalsShown++;
+
     const cfg = ANIMAL_CONFIG[animal.type];
     const stage = scene.animalSystem.getAgeStage(animal);
     const gSym = animal.gender === 'f' ? '♀' : '♂';
@@ -737,7 +753,15 @@ function showBuildingDetailPanel(scene, row, col) {
   }
 
   // ─── Footer: Buttons ───
-  const footerY = py + ph - footerH + 5;
+  // Footer background to cover any overflow
+  const footerBg = scene.add.rectangle(px + pw / 2, py + ph - footerH / 2, pw - 4, footerH, 0xf8f8f8, 1)
+    .setScrollFactor(0).setDepth(151);
+  items.push(footerBg);
+  const footerLine = scene.add.graphics().setScrollFactor(0).setDepth(151);
+  footerLine.lineStyle(1, 0xdddddd);
+  footerLine.lineBetween(px + 8, py + ph - footerH, px + pw - 8, py + ph - footerH);
+  items.push(footerLine);
+  const footerY = py + ph - footerH + 8;
 
   // Alle füttern (nur Tiere in DIESEM Stall)
   const feedAllBtn = scene.add.text(px + 10, footerY, '🌿 Alle füttern', {
@@ -2408,74 +2432,123 @@ class FarmScene extends Phaser.Scene {
     const screenX = cam.width / 2;
     const screenY = cam.height / 2;
 
-    // Hintergrund-Overlay
     const overlay = this.add.rectangle(screenX, screenY, cam.width, cam.height, 0x000000, 0.5)
       .setScrollFactor(0).setDepth(200).setInteractive();
     overlay.on('pointerdown', () => this.closeBuildMenu());
 
-    // Panel
-    const panelW = 320;
-    const panelH = 420;
+    const panelW = 380;
+    const panelH = Math.min(cam.height - 80, 600);
     const panel = this.add.rectangle(screenX, screenY, panelW, panelH, 0xffffff, 0.95)
       .setScrollFactor(0).setDepth(201).setStrokeStyle(3, 0x24a56a);
 
-    // Titel
-    const title = this.add.text(screenX, screenY - panelH / 2 + 22, '🏗️ Gebäude bauen', {
-      font: 'bold 18px Arial',
-      color: '#333333'
+    const title = this.add.text(screenX, screenY - panelH / 2 + 20, '🏗️ Gebäude bauen', {
+      font: 'bold 18px Arial', color: '#333333'
     }).setOrigin(0.5).setScrollFactor(0).setDepth(202);
 
-    // Gebäude-Liste
+    // Sort buildings by level, then by price
+    const buildingEntries = Object.entries(BUILDING_CONFIG)
+      .filter(([k, c]) => k !== 'farmhouse' && !c.isResearch)
+      .sort((a, b) => a[1].minLevel - b[1].minLevel || a[1].price - b[1].price);
+
+    // Scrollable list
+    const listTop = screenY - panelH / 2 + 48;
+    const listBottom = screenY + panelH / 2 - 45;
+    const listH = listBottom - listTop;
+    const itemH = 38;
+    const totalH = buildingEntries.length * itemH;
     const items = [];
-    let yPos = screenY - panelH / 2 + 55;
-    const maxY = screenY + panelH / 2 - 45;
 
-    for (const [key, config] of Object.entries(BUILDING_CONFIG)) {
-      if (key === 'farmhouse') continue;
-      if (config.isResearch) continue;
-      if (yPos > maxY) break;
+    // Scroll state
+    this._buildMenuScroll = 0;
+    const maxScroll = Math.max(0, totalH - listH);
 
-      const locked = G.level < config.minLevel;
-      const label = locked
-        ? `🔒 ${config.name} (Lv.${config.minLevel})`
-        : `${config.emoji} ${config.name} — ${config.price}€`;
+    const renderList = () => {
+      items.forEach(o => o.destroy());
+      items.length = 0;
+      const scrollY = this._buildMenuScroll;
+      let yPos = listTop - scrollY;
 
-      const text = this.add.text(screenX - panelW / 2 + 15, yPos, label, {
-        font: '13px Arial',
-        color: locked ? '#999999' : '#333333',
-        backgroundColor: locked ? '#e0e0e0' : '#f0f0f0',
-        padding: { x: 8, y: 4 },
-        fixedWidth: panelW - 30,
-      }).setScrollFactor(0).setDepth(202);
+      for (const [key, config] of buildingEntries) {
+        if (yPos + itemH < listTop || yPos > listBottom) { yPos += itemH; continue; }
 
-      if (!locked) {
-        text.setInteractive({ useHandCursor: true });
-        const capturedKey = key;
-        text.on('pointerdown', () => {
-          if (G.money < config.price) {
-            this.showToast('💸 Nicht genug Geld!');
-            return;
-          }
-          this.closeBuildMenu();
-          G.money -= config.price;
-          this.buildingSystem.buildMode = { key: capturedKey };
-          this.buildingSystem.placeBuilding(row, col);
-          this.updateHUD();
-        });
-        text.on('pointerover', () => text.setBackgroundColor('#e0ffe0'));
-        text.on('pointerout', () => text.setBackgroundColor('#f0f0f0'));
+        const locked = G.level < config.minLevel;
+        const canAfford = G.money >= config.price;
+
+        // Line 1: emoji + name + price
+        let label, detail;
+        if (locked) {
+          label = `🔒 ${config.name}`;
+          detail = `Ab Level ${config.minLevel}`;
+        } else {
+          label = `${config.emoji} ${config.name} — ${config.price}€`;
+          const parts = [];
+          if (config.cap > 0) parts.push(`${config.cap} Plätze`);
+          if (config.buildDays > 0) parts.push(`${config.buildDays}T Bauzeit`);
+          if (config.isRiding) parts.push(`+${config.incomePerHorse}€/Pferd`);
+          detail = parts.join(' · ') || 'Sofort nutzbar';
+        }
+
+        const text = this.add.text(screenX - panelW / 2 + 15, yPos + 2, label, {
+          font: `${locked ? '' : 'bold '}12px Arial`,
+          color: locked ? '#999' : (canAfford ? '#333' : '#996600'),
+          backgroundColor: locked ? '#e8e8e8' : '#f0f0f0',
+          padding: { x: 8, y: 3 },
+          fixedWidth: panelW - 30,
+        }).setScrollFactor(0).setDepth(202);
+        items.push(text);
+
+        const detailText = this.add.text(screenX - panelW / 2 + 25, yPos + 21, detail, {
+          font: '10px Arial', color: locked ? '#aaa' : '#666'
+        }).setScrollFactor(0).setDepth(202);
+        items.push(detailText);
+
+        if (!locked) {
+          text.setInteractive({ useHandCursor: true });
+          const capturedKey = key;
+          text.on('pointerdown', () => {
+            if (G.money < config.price) {
+              this.showToast(`💸 ${config.name} kostet ${config.price}€ — du hast ${Math.round(G.money)}€`);
+              return;
+            }
+            this.closeBuildMenu();
+            G.money -= config.price;
+            this.buildingSystem.buildMode = { key: capturedKey };
+            this.buildingSystem.placeBuilding(row, col);
+            this.updateHUD();
+          });
+          text.on('pointerover', () => text.setBackgroundColor('#e0ffe0'));
+          text.on('pointerout', () => text.setBackgroundColor('#f0f0f0'));
+        }
+
+        yPos += itemH;
       }
+    };
 
-      items.push(text);
-      yPos += 26;
+    renderList();
+
+    // Scroll buttons if needed
+    if (maxScroll > 0) {
+      const scrollUp = this.add.text(screenX + panelW / 2 - 35, listTop, '▲', {
+        font: 'bold 16px Arial', color: '#666', backgroundColor: '#eee', padding: { x: 6, y: 2 }
+      }).setScrollFactor(0).setDepth(203).setInteractive({ useHandCursor: true });
+      scrollUp.on('pointerdown', () => {
+        this._buildMenuScroll = Math.max(0, this._buildMenuScroll - itemH * 3);
+        renderList();
+      });
+      items.push(scrollUp);
+
+      const scrollDown = this.add.text(screenX + panelW / 2 - 35, listBottom - 22, '▼', {
+        font: 'bold 16px Arial', color: '#666', backgroundColor: '#eee', padding: { x: 6, y: 2 }
+      }).setScrollFactor(0).setDepth(203).setInteractive({ useHandCursor: true });
+      scrollDown.on('pointerdown', () => {
+        this._buildMenuScroll = Math.min(maxScroll, this._buildMenuScroll + itemH * 3);
+        renderList();
+      });
+      items.push(scrollDown);
     }
 
-    // Abbrechen-Button
-    const cancelBtn = this.add.text(screenX, screenY + panelH / 2 - 25, '❌ Abbrechen', {
-      font: 'bold 14px Arial',
-      color: '#E74C3C',
-      backgroundColor: '#fff0f0',
-      padding: { x: 12, y: 6 }
+    const cancelBtn = this.add.text(screenX, screenY + panelH / 2 - 22, '❌ Abbrechen', {
+      font: 'bold 14px Arial', color: '#E74C3C', backgroundColor: '#fff0f0', padding: { x: 12, y: 6 }
     }).setOrigin(0.5).setScrollFactor(0).setDepth(202).setInteractive({ useHandCursor: true });
     cancelBtn.on('pointerdown', () => this.closeBuildMenu());
 
@@ -2491,6 +2564,7 @@ class FarmScene extends Phaser.Scene {
     items.forEach(o => o.destroy());
     cancelBtn.destroy();
     this.buildMenu = null;
+    this._buildMenuScroll = 0;
   }
 
   // ─────────── LAND BUY MENU ───────────
@@ -2707,8 +2781,8 @@ class FarmScene extends Phaser.Scene {
       .setScrollFactor(0).setDepth(200).setInteractive();
     overlay.on('pointerdown', () => this.closeShopMenu());
 
-    const panelW = 340;
-    const panelH = 450;
+    const panelW = 380;
+    const panelH = Math.min(cam.height - 80, 560);
     const panel = this.add.rectangle(screenX, screenY, panelW, panelH, 0xffffff, 0.95)
       .setScrollFactor(0).setDepth(201).setStrokeStyle(3, 0x24a56a);
 
@@ -2716,52 +2790,115 @@ class FarmScene extends Phaser.Scene {
       font: 'bold 18px Arial', color: '#333333'
     }).setOrigin(0.5).setScrollFactor(0).setDepth(202);
 
+    // Sort by level
+    const animalEntries = Object.entries(ANIMAL_CONFIG)
+      .sort((a, b) => a[1].minLevel - b[1].minLevel || a[1].buyCost - b[1].buyCost);
+
     const items = [];
-    let yPos = screenY - panelH / 2 + 52;
-    const maxY = screenY + panelH / 2 - 40;
+    const listTop = screenY - panelH / 2 + 48;
+    const listBottom = screenY + panelH / 2 - 40;
+    const listH = listBottom - listTop;
+    const itemH = 36;
+    const totalH = animalEntries.length * itemH;
+    this._animalShopScroll = 0;
+    const maxScroll = Math.max(0, totalH - listH);
 
-    for (const [type, cfg] of Object.entries(ANIMAL_CONFIG)) {
-      if (yPos > maxY) break;
+    const renderList = () => {
+      items.forEach(o => o.destroy());
+      items.length = 0;
+      const scrollY = this._animalShopScroll;
+      let yPos = listTop - scrollY;
 
-      const locked = G.level < cfg.minLevel;
-      if (locked) {
-        const row = this.add.text(screenX - panelW / 2 + 15, yPos,
-          `🔒 ${cfg.name} (Lv.${cfg.minLevel})`, {
-          font: '12px Arial', color: '#999', backgroundColor: '#e8e8e8', padding: { x: 6, y: 3 }
+      for (const [type, cfg] of animalEntries) {
+        if (yPos + itemH < listTop || yPos > listBottom) { yPos += itemH; continue; }
+
+        const locked = G.level < cfg.minLevel;
+        const canAfford = G.money >= cfg.buyCost;
+
+        // Count owned + find stall with space
+        const owned = G.animals.filter(a => a.type === type).length;
+        const hasStall = this.grid.flat().some(c =>
+          c.building && !c.building.constructing &&
+          BUILDING_CONFIG[c.building.key]?.types.includes(type) &&
+          !BUILDING_CONFIG[c.building.key]?.isRiding
+        );
+
+        if (locked) {
+          const row = this.add.text(screenX - panelW / 2 + 15, yPos + 4,
+            `🔒 ${cfg.emoji} ${cfg.name} — ab Level ${cfg.minLevel}`, {
+            font: '12px Arial', color: '#999', backgroundColor: '#e8e8e8',
+            padding: { x: 6, y: 4 }, fixedWidth: panelW - 30
+          }).setScrollFactor(0).setDepth(202);
+          items.push(row);
+          yPos += itemH;
+          continue;
+        }
+
+        // Info: price + owned count + stall warning
+        let info = `${cfg.buyCost}€`;
+        if (owned > 0) info += ` · ${owned} vorhanden`;
+        if (!hasStall) info += ' · ⚠️ kein Stall!';
+
+        const row = this.add.text(screenX - panelW / 2 + 15, yPos + 2,
+          `${cfg.emoji} ${cfg.name}`, {
+          font: 'bold 12px Arial', color: canAfford ? '#333' : '#996600',
+          backgroundColor: '#f5f5f5', padding: { x: 6, y: 2 }
         }).setScrollFactor(0).setDepth(202);
         items.push(row);
-        yPos += 24;
-        continue;
+
+        const infoText = this.add.text(screenX - panelW / 2 + 100, yPos + 4, info, {
+          font: '10px Arial', color: hasStall ? '#666' : '#CC6600'
+        }).setScrollFactor(0).setDepth(202);
+        items.push(infoText);
+
+        const capturedType = type;
+        const btnM = this.add.text(screenX + panelW / 2 - 75, yPos + 2, '♂', {
+          font: 'bold 14px Arial', color: '#1565C0', backgroundColor: '#e3f2fd', padding: { x: 8, y: 3 }
+        }).setScrollFactor(0).setDepth(202).setInteractive({ useHandCursor: true });
+        btnM.on('pointerdown', () => {
+          this.animalSystem.buyAnimal(capturedType, 'm');
+          this.closeShopMenu();
+          this.showAnimalShop();
+          this.updateHUD();
+        });
+        items.push(btnM);
+
+        const btnF = this.add.text(screenX + panelW / 2 - 40, yPos + 2, '♀', {
+          font: 'bold 14px Arial', color: '#E91E63', backgroundColor: '#fce4ec', padding: { x: 8, y: 3 }
+        }).setScrollFactor(0).setDepth(202).setInteractive({ useHandCursor: true });
+        btnF.on('pointerdown', () => {
+          this.animalSystem.buyAnimal(capturedType, 'f');
+          this.closeShopMenu();
+          this.showAnimalShop();
+          this.updateHUD();
+        });
+        items.push(btnF);
+
+        yPos += itemH;
       }
+    };
 
-      const row = this.add.text(screenX - panelW / 2 + 15, yPos,
-        `${cfg.emoji} ${cfg.name} — ${cfg.buyCost}€`, {
-        font: '12px Arial', color: '#333', backgroundColor: '#f5f5f5', padding: { x: 6, y: 3 }
-      }).setScrollFactor(0).setDepth(202);
-      items.push(row);
+    renderList();
 
-      // ♂ Button
-      const capturedType = type;
-      const btnM = this.add.text(screenX + panelW / 2 - 75, yPos, '♂', {
-        font: 'bold 14px Arial', color: '#1565C0', backgroundColor: '#e3f2fd', padding: { x: 8, y: 3 }
-      }).setScrollFactor(0).setDepth(202).setInteractive({ useHandCursor: true });
-      btnM.on('pointerdown', () => {
-        this.animalSystem.buyAnimal(capturedType, 'm');
-        this.updateHUD();
+    // Scroll buttons
+    if (maxScroll > 0) {
+      const scrollUp = this.add.text(screenX + panelW / 2 - 35, listTop, '▲', {
+        font: 'bold 16px Arial', color: '#666', backgroundColor: '#eee', padding: { x: 6, y: 2 }
+      }).setScrollFactor(0).setDepth(203).setInteractive({ useHandCursor: true });
+      scrollUp.on('pointerdown', () => {
+        this._animalShopScroll = Math.max(0, this._animalShopScroll - itemH * 3);
+        renderList();
       });
-      items.push(btnM);
+      items.push(scrollUp);
 
-      // ♀ Button
-      const btnF = this.add.text(screenX + panelW / 2 - 40, yPos, '♀', {
-        font: 'bold 14px Arial', color: '#E91E63', backgroundColor: '#fce4ec', padding: { x: 8, y: 3 }
-      }).setScrollFactor(0).setDepth(202).setInteractive({ useHandCursor: true });
-      btnF.on('pointerdown', () => {
-        this.animalSystem.buyAnimal(capturedType, 'f');
-        this.updateHUD();
+      const scrollDown = this.add.text(screenX + panelW / 2 - 35, listBottom - 22, '▼', {
+        font: 'bold 16px Arial', color: '#666', backgroundColor: '#eee', padding: { x: 6, y: 2 }
+      }).setScrollFactor(0).setDepth(203).setInteractive({ useHandCursor: true });
+      scrollDown.on('pointerdown', () => {
+        this._animalShopScroll = Math.min(maxScroll, this._animalShopScroll + itemH * 3);
+        renderList();
       });
-      items.push(btnF);
-
-      yPos += 24;
+      items.push(scrollDown);
     }
 
     const cancelBtn = this.add.text(screenX, screenY + panelH / 2 - 20, '❌ Schließen', {
@@ -2781,6 +2918,7 @@ class FarmScene extends Phaser.Scene {
     items.forEach(i => i.destroy());
     cancelBtn.destroy();
     this.shopMenu = null;
+    this._animalShopScroll = 0;
   }
 
   // ─────────── BUILDING INFO ───────────

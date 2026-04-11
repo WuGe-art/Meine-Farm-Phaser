@@ -222,11 +222,17 @@ class UIScene extends Phaser.Scene {
       this.weatherText.setText(weatherStr);
     }
 
-    // Level-Badge
+    // Level-Badge + XP Progress
     const prog = this.farmScene.progressionSystem;
     if (prog) {
       const lvl = prog.getLevelInfo();
-      this.levelText.setText(lvl.badge);
+      const next = prog.getNextLevel();
+      if (next) {
+        const xpNeeded = next.xp - G.xp;
+        this.levelText.setText(`${lvl.badge} · ${G.xp}/${next.xp} XP (${xpNeeded} fehlen)`);
+      } else {
+        this.levelText.setText(`${lvl.badge} · ${G.xp} XP (MAX)`);
+      }
     }
 
     // Tiere

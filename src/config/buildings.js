@@ -12,7 +12,7 @@ const BUILDING_CONFIG = {
   pferdestall:   { name: 'Pferdestall',    emoji: '🐴', cap: 3,  types: ['pferd'],   price: 350,  minLevel: 5,  buildDays: 0, asset: 'woodWallGateOpen' },
   reitplatz:     { name: 'Reitplatz',      emoji: '🏇', cap: 4,  types: ['pferd'],   price: 1500, minLevel: 5,  buildDays: 2, asset: 'planksHigh', isRiding: true, incomePerHorse: 50 },
   springplatz:   { name: 'Springplatz',    emoji: '🏆', cap: 4,  types: ['pferd'],   price: 2500, minLevel: 5,  buildDays: 3, asset: null, isRiding: true, incomePerHorse: 100 },
-  ziegenstall:   { name: 'Ziegenstall',    emoji: '🐐', cap: 4,  types: ['ziege'],   price: 150,  minLevel: 6,  buildDays: 0, asset: 'woodWallHole' },
+  ziegenstall:   { name: 'Ziegenstall',    emoji: '🐐', cap: 4,  types: ['ziege'],   price: 150,  minLevel: 5,  buildDays: 0, asset: 'woodWallHole' },
   katzenhuette:  { name: 'Katzenhütte',    emoji: '🐱', cap: 3,  types: ['katze'],   price: 80,   minLevel: 7,  buildDays: 0, asset: null },
   pinguingehege: { name: 'Pinguingehege',  emoji: '🐧', cap: 4,  types: ['pinguin'], price: 1200, minLevel: 8,  buildDays: 0, asset: null },
   futterspeicher:{ name: 'Futterspeicher', emoji: '🏗️', cap: 0,  types: [],          price: 800,  minLevel: 3,  buildDays: 2, asset: 'sacksCrate' },
