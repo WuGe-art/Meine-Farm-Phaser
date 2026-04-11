@@ -26,6 +26,10 @@ class FarmScene extends Phaser.Scene {
     this.animalSystem = new AnimalSystem(this);
     this.economySystem = new EconomySystem(this);
     this.weatherSystem = new WeatherSystem(this);
+    this.progressionSystem = new ProgressionSystem(this);
+    this.orderSystem = new OrderSystem(this);
+    this.researchSystem = new ResearchSystem(this);
+    this.familySystem = new FamilySystem(this);
 
     this.initGrid();
 
@@ -34,10 +38,23 @@ class FarmScene extends Phaser.Scene {
     if (saved) {
       Object.assign(G, saved.G);
       if (!G.weather) G.weather = 'sonnig';
+      // Ensure P5 state defaults for older saves
+      if (!G.hofladen) G.hofladen = { level: 0, building: false, buildDaysLeft: 0, targetLevel: 0 };
+      if (!G.cafe) G.cafe = { level: 0, building: false, buildDaysLeft: 0, targetLevel: 0 };
+      if (!G.shop) G.shop = { level: 0, building: false, buildDaysLeft: 0, targetLevel: 0 };
+      if (!G.research) G.research = { active: null, completed: [] };
+      if (!G.family) G.family = { hunger: 100, satisfaction: 100 };
+      if (!G.farmhouse) G.farmhouse = { level: 1, building: false, buildDaysLeft: 0, targetLevel: 0 };
+      if (!G.availableOrders) G.availableOrders = [];
+      if (G.activeOrder === undefined) G.activeOrder = null;
+      if (!G.completedOrders) G.completedOrders = 0;
       restoreGrid(saved.grid, this.grid);
     } else {
       G.weather = this.weatherSystem.generateWeather();
     }
+
+    // Generate initial orders
+    this.orderSystem.generateOrders();
 
     this.renderGrid();
     this.setupCamera();
@@ -283,6 +300,52 @@ class FarmScene extends Phaser.Scene {
 
     // Tiere (Produktion mit Wetter-Multiplikator)
     this.animalSystem.processDailyUpdate();
+
+    // Familie (Hunger/Zufriedenheit)
+    this.familySystem.processDaily();
+
+    // Forschung
+    this.researchSystem.processDaily();
+
+    // Hofladen & Café Einnahmen
+    this.economySystem.processHofladen();
+    this.economySystem.processCafe();
+
+    // Aufträge nachfüllen
+    this.orderSystem.generateOrders();
+
+    // Baustellen-Fortschritt: Farmhaus
+    if (G.farmhouse.building) {
+      G.farmhouse.buildDaysLeft--;
+      if (G.farmhouse.buildDaysLeft <= 0) {
+        G.farmhouse.level = G.farmhouse.targetLevel;
+        G.farmhouse.building = false;
+        const fh = FARMHOUSE_LEVELS[G.farmhouse.level];
+        this.showToast(`🏠 ${fh.name} fertig!`);
+      }
+    }
+
+    // Baustellen-Fortschritt: Hofladen
+    if (G.hofladen.building) {
+      G.hofladen.buildDaysLeft--;
+      if (G.hofladen.buildDaysLeft <= 0) {
+        G.hofladen.level = G.hofladen.targetLevel;
+        G.hofladen.building = false;
+        const hl = HOFLADEN_LEVELS[G.hofladen.level];
+        this.showToast(`🏪 ${hl.name} fertig!`);
+      }
+    }
+
+    // Baustellen-Fortschritt: Café
+    if (G.cafe.building) {
+      G.cafe.buildDaysLeft--;
+      if (G.cafe.buildDaysLeft <= 0) {
+        G.cafe.level = G.cafe.targetLevel;
+        G.cafe.building = false;
+        const cf = CAFE_LEVELS[G.cafe.level];
+        this.showToast(`☕ ${cf.name} fertig!`);
+      }
+    }
 
     // Speichern
     saveGame(this.grid);

@@ -32,11 +32,19 @@ class UIScene extends Phaser.Scene {
       font: 'bold 14px Arial', color: '#ffffff'
     });
 
+    this.levelText = this.add.text(560, 8, '', {
+      font: 'bold 14px Arial', color: '#FFD700'
+    });
+
     this.animalText = this.add.text(15, 30, '', {
       font: '12px Arial', color: '#FFE0B2'
     });
 
-    this.resourceText = this.add.text(250, 30, '', {
+    this.familyText = this.add.text(180, 30, '', {
+      font: '12px Arial', color: '#FFE0B2'
+    });
+
+    this.resourceText = this.add.text(380, 30, '', {
       font: '12px Arial', color: '#FFE0B2'
     });
 
@@ -69,6 +77,7 @@ class UIScene extends Phaser.Scene {
       { label: '📦 Verkauf',     cb: () => { this.farmScene.animalSystem.sellAllProducts(); this.updateAll(); } },
       { label: '🛒 Futter',      cb: () => { this.farmScene.economySystem.buyAllFood(); this.updateAll(); } },
       { label: '🐾 Tier kaufen', cb: () => { this.farmScene.showAnimalShop(); } },
+      { label: '📊 Menü',        cb: () => { this.scene.launch('ShopScene', { tab: 'overview' }); } },
     ];
 
     const totalBtns = actions.length;
@@ -153,8 +162,21 @@ class UIScene extends Phaser.Scene {
       this.weatherText.setText(`${wt.emoji} ${wt.name}`);
     }
 
-    // Tiere + Level
-    this.animalText.setText(`🐾 ${G.animals.length} Tiere  ⭐ Lv.${G.level}`);
+    // Level-Badge
+    const prog = this.farmScene.progressionSystem;
+    if (prog) {
+      const lvl = prog.getLevelInfo();
+      this.levelText.setText(`${lvl.badge} Lv.${lvl.level}`);
+    }
+
+    // Tiere
+    this.animalText.setText(`🐾 ${G.animals.length} Tiere`);
+
+    // Familie
+    if (G.family) {
+      const emoji = G.family.hunger > 60 ? '😊' : G.family.hunger > 30 ? '😐' : '😢';
+      this.familyText.setText(`🍽️ ${emoji} ${G.family.hunger}%`);
+    }
 
     // Ressourcen
     const food = Object.entries(G.food).map(([k, v]) => `${FOOD_CONFIG[k]?.emoji || ''} ${v}`).join('  ');

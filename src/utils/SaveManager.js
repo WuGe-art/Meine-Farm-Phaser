@@ -16,6 +16,15 @@ const G = {
   animals: [],
   nextAnimalId: 1,
   totalBreeds: 0,
+  hofladen: { level: 0, building: false, buildDaysLeft: 0, targetLevel: 0 },
+  cafe: { level: 0, building: false, buildDaysLeft: 0, targetLevel: 0 },
+  shop: { level: 0, building: false, buildDaysLeft: 0, targetLevel: 0 },
+  research: { active: null, completed: [] },
+  family: { hunger: 100, satisfaction: 100 },
+  farmhouse: { level: 1, building: false, buildDaysLeft: 0, targetLevel: 0 },
+  availableOrders: [],
+  activeOrder: null,
+  completedOrders: 0,
 };
 
 function saveGame(grid) {
@@ -31,6 +40,18 @@ function saveGame(grid) {
       animals: G.animals.map(a => ({ ...a })),
       nextAnimalId: G.nextAnimalId,
       totalBreeds: G.totalBreeds,
+      hofladen: { ...G.hofladen },
+      cafe: { ...G.cafe },
+      shop: { ...G.shop },
+      research: {
+        active: G.research.active ? { ...G.research.active } : null,
+        completed: [...G.research.completed],
+      },
+      family: { ...G.family },
+      farmhouse: { ...G.farmhouse },
+      availableOrders: G.availableOrders.map(o => ({ ...o })),
+      activeOrder: G.activeOrder ? { ...G.activeOrder } : null,
+      completedOrders: G.completedOrders,
     },
     grid: serializeGrid(grid),
   };
