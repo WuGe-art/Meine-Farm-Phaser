@@ -1,0 +1,76 @@
+/* ══════════════════════════════════════
+   SaveManager — localStorage Save/Load
+   ══════════════════════════════════════ */
+
+const SAVE_KEY = 'meineFarm_phaser';
+
+// Game State — globales Objekt
+const G = {
+  money: 500,
+  day: 1,
+  xp: 0,
+  level: 1,
+  food: { heu: 10, getreide: 50, schrot: 15 },
+  products: { ei: 0, milch: 0, wolle: 0, ziegenmilch: 0, lamawolle: 0, alpakawolle: 0 },
+  animals: [],
+  nextAnimalId: 1,
+  totalBreeds: 0,
+};
+
+function saveGame(grid) {
+  const data = {
+    G: {
+      money: G.money,
+      day: G.day,
+      xp: G.xp,
+      level: G.level,
+      food: { ...G.food },
+      products: { ...G.products },
+      animals: G.animals.map(a => ({ ...a })),
+      nextAnimalId: G.nextAnimalId,
+      totalBreeds: G.totalBreeds,
+    },
+    grid: serializeGrid(grid),
+  };
+  try {
+    localStorage.setItem(SAVE_KEY, JSON.stringify(data));
+    return true;
+  } catch (e) {
+    console.error('Save failed:', e);
+    return false;
+  }
+}
+
+function loadGame() {
+  try {
+    const raw = localStorage.getItem(SAVE_KEY);
+    if (!raw) return null;
+    return JSON.parse(raw);
+  } catch (e) {
+    console.error('Load failed:', e);
+    return null;
+  }
+}
+
+function serializeGrid(grid) {
+  return grid.map(row => row.map(cell => ({
+    type: cell.type,
+    building: cell.building ? {
+      key: cell.building.key,
+      id: cell.building.id,
+      level: cell.building.level,
+      animals: cell.building.animals ? [...cell.building.animals] : [],
+      constructing: cell.building.constructing || false,
+      buildDaysLeft: cell.building.buildDaysLeft || 0,
+    } : null,
+  })));
+}
+
+function restoreGrid(savedGrid, grid) {
+  for (let r = 0; r < savedGrid.length && r < grid.length; r++) {
+    for (let c = 0; c < savedGrid[r].length && c < grid[r].length; c++) {
+      grid[r][c].type = savedGrid[r][c].type;
+      grid[r][c].building = savedGrid[r][c].building;
+    }
+  }
+}
