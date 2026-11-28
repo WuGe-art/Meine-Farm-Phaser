@@ -20,6 +20,7 @@ const RULE_FILES = [
   'src/config/constants.js',
   'src/config/levels.js',
   'src/utils/SaveManager.js',
+  'src/systems/FarmSetup.js',
   'src/systems/AnimalSystem.js',
   'src/systems/EconomySystem.js',
   'src/systems/BuildingSystem.js',
@@ -27,6 +28,7 @@ const RULE_FILES = [
   'src/systems/ProgressionSystem.js',
   'src/systems/OrderSystem.js',
   'src/systems/ResearchSystem.js',
+  'src/systems/RidingSystem.js',
   'src/systems/DaySystem.js',
 ];
 
@@ -74,6 +76,7 @@ function createScene(game, rows = 8, cols = 12) {
     scene.progressionSystem = new ProgressionSystem(scene);
     scene.orderSystem = new OrderSystem(scene);
     scene.researchSystem = new ResearchSystem(scene);
+    scene.ridingSystem = new RidingSystem(scene);
     scene;
   `);
 }

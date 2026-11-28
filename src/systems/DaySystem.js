@@ -9,17 +9,24 @@
 class DaySystem {
   constructor(scene) {
     this.scene = scene;
+    this.lastReport = null;
   }
 
+  // Rechnet einen Tag weiter. Rückgabe: Bericht über den Tag
+  //   { day, weather, moneyBefore, moneyAfter,
+  //     income: { riding, hofladen, shop, cafe, research, land, penguins },
+  //     produced: { ei: 12, … }, births: [{name,type}], deaths: [{name,type}],
+  //     finished: ['Scheune', …] }
   advanceDay() {
     const s = this.scene;
+    const moneyBefore = G.money;
     G.day++;
 
     // Wetter
     s.weatherSystem.processNewDay();
 
     // Tiere: Alter, Hunger, Produktion, Geburten, Baustellen
-    s.animalSystem.processDailyUpdate();
+    const animals = s.animalSystem.processDailyUpdate();
 
     // Überbelegte Ställe ausgleichen (nach Geburten)
     s.buildingSystem.balanceAllStalls();
@@ -28,12 +35,15 @@ class DaySystem {
     s.researchSystem.processDaily();
 
     // Einnahmen: Reitstunden, Läden, Café, Forschung, Land
-    s.economySystem.processRidingIncome();
-    s.economySystem.processHofladen();
-    s.economySystem.processShop();
-    s.economySystem.processCafe();
-    s.economySystem.processResearchIncome();
-    s.economySystem.processLandIncome();
+    const income = {
+      riding: s.economySystem.processRidingIncome(),
+      hofladen: s.economySystem.processHofladen(),
+      shop: s.economySystem.processShop(),
+      cafe: s.economySystem.processCafe(),
+      research: s.economySystem.processResearchIncome(),
+      land: s.economySystem.processLandIncome(),
+      penguins: animals.penguinIncome,
+    };
 
     // Aufträge nachfüllen
     s.orderSystem.generateOrders();
@@ -43,5 +53,18 @@ class DaySystem {
 
     // Läden, deren Ausbau fertig ist, auf den Hof stellen
     s.buildingSystem.syncServiceBuildings();
+
+    this.lastReport = {
+      day: G.day,
+      weather: G.weather,
+      moneyBefore,
+      moneyAfter: G.money,
+      income,
+      produced: animals.produced,
+      births: animals.births,
+      deaths: animals.deaths,
+      finished: animals.finished,
+    };
+    return this.lastReport;
   }
 }

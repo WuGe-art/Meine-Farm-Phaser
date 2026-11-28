@@ -1,0 +1,121 @@
+/* ══════════════════════════════════════
+   Handels-Fenster — Produkte verkaufen, Futter kaufen,
+   Speicherplatz wählen
+   ══════════════════════════════════════ */
+
+/* ─── Produkte verkaufen ─── */
+
+function openSellPanel(farm) {
+  const ui = farm.ui();
+  if (!ui) return null;
+  const reopen = () => { farm.updateHUD(); openSellPanel(farm); };
+  const products = Object.entries(G.products).filter(([key, amount]) => amount > 0 && PRODUCT_CONFIG[key]);
+
+  const width = 380;
+  const height = 110 + Math.max(1, products.length) * 35 + (products.length ? 50 : 0);
+  const panel = new UIPanel(ui, { name: 'sell', width, height, title: '📦 Produkte verkaufen' });
+
+  let y = 50;
+  let totalAll = 0;
+  for (const [key, amount] of products) {
+    const pc = PRODUCT_CONFIG[key];
+    const total = pc.sellPrice * amount;
+    totalAll += total;
+
+    panel.text(15, y, `${pc.emoji} ${pc.name}: ${amount}x`, { size: 14 });
+    panel.button(width - 130, y, `1x (${pc.sellPrice}€)`, {
+      bg: UI.css.blue, size: 11, padX: 6, padY: 3,
+      onClick: () => {
+        farm.animalSystem.sellProduct(key, 1);
+        farm.showToast(`💰 1x ${pc.emoji} für ${pc.sellPrice}€ verkauft!`);
+        reopen();
+      },
+    });
+    panel.button(width - 15, y, `Alle (${total}€)`, {
+      size: 11, padX: 6, padY: 3, origin: [1, 0],
+      onClick: () => {
+        farm.animalSystem.sellProduct(key);
+        farm.showToast(`💰 ${amount}x ${pc.emoji} für ${total}€ verkauft!`);
+        reopen();
+      },
+    });
+    y += 35;
+  }
+
+  if (products.length === 0) {
+    panel.text(width / 2, y + 12, '📦 Keine Produkte zum Verkaufen.', { size: 14, italic: true, color: UI.css.muted, origin: [0.5, 0.5] });
+  } else {
+    panel.button(width / 2, y + 20, `💰 ALLES verkaufen (${totalAll}€)`, {
+      bg: UI.css.orange, size: 14, padX: 16, padY: 8, origin: [0.5, 0.5],
+      onClick: () => {
+        farm.animalSystem.sellAllProducts();
+        farm.updateHUD();
+        panel.close();
+      },
+    });
+  }
+
+  panel.button(width / 2, height - 22, '❌ Schließen', {
+    bg: null, color: UI.css.red, size: 13, bold: false, origin: [0.5, 0.5], onClick: () => panel.close(),
+  });
+  return panel;
+}
+
+/* ─── Futter kaufen ─── */
+
+function openFoodShopPanel(farm) {
+  const ui = farm.ui();
+  if (!ui) return null;
+  const reopen = () => { farm.updateHUD(); openFoodShopPanel(farm); };
+  const entries = Object.entries(FOOD_CONFIG);
+
+  const width = 350, height = 130 + entries.length * 40;
+  const panel = new UIPanel(ui, { name: 'food', width, height, title: '🛒 Futter kaufen' });
+
+  let y = 52;
+  for (const [type, fc] of entries) {
+    const cost = fc.buyPrice * fc.buyAmount;
+    panel.text(20, y, `${fc.emoji} ${fc.name}: ${Math.floor(G.food[type] || 0)} Stück`, { size: 14 });
+    panel.button(width - 20, y, `${fc.buyAmount}x für ${cost}€`, {
+      size: 13, padX: 10, padY: 4, origin: [1, 0], enabled: G.money >= cost,
+      onClick: () => { farm.economySystem.buyFood(type); reopen(); },
+    });
+    y += 40;
+  }
+
+  panel.button(width / 2, y + 14, '🛒 Alles nachkaufen', {
+    bg: UI.css.orange, size: 14, padX: 16, padY: 8, origin: [0.5, 0.5],
+    onClick: () => { farm.economySystem.buyAllFood(); reopen(); },
+  });
+
+  panel.button(width / 2, height - 20, '❌ Schließen', {
+    bg: null, color: UI.css.red, size: 13, origin: [0.5, 0.5], onClick: () => panel.close(),
+  });
+  return panel;
+}
+
+/* ─── Wo speichern? (nur wenn die Farm noch keinen Platz hat) ─── */
+
+function openSavePickerPanel(farm) {
+  const ui = farm.ui();
+  if (!ui) return null;
+  const slots = SaveManager.getFarmSlots();
+  const width = 420, height = 90 + slots.length * 42 + 30;
+  const panel = new UIPanel(ui, { name: 'save', width, height, title: '💾 Wo speichern?' });
+
+  slots.forEach((slot, i) => {
+    const label = slot.exists ? `Platz ${i + 1}: „${slot.latest.farmName}" überschreiben` : `Platz ${i + 1}: Leer`;
+    panel.button(width / 2, 64 + i * 42, label, {
+      bg: slot.exists ? UI.css.orange : UI.css.green, size: 14, padX: 20, padY: 8, origin: [0.5, 0.5],
+      onClick: () => {
+        panel.close();
+        farm.saveToSlot(slot.slotId);
+      },
+    });
+  });
+
+  panel.button(width / 2, height - 22, '❌ Abbrechen', {
+    bg: null, color: UI.css.red, size: 13, origin: [0.5, 0.5], onClick: () => panel.close(),
+  });
+  return panel;
+}

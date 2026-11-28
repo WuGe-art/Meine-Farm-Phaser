@@ -246,13 +246,7 @@ class ShopScene extends Phaser.Scene {
         padding: { x: 10, y: 4 }
       }).setInteractive({ useHandCursor: true });
       btn.on('pointerdown', () => {
-        if (!canBuild) { this.farmScene.showToast(`💸 ${fhNext.name} kostet ${fhNext.cost}€`); return; }
-        prog.spendMoney(fhNext.cost);
-        G.farmhouse.building = true;
-        G.farmhouse.buildDaysLeft = fhNext.buildDays;
-        G.farmhouse.targetLevel = fhNext.level;
-        this.farmScene.showToast(`🏗️ ${fhNext.name} wird gebaut!`);
-        this.scene.restart({ tab: 'upgrades' });
+        if (econ.startFarmhouseUpgrade()) this.scene.restart({ tab: 'upgrades' });
       });
     } else {
       this.add.text(x + 10, yPos, '✅ Maximale Ausbaustufe erreicht', { font: '12px Arial', color: '#24a56a' });

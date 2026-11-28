@@ -1,0 +1,224 @@
+/* ══════════════════════════════════════
+   Effekte — Animationen und kleine Schmuck-Elemente
+
+   „scene" ist bei Welt-Effekten die FarmScene. Effekte, die über der
+   ganzen Anzeige liegen (Geld-Zahlen, Konfetti, Tageswechsel), laufen in
+   der UIScene, damit sie nicht mit der Farm zoomen.
+   ══════════════════════════════════════ */
+
+// Die Bedien-Szene zu einer Farm-Szene (oder null, solange sie nicht läuft)
+function getUiScene(scene) {
+  if (!scene || !scene.scene) return null;
+  if (scene.scene.key === 'UIScene') return scene.ready ? scene : null;
+  const ui = scene.scene.get('UIScene');
+  return ui && ui.ready ? ui : null;
+}
+
+/* ─── Welt ─── */
+
+function animateAnimal(scene, sprite, baseX, baseY) {
+  const pattern = randInt(0, 2);
+  if (pattern === 0) {
+    scene.tweens.add({
+      targets: sprite, y: baseY - 3,
+      duration: 800 + randInt(0, 400), yoyo: true, repeat: -1,
+      ease: 'Sine.easeInOut', delay: randInt(0, 1000),
+    });
+  } else if (pattern === 1) {
+    scene.tweens.add({
+      targets: sprite, x: baseX + randInt(-8, 8),
+      duration: 1500 + randInt(0, 500), yoyo: true, repeat: -1,
+      ease: 'Sine.easeInOut', delay: randInt(0, 1500),
+    });
+  } else {
+    scene.tweens.add({
+      targets: sprite, x: baseX + randInt(-5, 5), y: baseY - randInt(2, 5),
+      duration: 2000 + randInt(0, 800), yoyo: true, repeat: -1,
+      ease: 'Sine.easeInOut', delay: randInt(0, 2000),
+    });
+  }
+}
+
+function animateBuildingPlace(scene, sprite) {
+  sprite.setScale(0);
+  scene.tweens.add({
+    targets: sprite, scaleX: 1.15, scaleY: 1.15,
+    duration: 200, ease: 'Back.easeOut',
+    onComplete: () => {
+      scene.tweens.add({ targets: sprite, scaleX: 1, scaleY: 1, duration: 100 });
+    }
+  });
+}
+
+function animateConstruction(scene, sprite) {
+  scene.tweens.add({
+    targets: sprite, alpha: 0.6,
+    duration: 800, yoyo: true, repeat: -1,
+    ease: 'Sine.easeInOut',
+  });
+}
+
+function addChimneySmoke(scene, buildingSprite) {
+  // Der Timer endet mit dem Gebäude-Bild, sonst sammeln sich Timer an
+  const timer = scene.time.addEvent({
+    delay: 2000, loop: true,
+    callback: () => {
+      if (!buildingSprite || !buildingSprite.active) return;
+      const smoke = scene.add.circle(
+        buildingSprite.x + 15, buildingSprite.y - 25,
+        3, 0xffffff, 0.5
+      ).setDepth((buildingSprite.depth || 5) + 1);
+      scene.tweens.add({
+        targets: smoke, y: smoke.y - 20,
+        scaleX: 2.5, scaleY: 2.5, alpha: 0,
+        duration: 2500, onComplete: () => smoke.destroy()
+      });
+    }
+  });
+  buildingSprite.once('destroy', () => timer.remove());
+}
+
+// Bäume am Rand und Frühlingsblumen, passend zur Jahreszeit
+function addSeasonalDecoration(scene) {
+  for (const d of scene._seasonDecor || []) {
+    scene.tweens.killTweensOf(d);
+    d.destroy();
+  }
+  scene._seasonDecor = [];
+  const season = scene.weatherSystem.getSeason();
+  const gridW = scene.GRID_COLS * scene.TILE_WIDTH;
+  const gridH = scene.GRID_ROWS * scene.TILE_HEIGHT;
+  const treeEmoji = { fruehling: '🌸', sommer: '🌳', herbst: '🍂', winter: '🌲' }[season] || '🌳';
+
+  for (let i = 0; i < 8; i++) {
+    const side = i % 4;
+    let x, y;
+    if (side === 0) { x = 20; y = 80 + i * 100; }
+    else if (side === 1) { x = gridW + 80; y = 60 + i * 90; }
+    else if (side === 2) { x = 100 + i * 120; y = 20; }
+    else { x = 80 + i * 130; y = gridH + 80; }
+    const tree = scene.add.text(x, y, treeEmoji, {
+      font: `${randInt(24, 36)}px Arial`
+    }).setOrigin(0.5).setDepth(1);
+    scene.tweens.add({
+      targets: tree, angle: randInt(-3, 3),
+      duration: 2000 + randInt(0, 1000), yoyo: true, repeat: -1,
+      ease: 'Sine.easeInOut',
+    });
+    scene._seasonDecor.push(tree);
+  }
+
+  if (season === 'fruehling') {
+    const flowers = ['🌷', '🌻', '🌺', '💐'];
+    for (let r = 0; r < scene.GRID_ROWS; r++) {
+      for (let c = 0; c < scene.GRID_COLS; c++) {
+        if (scene.grid[r][c].type === 'empty' && Math.random() < 0.3) {
+          const fx = 50 + c * scene.TILE_WIDTH + randInt(20, scene.TILE_WIDTH - 20);
+          const fy = 50 + r * scene.TILE_HEIGHT + randInt(20, scene.TILE_HEIGHT - 20);
+          const flower = scene.add.text(fx, fy, flowers[randInt(0, flowers.length - 1)], {
+            font: '14px Arial'
+          }).setOrigin(0.5).setAlpha(0.6).setDepth(2);
+          scene._seasonDecor.push(flower);
+        }
+      }
+    }
+  }
+}
+
+// Herzchen über glücklichen und trächtigen Tieren
+function spawnAnimalHearts(scene, animalSprites) {
+  for (const [id, sprite] of Object.entries(animalSprites)) {
+    if (!sprite || !sprite.active) { delete animalSprites[id]; continue; }
+    const animal = G.animals.find(a => a.id == id);
+    if (!animal) { delete animalSprites[id]; continue; }
+    if (animal.happy > 80 && Math.random() < 0.015) {
+      const heart = scene.add.text(sprite.x + randInt(-10, 10), sprite.y - 10, '❤️', {
+        font: '10px Arial'
+      }).setDepth(200);
+      scene.tweens.add({
+        targets: heart, y: heart.y - 25, alpha: 0, scale: 0.5,
+        duration: 1500, onComplete: () => heart.destroy()
+      });
+    }
+    if (animal.pregnant && Math.random() < 0.02) {
+      const heart = scene.add.text(sprite.x, sprite.y - 15, '💕', {
+        font: '12px Arial'
+      }).setDepth(200);
+      scene.tweens.add({
+        targets: heart, y: heart.y - 20, alpha: 0,
+        duration: 1200, onComplete: () => heart.destroy()
+      });
+    }
+  }
+}
+
+/* ─── Über der ganzen Anzeige (UIScene) ─── */
+
+// Nacht-Blende beim Tageswechsel. callback läuft, wenn der neue Tag beginnt.
+function playDayTransition(scene, callback) {
+  const ui = getUiScene(scene);
+  if (!ui) { if (callback) callback(); return; }
+  const { w, h } = UI.size(ui);
+  const overlay = ui.add.rectangle(w / 2, h / 2, w, h, 0x000033, 0)
+    .setDepth(UI.depth.transition).setInteractive();
+  const nightText = ui.add.text(w / 2, h / 2, '🌙 Nacht...', {
+    font: 'bold 24px Arial', color: '#FFD700'
+  }).setOrigin(0.5).setDepth(UI.depth.transition + 1).setAlpha(0);
+  const dayText = ui.add.text(w / 2, h / 2, `☀️ Tag ${G.day + 1}`, {
+    font: 'bold 24px Arial', color: '#ffffff'
+  }).setOrigin(0.5).setDepth(UI.depth.transition + 1).setAlpha(0);
+
+  ui.tweens.add({ targets: overlay, alpha: 0.7, duration: 400 });
+  ui.tweens.add({ targets: nightText, alpha: 1, duration: 300, delay: 300 });
+  ui.tweens.add({ targets: nightText, alpha: 0, duration: 300, delay: 800 });
+  ui.tweens.add({ targets: dayText, alpha: 1, duration: 300, delay: 1000 });
+  ui.tweens.add({ targets: overlay, alpha: 0, duration: 400, delay: 1300 });
+  ui.tweens.add({
+    targets: dayText, alpha: 0, duration: 200, delay: 1500,
+    onComplete: () => {
+      overlay.destroy(); nightText.destroy(); dayText.destroy();
+      if (callback) callback();
+    }
+  });
+}
+
+// Schwebende „+12€" / „-80€" unter der Kopfzeile
+function showMoneyFloat(scene, amount) {
+  const ui = getUiScene(scene);
+  if (!ui) return;
+  const { w } = UI.size(ui);
+  const isPositive = amount > 0;
+  const text = ui.add.text(w / 2, 50, `${isPositive ? '+' : ''}${Math.round(amount)}€`, {
+    font: 'bold 18px Arial',
+    color: isPositive ? '#24a56a' : '#E74C3C',
+    stroke: '#000000', strokeThickness: 2,
+  }).setOrigin(0.5).setDepth(UI.depth.toast + 50);
+  ui.tweens.add({
+    targets: text, y: text.y - 30, alpha: 0,
+    duration: 1200, ease: 'Quad.easeOut',
+    onComplete: () => text.destroy()
+  });
+}
+
+// Konfetti beim Level-Aufstieg
+function spawnConfetti(scene) {
+  const ui = getUiScene(scene);
+  if (!ui) return;
+  const { w, h } = UI.size(ui);
+  const colors = [0xFF6B35, 0xFFD700, 0x24a56a, 0x9B59B6, 0x4C97FF, 0xE74C3C];
+  for (let i = 0; i < 40; i++) {
+    const x = randInt(0, w);
+    const size = randInt(4, 10);
+    const piece = ui.add.rectangle(x, -10, size, size, colors[randInt(0, colors.length - 1)])
+      .setDepth(UI.depth.confetti);
+    ui.tweens.add({
+      targets: piece,
+      y: h + 20,
+      x: x + randInt(-80, 80),
+      angle: randInt(0, 720),
+      duration: randInt(1500, 3000),
+      ease: 'Quad.easeIn',
+      onComplete: () => piece.destroy()
+    });
+  }
+}

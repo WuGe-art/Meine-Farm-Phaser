@@ -21,6 +21,30 @@ class BuildingSystem {
     this.scene.clearHighlights();
   }
 
+  // Gebäude kaufen und auf ein freies Feld stellen. Rückgabe: true bei Erfolg.
+  buyBuilding(key, row, col) {
+    const config = BUILDING_CONFIG[key];
+    const cell = this.scene.grid[row]?.[col];
+    if (!config || !cell || config.isService || config.isResearch || key === 'farmhouse') return false;
+    if (cell.type !== 'empty') {
+      this.scene.showToast('❌ Feld ist belegt!');
+      return false;
+    }
+    if (G.level < config.minLevel) {
+      this.scene.showToast(`🔒 ${config.name} gibt es ab Level ${config.minLevel}`);
+      return false;
+    }
+    if (G.money < config.price) {
+      this.scene.showToast(`💸 ${config.name} kostet ${config.price}€ — du hast ${Math.round(G.money)}€`);
+      return false;
+    }
+    G.money -= config.price;
+    this.buildMode = { key };
+    const ok = this.placeBuilding(row, col);
+    this.scene.updateHUD();
+    return ok;
+  }
+
   placeBuilding(row, col) {
     if (!this.buildMode) return false;
     const key = this.buildMode.key;

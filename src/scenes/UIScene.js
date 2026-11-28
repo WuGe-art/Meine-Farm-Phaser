@@ -1,34 +1,39 @@
 /* ══════════════════════════════════════
-   UIScene — HUD Overlay
-   Läuft parallel zur FarmScene
+   UIScene — Bedienung über der Farm
+
+   Läuft parallel zur FarmScene und zoomt nicht mit. Hier leben:
+   - Kopfzeile und Aktionsleiste
+   - Meldungen (Toasts)
+   - alle Fenster (siehe src/ui/)
    iPad-kompatibel mit Safe Area
    ══════════════════════════════════════ */
 
 class UIScene extends Phaser.Scene {
   constructor() {
     super('UIScene');
+    this.ready = false;
   }
 
   create() {
     const w = this.cameras.main.width;
     const h = this.cameras.main.height;
+    // Größe der Bedien-Fläche — alle Fenster rechnen hiermit
+    this.W = w;
+    this.H = h;
     this.farmScene = this.scene.get('FarmScene');
+    this.panels = [];
+    this.toasts = new UIToasts(this);
 
     // ─── OBERE STATUSLEISTE ───
     const topBarH = 60;
-    this.topBar = this.add.rectangle(w / 2, 0, w, topBarH, 0xFF6B35, 0.92).setOrigin(0.5, 0);
+    // Interaktiv, damit Klicks auf die Leiste nicht die Farm darunter treffen
+    this.topBar = this.add.rectangle(w / 2, 0, w, topBarH, 0xFF6B35, 0.92).setOrigin(0.5, 0).setInteractive();
 
     // LINKS: Farm-Name (clickable)
     this.farmNameText = this.add.text(15, 6, '', {
       font: 'bold 19px Arial', color: '#FFD700'
-    }).setInteractive({ useHandCursor: true });
-    this.farmNameText.on('pointerdown', () => {
-      const newName = askText('Farm umbenennen:', G._farmName || 'Meine Farm');
-      if (newName !== null && newName.trim()) {
-        G._farmName = newName.trim();
-        this.updateAll();
-      }
     });
+    uiOnClick(this.farmNameText, () => this.renameFarm());
 
     this.moneyText = this.add.text(15, 32, '', {
       font: 'bold 21px Arial', color: '#ffffff'
@@ -64,12 +69,8 @@ class UIScene extends Phaser.Scene {
     this.nextDayBtn = this.add.text(w - 15, btnY, '🌅 Nächster Tag', {
       font: 'bold 16px Arial', color: '#fff',
       backgroundColor: '#C04010', padding: { x: 14, y: 8 }
-    }).setOrigin(1, 0.5).setInteractive({ useHandCursor: true });
-
-    this.nextDayBtn.on('pointerdown', () => {
-      this.farmScene.nextDay();
-      this.updateAll();
-    });
+    }).setOrigin(1, 0.5);
+    uiOnClick(this.nextDayBtn, () => this.farmScene.nextDay());
     this.nextDayBtn.on('pointerover', () => this.nextDayBtn.setAlpha(0.85));
     this.nextDayBtn.on('pointerout', () => this.nextDayBtn.setAlpha(1));
 
@@ -80,41 +81,31 @@ class UIScene extends Phaser.Scene {
     this.menuBtn = this.add.text(w - nextDayRight - nextDayWidth, btnY, '🏠', {
       font: '20px Arial', color: '#fff',
       backgroundColor: '#00000044', padding: { x: 6, y: 4 }
-    }).setOrigin(1, 0.5).setInteractive({ useHandCursor: true });
-    this.menuBtn.on('pointerdown', () => {
-      SaveManager.autoSave(this.farmScene.grid);
-      this.scene.stop('ShopScene');
-      this.scene.stop('FarmScene');
-      this.scene.stop('UIScene');
-      this.scene.start('MenuScene');
-    });
+    }).setOrigin(1, 0.5);
+    uiOnClick(this.menuBtn, () => this.backToMenu());
 
     const menuWidth = this.menuBtn.width + 8;
 
     this.saveBtn = this.add.text(w - nextDayRight - nextDayWidth - menuWidth, btnY, '💾', {
       font: '20px Arial', color: '#fff',
       backgroundColor: '#00000044', padding: { x: 6, y: 4 }
-    }).setOrigin(1, 0.5).setInteractive({ useHandCursor: true });
-    this.saveBtn.on('pointerdown', () => {
-      this.farmScene.manualSave();
-    });
+    }).setOrigin(1, 0.5);
+    uiOnClick(this.saveBtn, () => this.farmScene.manualSave());
 
-    // ─── UNTERE AKTIONSLEISTE (iPad-safe, bullet-proof) ───
+    // ─── UNTERE AKTIONSLEISTE (iPad-safe) ───
     const bottomY = h - 30;
+    this.bottomBar = this.add.rectangle(w / 2, bottomY, w, 50, 0x222222, 0.85).setInteractive();
 
-    console.log('UIScene dimensions:', w, h, 'Bottom bar Y:', bottomY);
-
-    this.bottomBar = this.add.rectangle(w / 2, bottomY, w, 50, 0x222222, 0.85);
-
+    const farm = this.farmScene;
     const actions = [
-      { emoji: '🌿', text: 'Füttern',  cb: () => { this.farmScene.animalSystem?.feedAll(); this.updateAll(); } },
-      { emoji: '💕', text: 'Züchten',   cb: () => { this.farmScene.animalSystem?.breedAll(); } },
-      { emoji: '💰', text: 'Babys',     cb: () => { this.farmScene.animalSystem?.sellBabies(); this.updateAll(); } },
-      { emoji: '💰', text: 'Alte',      cb: () => { this.farmScene.animalSystem?.sellOld(); this.updateAll(); } },
-      { emoji: '📦', text: 'Verkauf',   cb: () => { if (typeof showProductSellMenu === 'function') showProductSellMenu(this.farmScene); else { this.farmScene.animalSystem?.sellAllProducts(); this.updateAll(); } } },
-      { emoji: '🛒', text: 'Futter',    cb: () => { if (typeof showFoodShop === 'function') showFoodShop(this.farmScene); else this.farmScene.economySystem?.buyAllFood(); this.updateAll(); } },
-      { emoji: '🐾', text: 'Tier',      cb: () => { this.farmScene.showAnimalShop?.(); } },
-      { emoji: '📊', text: 'Menü',      cb: () => { this.scene.launch('ShopScene', { tab: 'overview' }); } },
+      { emoji: '🌿', text: 'Füttern',  cb: () => farm.animalSystem.feedAll() },
+      { emoji: '💕', text: 'Züchten',  cb: () => farm.animalSystem.breedAll() },
+      { emoji: '💰', text: 'Babys',    cb: () => farm.animalSystem.sellBabies() },
+      { emoji: '💰', text: 'Alte',     cb: () => farm.animalSystem.sellOld() },
+      { emoji: '📦', text: 'Verkauf',  cb: () => openSellPanel(farm) },
+      { emoji: '🛒', text: 'Futter',   cb: () => openFoodShopPanel(farm) },
+      { emoji: '🐾', text: 'Tier',     cb: () => openAnimalShop(farm) },
+      { emoji: '📊', text: 'Menü',     cb: () => this.scene.launch('ShopScene', { tab: 'overview' }) },
     ];
 
     const spacing = w / actions.length;
@@ -131,13 +122,12 @@ class UIScene extends Phaser.Scene {
       }).setOrigin(0.5);
 
       // Klick-Fläche
-      const hit = this.add.rectangle(bx, bottomY, spacing - 2, 50, 0xffffff, 0.001)
-        .setInteractive({ useHandCursor: true });
-
-      hit.on('pointerdown', () => {
+      const hit = this.add.rectangle(bx, bottomY, spacing - 2, 50, 0xffffff, 0.001);
+      uiOnClick(hit, () => {
         hit.setFillStyle(0xffffff, 0.2);
         this.time.delayedCall(200, () => hit.setFillStyle(0xffffff, 0.001));
         try { a.cb(); } catch (e) { console.error('Action error:', e); }
+        this.updateAll();
       });
     });
 
@@ -148,54 +138,96 @@ class UIScene extends Phaser.Scene {
       backgroundColor: '#ffffffcc', padding: { x: 10, y: 5 }
     };
 
-    const zoomIn = this.add.text(15, zoomY, '🔍+', zoomStyle)
-      .setInteractive({ useHandCursor: true });
-    zoomIn.on('pointerdown', () => {
-      const cam = this.farmScene.cameras.main;
-      cam.zoom = Math.min(3.0, cam.zoom + 0.2);
-    });
-
-    const zoomOut = this.add.text(75, zoomY, '🔍−', zoomStyle)
-      .setInteractive({ useHandCursor: true });
-    zoomOut.on('pointerdown', () => {
-      const cam = this.farmScene.cameras.main;
-      cam.zoom = Math.max(0.4, cam.zoom - 0.2);
-    });
-
-    const zoomReset = this.add.text(135, zoomY, '↺', zoomStyle)
-      .setInteractive({ useHandCursor: true });
-    zoomReset.on('pointerdown', () => {
-      const cam = this.farmScene.cameras.main;
-      cam.zoom = 1.0;
-      const grid = this.farmScene;
-      const centerX = 50 + (grid.GRID_COLS * grid.TILE_WIDTH) / 2;
-      const centerY = 50 + (grid.GRID_ROWS * grid.TILE_HEIGHT) / 2;
-      cam.centerOn(centerX, centerY);
-    });
+    uiOnClick(this.add.text(15, zoomY, '🔍+', zoomStyle), () => this.farmScene.zoomBy(0.2));
+    uiOnClick(this.add.text(75, zoomY, '🔍−', zoomStyle), () => this.farmScene.zoomBy(-0.2));
+    uiOnClick(this.add.text(135, zoomY, '↺', zoomStyle), () => this.farmScene.resetCamera());
 
     // ─── KEYBOARD SHORTCUTS (nur Desktop) ───
     if (this.input.keyboard) {
-      this.input.keyboard.on('keydown-SPACE', () => {
-        this.farmScene.nextDay();
-        this.updateAll();
-      });
-      this.input.keyboard.on('keydown-F', () => {
-        this.farmScene.animalSystem.feedAll();
-        this.updateAll();
-      });
-      this.input.keyboard.on('keydown-B', () => {
-        this.farmScene.animalSystem.breedAll();
-      });
-      this.input.keyboard.on('keydown-S', () => {
-        this.farmScene.manualSave();
+      const whenFree = fn => () => { if (!this.hasModalPanel()) { fn(); this.updateAll(); } };
+      this.input.keyboard.on('keydown-SPACE', whenFree(() => this.farmScene.nextDay()));
+      this.input.keyboard.on('keydown-F', whenFree(() => this.farmScene.animalSystem.feedAll()));
+      this.input.keyboard.on('keydown-B', whenFree(() => this.farmScene.animalSystem.breedAll()));
+      this.input.keyboard.on('keydown-S', whenFree(() => this.farmScene.manualSave()));
+      this.input.keyboard.on('keydown-ESC', () => {
+        if (this.scene.isActive('ShopScene')) return; // das Menü schließt sich selbst
+        if (!this.closeTopPanel()) this.farmScene.cancelModes();
       });
     }
+
+    this.events.once('shutdown', () => {
+      this.ready = false;
+      this.panels = [];
+    });
+
+    this.ready = true;
+
+    // Meldungen, die vor dem Start der Bedienung anfielen (z. B. beim Laden)
+    this.farmScene.flushPendingToasts();
 
     // Initial Update
     this.updateAll();
   }
 
+  // ─── Fenster-Verwaltung (wird von UIPanel aufgerufen) ───
+  registerPanel(panel) {
+    if (panel.name) {
+      const old = this.panels.find(p => p.name === panel.name);
+      if (old) old.close();
+    }
+    this.panels.push(panel);
+  }
+
+  unregisterPanel(panel) {
+    this.panels = this.panels.filter(p => p !== panel);
+  }
+
+  getPanel(name) {
+    return this.panels.find(p => p.name === name) || null;
+  }
+
+  closePanel(name) {
+    const p = this.getPanel(name);
+    if (p) p.close();
+    return !!p;
+  }
+
+  closeAllPanels() {
+    for (const p of [...this.panels]) p.close();
+  }
+
+  // Schließt das zuletzt geöffnete Fenster. Rückgabe: war eines offen?
+  closeTopPanel() {
+    const p = this.panels[this.panels.length - 1];
+    if (p) p.close();
+    return !!p;
+  }
+
+  hasModalPanel() {
+    return this.panels.some(p => p.modal);
+  }
+
+  // ─── Aktionen der Kopfzeile ───
+  renameFarm() {
+    const newName = askText('Farm umbenennen:', G._farmName || 'Meine Farm');
+    if (newName !== null && newName.trim()) {
+      G._farmName = newName.trim().slice(0, 40);
+      this.updateAll();
+    }
+  }
+
+  backToMenu() {
+    SaveManager.autoSave(this.farmScene.grid);
+    this.closeAllPanels();
+    this.scene.stop('ShopScene');
+    this.scene.stop('FarmScene');
+    this.scene.stop('UIScene');
+    this.scene.start('MenuScene');
+  }
+
   updateAll() {
+    if (!this.ready) return;
+
     // Farm-Name
     this.farmNameText.setText(`🌾 ${G._farmName || 'Meine Farm'}`);
 

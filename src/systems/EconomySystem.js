@@ -256,6 +256,62 @@ class EconomySystem {
     return totalIncome;
   }
 
+  // ─── Farmhaus ausbauen ───
+  getNextFarmhouse() {
+    if (G.farmhouse.building) return null;
+    return FARMHOUSE_LEVELS[G.farmhouse.level + 1] || null;
+  }
+
+  startFarmhouseUpgrade() {
+    const next = this.getNextFarmhouse();
+    if (!next) return false;
+    if (G.money < next.cost) {
+      this.scene.showToast(`💸 ${next.name} kostet ${next.cost}€`);
+      return false;
+    }
+    this.scene.progressionSystem.spendMoney(next.cost);
+    G.farmhouse.building = true;
+    G.farmhouse.buildDaysLeft = next.buildDays;
+    G.farmhouse.targetLevel = next.level;
+    this.scene.showToast(`🏗️ Ausbau zu ${next.name} gestartet!`);
+    this.scene.renderAllTiles();
+    this.scene.updateHUD();
+    return true;
+  }
+
+  // ─── Land kaufen ───
+  // Warum ein Feld (noch) nicht gekauft werden kann: null = kaufbar,
+  // sonst { reason: 'level' | 'requires' | 'money', text }
+  getLandBlocker(landKey) {
+    const land = LAND_CONFIG[landKey];
+    if (!land) return { reason: 'unknown', text: 'Unbekanntes Land' };
+    if (G.level < land.minLevel) return { reason: 'level', text: `ab Level ${land.minLevel}` };
+    if (!this.hasLandRequirement(land.requires)) {
+      return { reason: 'requires', text: `braucht ${BUILDING_CONFIG[land.requires]?.name || land.requires}` };
+    }
+    if (G.money < land.price) return { reason: 'money', text: `kostet ${land.price}€ (hast ${Math.round(G.money)}€)` };
+    return null;
+  }
+
+  buyLand(row, col, landKey) {
+    const cell = this.scene.grid[row]?.[col];
+    if (!cell || cell.type !== 'locked') return false;
+    const blocker = this.getLandBlocker(landKey);
+    if (blocker) {
+      this.scene.showToast(`⚠️ ${LAND_CONFIG[landKey]?.name || 'Land'}: ${blocker.text}`);
+      return false;
+    }
+    const land = LAND_CONFIG[landKey];
+    G.money -= land.price;
+    this.scene.progressionSystem.earnXP(land.price);
+    cell.type = 'empty';
+    cell.landType = landKey;
+    this.scene.renderTile(row, col);
+    this.scene.showToast(`🗺️ ${land.name} gekauft!`);
+    this.scene.updateHUD();
+    return true;
+  }
+
   // Voraussetzung für Land (z. B. Gasthof braucht ein Café)
   hasLandRequirement(requires) {
     if (!requires) return true;

@@ -209,59 +209,46 @@ class MenuScene extends Phaser.Scene {
     this.scene.start('FarmScene', { newGame: true, slotId, farmName });
   }
 
-  // ─── Fenster-Bausteine ───
-  openPanel(pw, ph, strokeColor) {
-    const w = this.cameras.main.width;
-    const h = this.cameras.main.height;
-    const items = [];
-    const close = () => items.forEach(it => it.destroy());
-    items.push(this.add.rectangle(w / 2, h / 2, w, h, 0x000000, 0.6).setInteractive().setDepth(100));
-    items.push(this.add.rectangle(w / 2, h / 2, pw, ph, 0xffffff, 0.97)
-      .setStrokeStyle(3, strokeColor).setInteractive().setDepth(101));
-    const text = (y, str, style) => {
-      const t = this.add.text(w / 2, y, str, style).setOrigin(0.5).setDepth(102);
-      items.push(t);
-      return t;
-    };
-    const button = (x, y, label, bg, color, onClick) => {
-      const b = this.add.text(x, y, label, {
-        font: 'bold 14px Arial', color, backgroundColor: bg, padding: { x: 14, y: 8 }
-      }).setOrigin(0.5).setDepth(102).setInteractive({ useHandCursor: true });
-      b.on('pointerdown', onClick);
-      items.push(b);
-      return b;
-    };
-    return { cx: w / 2, cy: h / 2, top: h / 2 - ph / 2, bottom: h / 2 + ph / 2, close, text, button };
-  }
-
+  // ─── Fenster (aus dem UI-Baukasten) ───
   showSlotPicker(title, onPick) {
-    const p = this.openPanel(460, 270, 0x24a56a);
-    p.text(p.top + 30, title, { font: 'bold 17px Arial', color: '#333', wordWrap: { width: 420 }, align: 'center' });
+    const width = 460, height = 270;
+    const panel = new UIPanel(this, { width, height, dim: 0.6, closeOnOverlay: false });
+    panel.text(width / 2, 30, title, { size: 17, bold: true, origin: [0.5, 0.5], wrap: 420, align: 'center' });
     SaveManager.getFarmSlots().forEach((slot, i) => {
       const label = slot.exists
         ? `Platz ${i + 1}: „${slot.latest.farmName}" ersetzen`
         : `Platz ${i + 1}: frei`;
-      p.button(p.cx, p.top + 82 + i * 44, label, slot.exists ? '#FF6B35' : '#24a56a', '#fff', () => {
-        p.close();
-        onPick(slot);
+      panel.button(width / 2, 82 + i * 44, label, {
+        bg: slot.exists ? UI.css.orange : UI.css.green, size: 14, padX: 14, padY: 8, origin: [0.5, 0.5],
+        onClick: () => { panel.close(); onPick(slot); },
       });
     });
-    p.button(p.cx, p.bottom - 28, '❌ Abbrechen', '#fff0f0', '#E74C3C', () => p.close());
+    panel.button(width / 2, height - 28, '❌ Abbrechen', {
+      bg: '#fff0f0', color: UI.css.red, size: 14, padX: 14, padY: 8, origin: [0.5, 0.5], onClick: () => panel.close(),
+    });
   }
 
   confirm(title, desc, yesLabel, onYes) {
-    const p = this.openPanel(400, 180, 0xE74C3C);
-    p.text(p.top + 34, title, { font: 'bold 18px Arial', color: '#E74C3C' });
-    p.text(p.top + 70, desc, { font: '14px Arial', color: '#666', wordWrap: { width: 360 }, align: 'center' });
-    p.button(p.cx - 80, p.bottom - 36, yesLabel, '#E74C3C', '#fff', () => { p.close(); onYes(); });
-    p.button(p.cx + 90, p.bottom - 36, '❌ Nein', '#e0e0e0', '#333', () => p.close());
+    const width = 400, height = 180;
+    const panel = new UIPanel(this, { width, height, stroke: UI.color.red, dim: 0.6, closeOnOverlay: false });
+    panel.text(width / 2, 34, title, { size: 18, bold: true, color: UI.css.red, origin: [0.5, 0.5] });
+    panel.text(width / 2, 78, desc, { size: 14, color: UI.css.soft, origin: [0.5, 0.5], wrap: 360, align: 'center' });
+    panel.button(width / 2 - 80, height - 36, yesLabel, {
+      bg: UI.css.red, size: 14, padX: 14, padY: 8, origin: [0.5, 0.5], onClick: () => { panel.close(); onYes(); },
+    });
+    panel.button(width / 2 + 90, height - 36, '❌ Nein', {
+      bg: '#e0e0e0', color: UI.css.text, size: 14, padX: 14, padY: 8, origin: [0.5, 0.5], onClick: () => panel.close(),
+    });
   }
 
   showMessage(title, desc) {
-    const p = this.openPanel(420, 170, 0x4C97FF);
-    p.text(p.top + 34, title, { font: 'bold 18px Arial', color: '#333' });
-    p.text(p.top + 72, desc, { font: '14px Arial', color: '#666', wordWrap: { width: 380 }, align: 'center' });
-    p.button(p.cx, p.bottom - 34, 'OK', '#4C97FF', '#fff', () => p.close());
+    const width = 420, height = 170;
+    const panel = new UIPanel(this, { width, height, stroke: UI.color.blue, dim: 0.6 });
+    panel.text(width / 2, 34, title, { size: 18, bold: true, origin: [0.5, 0.5] });
+    panel.text(width / 2, 78, desc, { size: 14, color: UI.css.soft, origin: [0.5, 0.5], wrap: 380, align: 'center' });
+    panel.button(width / 2, height - 34, 'OK', {
+      bg: UI.css.blue, size: 14, padX: 14, padY: 8, origin: [0.5, 0.5], onClick: () => panel.close(),
+    });
   }
 
   confirmDelete(slot) {

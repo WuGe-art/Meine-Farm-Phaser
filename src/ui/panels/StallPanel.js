@@ -1,0 +1,196 @@
+/* ══════════════════════════════════════
+   Stall-Fenster — Tiere eines Stalls
+
+   Seitliches Fenster rechts (nicht modal: die Farm bleibt bedienbar).
+   Je Tier: Name, Alter, Hunger, Glück, Trächtigkeit und die Knöpfe
+   umbenennen, füttern, verkaufen, Reitstunde.
+   ══════════════════════════════════════ */
+
+const STAGE_LABELS = { baby: 'Baby', young: 'Jungtier', adult: 'erwachsen', senior: 'Senior', old: 'alt' };
+
+// Öffnet das passende Fenster für ein Gebäude
+function openBuildingPanel(farm, row, col) {
+  const cell = farm.grid[row][col];
+  if (!cell.building) return;
+  const config = BUILDING_CONFIG[cell.building.key];
+  if (!config) return;
+  if (cell.building.key === 'farmhouse' || cell.type === 'farmhouse') openFarmhousePanel(farm);
+  else if (config.isRiding) openRidingPlacePanel(farm, row, col);
+  else if (config.isResearch) openResearchPanel(farm, row, col);
+  else if (config.isService) openServicePanel(farm, row, col);
+  else openStallPanel(farm, row, col);
+}
+
+function closeStallPanel(farm) {
+  const ui = farm.ui();
+  return ui ? ui.closePanel('stall') : false;
+}
+
+function openStallPanel(farm, row, col) {
+  const ui = farm.ui();
+  if (!ui) return;
+  const cell = farm.grid[row][col];
+  const building = cell.building;
+  const config = BUILDING_CONFIG[building.key];
+  const sys = farm.animalSystem;
+  const animals = G.animals.filter(a => a.buildingId === building.id);
+  const reopen = () => openStallPanel(farm, row, col);
+
+  // Höhe an die Zahl der Tiere anpassen; bei vielen Tieren enger setzen
+  const pw = 280, headerH = 55, footerH = 50, fullRowH = 75;
+  const top = 65;                        // unter der Kopfzeile
+  const maxH = ui.H - top - 65;          // über der Aktionsleiste
+  const neededH = headerH + animals.length * fullRowH + footerH;
+  const rowH = neededH > maxH && animals.length > 0
+    ? Math.max(42, Math.floor((maxH - headerH - footerH) / animals.length))
+    : fullRowH;
+  const ph = Math.min(maxH, neededH);
+  const compact = rowH < 65;
+  const listBottom = ph - footerH - 5;
+
+  const panel = new UIPanel(ui, {
+    name: 'stall', modal: false, width: pw, height: ph,
+    x: ui.W - pw - 10, y: top, strokeWidth: 2, closeX: true,
+  });
+  panel.text(pw / 2, 12, `${config.emoji} ${config.name}`, { size: 16, bold: true, origin: [0.5, 0] });
+  panel.text(pw / 2, 33, `${animals.length}/${config.cap} Tiere`, { size: 12, color: UI.css.muted, origin: [0.5, 0] });
+
+  const ridingPlaces = farm.ridingSystem.getFreePlaces();
+  const barX = 60, barW = 120, barH = compact ? 8 : 10;
+  let y = headerH;
+
+  for (let index = 0; index < animals.length; index++) {
+    const animal = animals[index];
+    // Kein Platz mehr: Rest nur zählen
+    if (y + 30 > listBottom) {
+      panel.text(pw / 2, y, `... +${animals.length - index} weitere Tiere`, {
+        size: 10, italic: true, color: UI.css.muted, origin: [0.5, 0],
+      });
+      break;
+    }
+    const cfg = ANIMAL_CONFIG[animal.type];
+    const stage = sys.getAgeStage(animal);
+
+    if (index > 0) panel.hline(y);
+    y += 2;
+
+    // Zeile 1: Name, Geschlecht, umbenennen
+    const nameText = panel.text(10, y, `${cfg.emoji} ${animal.name}`, { size: 13, bold: true });
+    panel.text(10 + nameText.width + 5, y, animal.gender === 'f' ? '♀' : '♂', {
+      size: 13, bold: true, color: animal.gender === 'f' ? '#E91E63' : '#1565C0',
+    });
+    panel.button(pw - 35, y, '✏️', {
+      bg: null, size: 12, padX: 2, padY: 0,
+      onClick: () => {
+        const newName = askText(`Neuer Name für ${animal.name}:`, animal.name);
+        if (newName && newName.trim()) {
+          animal.name = newName.trim().slice(0, 40);
+          reopen();
+        }
+      },
+    });
+
+    // Altersstufe
+    const daysLeft = sys.getDaysToNextStage(animal);
+    const stageText = {
+      baby: `🍼 Baby (${daysLeft}T → Jung)`,
+      young: `🐥 Jung (${daysLeft}T → Erwachsen)`,
+      adult: '✅ Erwachsen',
+      senior: '👴 Senior',
+      old: '⚠️ Alt',
+    }[stage];
+    panel.text(10, y + 16, stageText, { size: 10, color: UI.css.muted });
+
+    y += compact ? 24 : 30;
+
+    // Zeile 2: Hunger + Knöpfe
+    panel.text(10, y, 'Hunger:', { size: 10, color: UI.css.soft });
+    panel.bar(barX, y, barW, barH, animal.hunger / 100, hungerColor(animal.hunger));
+    panel.text(barX + barW + 5, y - 1, `${Math.round(animal.hunger)}%`, {
+      size: 10, bold: true, color: animal.hunger < 30 ? UI.css.red : UI.css.text,
+    });
+    if (animal.hunger < 20) panel.text(barX + barW + 35, y - 1, '⚠️', { size: 10 });
+
+    if (farm.ridingSystem.isRidingHorse(animal) && ridingPlaces.length > 0) {
+      const btn = panel.button(pw - 85, y - 2, '🏇', {
+        bg: animal._ridingToday ? '#f5f5f5' : '#FFF3E0', size: 14, padX: 3, padY: 1,
+        onClick: animal._ridingToday ? undefined : () => openRidingChoicePanel(farm, animal, reopen),
+      });
+      if (animal._ridingToday) btn.setAlpha(0.5);
+    }
+
+    panel.button(pw - 60, y - 2, '🌿', {
+      bg: animal.hunger < 95 ? '#e8f5e9' : '#f5f5f5', size: 14, padX: 3, padY: 1,
+      onClick: () => { sys.feedAnimal(animal.id); reopen(); },
+    });
+
+    panel.button(pw - 35, y - 2, '💰', {
+      bg: '#fff0f0', size: 14, padX: 3, padY: 1,
+      onClick: () => {
+        const price = sys.getSellPrice(animal);
+        if (!askConfirm(`${cfg.emoji} ${animal.name} (${STAGE_LABELS[stage]}) verkaufen für ${price}€?`)) return;
+        sys.sellAnimal(animal);
+        farm.showToast(`💰 ${animal.name} für ${price}€ verkauft!`);
+        farm.renderAllTiles();
+        farm.updateHUD();
+        reopen();
+      },
+    });
+
+    y += compact ? 10 : 14;
+
+    // Zeile 3: Glück (nur wenn Platz ist)
+    if (!compact) {
+      panel.text(10, y, 'Glück:', { size: 10, color: UI.css.soft });
+      panel.bar(barX, y, barW, barH, animal.happy / 100, UI.color.purple);
+      panel.text(barX + barW + 5, y - 1, `${Math.round(animal.happy)}%`, { size: 10, bold: true });
+      y += 16;
+    }
+
+    // Zeile 4: Trächtigkeit
+    if (animal.pregnant) {
+      const days = Math.max(1, sys.getBreedDays(animal.type) - animal.pregDays);
+      panel.text(10, y, `💕 Trächtig — Baby in ${days} Tagen!`, { size: 10, bold: true, color: '#E91E63' });
+      y += compact ? 10 : 14;
+    }
+
+    y += compact ? 2 : 4;
+  }
+
+  // Fußzeile: deckt Überstand ab und trägt die Knöpfe
+  panel.rect(2, ph - footerH, pw - 4, footerH - 2, 0xf8f8f8, 1);
+  panel.hline(ph - footerH, 8, 0xdddddd);
+  const footerY = ph - footerH + 8;
+
+  panel.button(10, footerY, '🌿 Alle füttern', {
+    size: 11, padX: 8,
+    onClick: () => {
+      const fed = sys.feedList(animals).fed;
+      farm.showToast(fed > 0 ? `🌿 ${fed} Tiere im Stall gefüttert!` : '⚠️ Alle satt oder kein Futter!');
+      farm.renderAllTiles();
+      farm.updateHUD();
+      reopen();
+    },
+  });
+
+  panel.button(130, footerY, '🔄 Verschieben', {
+    bg: UI.css.blue, size: 11, padX: 8,
+    onClick: () => { panel.close(); farm.buildingSystem.startDrag(row, col); },
+  });
+
+  // Abreißen (nur wenn leer)
+  if (animals.length === 0) {
+    panel.button(pw - 10, footerY, '🗑️', {
+      bg: UI.css.red, size: 14, padX: 6, padY: 4, origin: [1, 0],
+      onClick: () => {
+        panel.close();
+        const refund = farm.buildingSystem.demolish(row, col);
+        // Erstattung ist kein Verdienst: Geld zurück, aber keine XP
+        if (refund) farm.progressionSystem.earn(refund, { xpShare: 0 });
+        farm.updateHUD();
+      },
+    });
+  }
+
+  return panel;
+}

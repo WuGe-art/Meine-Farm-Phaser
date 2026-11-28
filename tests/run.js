@@ -503,6 +503,112 @@ test('Neue Gebäude bekommen immer eine eigene ID', () => {
   assert.strictEqual(new Set(ids).size, 20);
 });
 
+test('Start-Raster: 15 freie Felder um das Farmhaus, Rest gesperrt', () => {
+  const game = loadGame();
+  const grid = get(game, 'createStartGrid().map(row => row.map(c => ({ type: c.type, key: c.building && c.building.key, land: c.landType })))');
+  assert.strictEqual(grid.length, 8);
+  assert.strictEqual(grid[0].length, 12);
+  const cells = grid.flat();
+  assert.strictEqual(cells.filter(c => c.type !== 'locked').length, 15);
+  assert.deepStrictEqual(cells.filter(c => c.key).map(c => c.key).sort(), ['farmhouse', 'huehnerstall', 'hundehuette']);
+  assert.ok(cells.filter(c => c.type === 'locked').every(c => c.land === null));
+  // Kleineres Raster aus einem alten Stand wird aufgefüllt
+  const padded = get(game, `padGrid([[{ type: 'empty', building: null, landType: 'gras' }]]).map(r => r.length)`);
+  assert.deepStrictEqual(padded, Array(8).fill(12));
+  game.run('G.money = 5; G.day = 99; resetGameState();');
+  assert.deepStrictEqual(get(game, '({ money: G.money, day: G.day, level: G.level, animals: G.animals.length })'), { money: 1000, day: 1, level: 1, animals: 0 });
+});
+
+test('Gebäude kaufen: Preis, Level-Sperre, belegtes Feld', () => {
+  const game = freshFarm();
+  game.run(`G.level = 1; G.money = 100;`);
+  assert.strictEqual(game.run(`scene.buildingSystem.buyBuilding('scheune', 0, 0)`), false, 'Scheune erst ab Level 3');
+  assert.strictEqual(game.run(`scene.buildingSystem.buyBuilding('huehnerstall', 0, 0)`), true);
+  assert.strictEqual(game.run('G.money'), 20);
+  assert.strictEqual(game.run(`scene.grid[0][0].building.key`), 'huehnerstall');
+  assert.strictEqual(game.run(`scene.buildingSystem.buyBuilding('hundehuette', 0, 0)`), false, 'Feld ist belegt');
+  assert.strictEqual(game.run(`scene.buildingSystem.buyBuilding('huehnerstall', 0, 1)`), false, 'zu wenig Geld');
+  assert.strictEqual(game.run('G.money'), 20, 'Fehlkäufe kosten nichts');
+  for (const key of ['cafe', 'hofladen', 'bauernladen', 'tierarzt', 'farmhouse']) {
+    game.run(`G.level = 20; G.money = 99999;`);
+    assert.strictEqual(game.run(`scene.buildingSystem.buyBuilding('${key}', 0, 2)`), false, `${key} gibt es nicht im Bau-Menü`);
+  }
+  assert.strictEqual(game.run(`scene.animalSystem.hasStallFor('huhn')`), true);
+  assert.strictEqual(game.run(`scene.animalSystem.hasStallFor('kuh')`), false);
+});
+
+test('Land kaufen: Sperren, Preis, XP; Gasthof braucht ein Café', () => {
+  const game = freshFarm();
+  game.run(`scene.grid[7][11] = emptyCell('locked', null); scene.grid[7][10] = emptyCell('locked', null); G.level = 2; G.money = 260; G.xp = 0;`);
+  assert.strictEqual(get(game, `scene.economySystem.getLandBlocker('wald')`).reason, 'level');
+  assert.strictEqual(game.run(`scene.economySystem.buyLand(7, 11, 'wald')`), false);
+  assert.strictEqual(game.run(`scene.economySystem.buyLand(0, 0, 'feld')`), false, 'nur gesperrte Felder sind kaufbar');
+  assert.strictEqual(game.run(`scene.economySystem.buyLand(7, 11, 'feld')`), true);
+  assert.deepStrictEqual(get(game, '({ type: scene.grid[7][11].type, land: scene.grid[7][11].landType, money: G.money, xp: G.xp })'),
+    { type: 'empty', land: 'feld', money: 10, xp: 250 });
+  assert.strictEqual(get(game, `scene.economySystem.getLandBlocker('gras')`).reason, 'money');
+  game.run(`G.level = 20; G.money = 5000;`);
+  assert.strictEqual(get(game, `scene.economySystem.getLandBlocker('hotel')`).reason, 'requires');
+  game.run(`G.cafe.level = 1;`);
+  assert.strictEqual(game.run(`scene.economySystem.getLandBlocker('hotel')`), null);
+  assert.strictEqual(game.run(`scene.economySystem.buyLand(7, 10, 'hotel')`), true);
+});
+
+test('Farmhaus ausbauen', () => {
+  const game = freshFarm();
+  game.run(`G.money = 500;`);
+  assert.strictEqual(game.run('scene.economySystem.startFarmhouseUpgrade()'), false, 'Steinhaus kostet 800 €');
+  game.run(`G.money = 1000;`);
+  assert.strictEqual(game.run('scene.economySystem.startFarmhouseUpgrade()'), true);
+  assert.strictEqual(game.run('G.money'), 200);
+  assert.strictEqual(game.run('scene.economySystem.startFarmhouseUpgrade()'), false, 'während des Baus kein zweiter Ausbau');
+  game.run(`scene.daySystem.advanceDay(); scene.daySystem.advanceDay();`);
+  assert.strictEqual(game.run('G.farmhouse.level'), 2);
+  assert.strictEqual(game.run('G.farmhouse.building'), false);
+});
+
+test('Reitstunden: Pferd schicken, Platz voll, Einnahme am nächsten Morgen', () => {
+  const game = freshFarm();
+  game.run(`
+    build('pferdestall'); build('pferdestall'); var platz = build('reitplatz');
+    var pferde = []; for (let i = 0; i < 5; i++) pferde.push(addAnimal('pferd', 'f'));
+    var fohlen = addAnimal('pferd', 'm', 0);
+    build('scheune'); var kuh = addAnimal('kuh', 'f');
+    for (const a of G.animals) a.happy = 90;
+  `);
+  assert.strictEqual(game.run('scene.ridingSystem.getFreePlaces().length'), 1);
+  assert.strictEqual(game.run('scene.ridingSystem.isRidingHorse(fohlen)'), false);
+  assert.strictEqual(game.run('scene.ridingSystem.send(fohlen, platz)'), false, 'Fohlen geben keine Reitstunden');
+  assert.strictEqual(game.run('scene.ridingSystem.send(kuh, platz)'), false);
+  for (let i = 0; i < 4; i++) assert.strictEqual(game.run(`scene.ridingSystem.send(pferde[${i}], platz)`), true);
+  assert.strictEqual(game.run('scene.ridingSystem.send(pferde[0], platz)'), false, 'ein Pferd nur einmal am Tag');
+  assert.strictEqual(game.run('scene.ridingSystem.send(pferde[4], platz)'), false, 'Platz ist voll (4)');
+  assert.strictEqual(game.run('scene.ridingSystem.getFreePlaces().length'), 0);
+  assert.strictEqual(game.run('scene.ridingSystem.getRiders(platz.id).length'), 4);
+
+  game.run(`scene.animalSystem.feedAll(); var report = scene.daySystem.advanceDay();`);
+  assert.strictEqual(game.run('report.income.riding'), 200);
+  assert.strictEqual(game.run('scene.ridingSystem.getRiders(platz.id).length'), 0, 'Pferde sind wieder im Stall');
+  assert.strictEqual(game.run('scene.ridingSystem.getFreePlaces()[0].freeSlots'), 4);
+});
+
+test('Tagesbericht: Einnahmen je Quelle ergeben zusammen die Geld-Änderung', () => {
+  const game = gameWithOldStorage();
+  loadIntoScene(game, 'autosave', null);
+  game.run(`scene.animalSystem.feedAll(); var m0 = G.money; var report = scene.daySystem.advanceDay();`);
+  const report = get(game, 'report');
+  assert.strictEqual(report.day, 103);
+  assert.strictEqual(report.moneyBefore, get(game, 'm0'));
+  const sum = Object.values(report.income).reduce((a, b) => a + b, 0);
+  assert.strictEqual(report.moneyAfter - report.moneyBefore, sum);
+  assert.deepStrictEqual(Object.keys(report.income).sort(), ['cafe', 'hofladen', 'land', 'penguins', 'research', 'riding', 'shop']);
+  assert.ok(report.income.hofladen > 0 && report.income.land > 0, 'Hofladen und Land bringen Geld');
+  const penguins = game.run(`G.animals.filter(a => a.type === 'pinguin').length`);
+  assert.strictEqual(report.income.penguins, penguins * 25);
+  assert.ok(Object.keys(report.produced).length > 0, 'Produktion steht im Bericht');
+  assert.ok(Array.isArray(report.births) && Array.isArray(report.deaths) && Array.isArray(report.finished));
+});
+
 /* ─────────── Ausführen ─────────── */
 
 let failed = 0;

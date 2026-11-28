@@ -174,6 +174,15 @@ class AnimalSystem {
     return stalls;
   }
 
+  // Gibt es überhaupt einen fertigen Stall für diese Tierart (egal ob voll)?
+  hasStallFor(animalType) {
+    return this.scene.grid.some(row => row.some(cell => {
+      const b = cell.building;
+      const bc = b && BUILDING_CONFIG[b.key];
+      return !!(bc && !b.constructing && !bc.isRiding && bc.types.includes(animalType));
+    }));
+  }
+
   getFreeSlots(building) {
     const bc = BUILDING_CONFIG[building.key];
     return bc.cap - building.animals.length;
@@ -320,8 +329,10 @@ class AnimalSystem {
   }
 
   // ─── Tages-Verarbeitung ───
+  // Rückgabe: was an diesem Tag bei den Tieren passiert ist
   processDailyUpdate() {
     const prog = this.scene.progressionSystem;
+    const summary = { produced: {}, births: [], deaths: [], finished: [], penguinIncome: 0 };
 
     // 1. Alter
     for (const a of G.animals) {
@@ -342,7 +353,7 @@ class AnimalSystem {
     }
 
     // 4. Produktion
-    const produced = {};
+    const produced = summary.produced;
     const weatherMult = this.scene.weatherSystem ? this.scene.weatherSystem.getProductionMultiplier() : 1.0;
     const premium = hasResearch('premium_futter');
     for (const a of G.animals) {
@@ -400,6 +411,7 @@ class AnimalSystem {
           this.assignToBuilding(baby, motherBuilding);
         }
       }
+      summary.births.push({ name: baby.name, type });
       this.scene.showToast(`🍼 ${baby.name} geboren!`);
     }
 
@@ -414,6 +426,7 @@ class AnimalSystem {
             cell.building.constructing = false;
             cell.building.buildDaysLeft = 0;
             const bc = BUILDING_CONFIG[cell.building.key];
+            summary.finished.push(bc.name);
             this.scene.showToast(`🏗️ ${bc.name} fertig!`);
             // Tiere umverteilen wenn neuer Stall fertig
             if (bc.cap > 0 && bc.types.length > 0) {
@@ -428,6 +441,7 @@ class AnimalSystem {
     const dead = G.animals.filter(a => a.age >= this.getLifespan(a.type));
     for (const d of dead) {
       this.removeFromBuilding(d);
+      summary.deaths.push({ name: d.name, type: d.type });
       this.scene.showToast(`💀 ${d.name} ist gestorben.`);
     }
     if (dead.length > 0) {
@@ -438,8 +452,10 @@ class AnimalSystem {
     // 8. Pinguin-Einkommen (Besucher)
     const penguins = G.animals.filter(a => a.type === 'pinguin').length;
     if (penguins > 0) {
-      prog.earn(penguins * 25, { float: false });
+      summary.penguinIncome = penguins * 25;
+      prog.earn(summary.penguinIncome, { float: false });
     }
+    return summary;
   }
 
   findBuildingById(buildingId) {

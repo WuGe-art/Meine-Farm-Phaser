@@ -67,29 +67,7 @@ class ProgressionSystem {
       G.level = byXp;
       const info = LEVELS.find(l => l.level === byXp);
       this.scene.showToast(`🎉 LEVEL UP! ${info.title}`);
-      this.spawnConfetti();
-    }
-  }
-
-  spawnConfetti() {
-    if (!this.scene.cameras || !this.scene.add) return;
-    const cam = this.scene.cameras.main;
-    const colors = [0xFF6B35, 0xFFD700, 0x24a56a, 0x9B59B6, 0x4C97FF, 0xE74C3C];
-    for (let i = 0; i < 40; i++) {
-      const x = randInt(0, cam.width);
-      const color = colors[randInt(0, colors.length - 1)];
-      const size = randInt(4, 10);
-      const piece = this.scene.add.rectangle(x, -10, size, size, color)
-        .setScrollFactor(0).setDepth(500);
-      this.scene.tweens.add({
-        targets: piece,
-        y: cam.height + 20,
-        x: x + randInt(-80, 80),
-        angle: randInt(0, 720),
-        duration: randInt(1500, 3000),
-        ease: 'Quad.easeIn',
-        onComplete: () => piece.destroy()
-      });
+      if (typeof spawnConfetti === 'function') spawnConfetti(this.scene);
     }
   }
 
