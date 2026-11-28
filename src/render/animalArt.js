@@ -66,10 +66,9 @@ const A = (() => {
 
 // Jede Funktion liefert die Formen eines Tiers (von hinten nach vorn).
 const ANIMAL_ART = {
-  huhn(gender) {
+  huhn(gender, c) {
     const rooster = gender === 'm';
-    const body = rooster ? '#c9622e' : '#fff8ea';
-    const wing = rooster ? '#a84e22' : '#f1e3c6';
+    const { body, wing } = { body: '#fff8ea', wing: '#f1e3c6', ...c };
     const comb = rooster ? 8 : 5.5;
     return [
       // Schwanzfedern (nur Hahn)
@@ -93,8 +92,8 @@ const ANIMAL_ART = {
     ];
   },
 
-  hund() {
-    const fur = '#c98b4b', dark = '#8a5a2b', light = '#f6e2c0';
+  hund(gender, c) {
+    const { fur, dark, light } = { fur: '#c98b4b', dark: '#8a5a2b', light: '#f6e2c0', ...c };
     return [
       A.path('M86 92 C104 88 108 70 100 62 C100 76 92 82 82 84 Z', fur),          // Schwanz
       A.ellipse(64, 92, 27, 23, fur),
@@ -112,8 +111,8 @@ const ANIMAL_ART = {
     ];
   },
 
-  kaninchen() {
-    const fur = '#f4f1ec', inner = '#ffb3c1', shade = '#ddd6cc';
+  kaninchen(gender, c) {
+    const { fur, inner, shade } = { fur: '#f4f1ec', inner: '#ffb3c1', shade: '#ddd6cc', ...c };
     return [
       A.ellipse(54, 26, 7.5, 21, fur, A.rot(-6, 54, 26)) + A.plain(54, 27, 3.6, 15, inner, A.rot(-6, 54, 27)),
       A.ellipse(74, 26, 7.5, 21, fur, A.rot(6, 74, 26)) + A.plain(74, 27, 3.6, 15, inner, A.rot(6, 74, 27)),
@@ -132,8 +131,8 @@ const ANIMAL_ART = {
     ];
   },
 
-  schwein() {
-    const skin = '#f8b9c6', dark = '#ef93aa';
+  schwein(gender, c) {
+    const { skin, dark } = { skin: '#f8b9c6', dark: '#ef93aa', ...c };
     return [
       A.line('M92 88 q10 -2 8 6 q-2 6 -7 2 q-2 -4 4 -4').replace('stroke-width="2"', 'stroke-width="3"').replace('#4b3a2e', '#d9768f'),
       A.legs(104, 15, 11, 14, dark, '#7a4a56'),
@@ -148,8 +147,8 @@ const ANIMAL_ART = {
     ];
   },
 
-  kuh() {
-    const white = '#fdfbf7', black = '#3a3a3a', pink = '#f8c9d1';
+  kuh(gender, c) {
+    const { white, black, pink } = { white: '#fdfbf7', black: '#3a3a3a', pink: '#f8c9d1', ...c };
     return [
       A.legs(104, 15, 11, 14, white, '#3a3a3a'),
       '<clipPath id="kb"><ellipse cx="64" cy="90" rx="30" ry="24"/></clipPath>',
@@ -173,8 +172,8 @@ const ANIMAL_ART = {
     ];
   },
 
-  esel() {
-    const fur = '#a3a7ad', dark = '#6f747b', light = '#f3eee4', inner = '#d9a3a8';
+  esel(gender, c) {
+    const { fur, dark, light, inner } = { fur: '#a3a7ad', dark: '#6f747b', light: '#f3eee4', inner: '#d9a3a8', ...c };
     return [
       A.legs(106, 13, 10, 12, fur, '#4a4a4a'),
       A.ellipse(64, 92, 26, 22, fur),
@@ -190,8 +189,8 @@ const ANIMAL_ART = {
     ];
   },
 
-  schaf() {
-    const woolC = '#fbfbf8', face = '#5b524a', hoof = '#3d3833';
+  schaf(gender, c) {
+    const { woolC, face, hoof } = { woolC: '#fbfbf8', face: '#5b524a', hoof: '#3d3833', ...c };
     return [
       A.legs(104, 13, 9, 14, face, hoof),
       A.wool(64, 88, 24, 18, woolC, 12, 9.5),
@@ -204,8 +203,8 @@ const ANIMAL_ART = {
     ];
   },
 
-  pferd() {
-    const fur = '#b9692a', dark = '#5e3518', light = '#ecc9a2';
+  pferd(gender, c) {
+    const { fur, dark, light } = { fur: '#b9692a', dark: '#5e3518', light: '#ecc9a2', ...c };
     return [
       A.path('M86 84 C104 84 106 104 98 116 C98 104 92 98 84 96 Z', dark),          // Schweif
       A.legs(106, 13, 10, 12, fur, '#3d2a1c'),
@@ -223,8 +222,8 @@ const ANIMAL_ART = {
     ];
   },
 
-  ziege() {
-    const fur = '#f6f0e4', shade = '#d9cdb8', horn = '#cdbb9d', muzzle = '#f7e3dc';
+  ziege(gender, c) {
+    const { fur, shade, horn, muzzle } = { fur: '#f6f0e4', shade: '#d9cdb8', horn: '#cdbb9d', muzzle: '#f7e3dc', ...c };
     return [
       A.legs(106, 13, 9, 12, fur, '#4a4038'),
       A.ellipse(64, 92, 25, 21, fur),
@@ -241,8 +240,8 @@ const ANIMAL_ART = {
     ];
   },
 
-  lama() {
-    const fur = '#f4e4c1', light = '#fffaf0', inner = '#e7b8a8';
+  lama(gender, c) {
+    const { fur, light, inner } = { fur: '#f4e4c1', light: '#fffaf0', inner: '#e7b8a8', ...c };
     return [
       A.legs(108, 12, 9, 11, fur, '#6b5a45'),
       A.wool(64, 96, 21, 15, fur, 11, 8.5),
@@ -258,8 +257,8 @@ const ANIMAL_ART = {
     ];
   },
 
-  katze() {
-    const fur = '#f4a45a', dark = '#d27f2f', white = '#fff6ea', pink = '#ff9eb1';
+  katze(gender, c) {
+    const { fur, dark, white, pink } = { fur: '#f4a45a', dark: '#d27f2f', white: '#fff6ea', pink: '#ff9eb1', ...c };
     return [
       A.path('M82 100 C104 104 110 82 98 72 C94 78 100 90 84 90 Z', fur),           // Schwanz
       A.ellipse(64, 95, 22, 21, fur),
@@ -277,8 +276,8 @@ const ANIMAL_ART = {
     ];
   },
 
-  alpaka() {
-    const fur = '#dcb48a', light = '#f6e7d2', inner = '#c98f7f';
+  alpaka(gender, c) {
+    const { fur, light, inner } = { fur: '#dcb48a', light: '#f6e7d2', inner: '#c98f7f', ...c };
     return [
       A.legs(108, 12, 9, 11, fur, '#6b5a45'),
       A.wool(64, 96, 22, 15, fur, 12, 9),
@@ -293,8 +292,8 @@ const ANIMAL_ART = {
     ];
   },
 
-  pinguin() {
-    const dark = '#313948', white = '#ffffff', orange = '#f6a623';
+  pinguin(gender, c) {
+    const { dark, white, orange } = { dark: '#313948', white: '#ffffff', orange: '#f6a623', ...c };
     return [
       A.ellipse(34, 84, 7.5, 19, dark, A.rot(16, 34, 84)),                           // Flügel
       A.ellipse(94, 84, 7.5, 19, dark, A.rot(-16, 94, 84)),
@@ -309,23 +308,78 @@ const ANIMAL_ART = {
   },
 };
 
-// Fertiges SVG für eine Tierart (gender nur beim Huhn sichtbar: Henne / Hahn)
-function animalSvg(type, gender, pixelSize = ANIMAL_TEXTURE_SIZE) {
+// Farben je Fellfarbe. Fehlt ein Eintrag, gelten die Standardfarben der
+// Zeichnung. Namen und Seltenheit stehen in ANIMAL_COATS (src/config/content.js).
+const ANIMAL_COAT_COLORS = {
+  huhn: {
+    braun: { body: '#c9622e', wing: '#a84e22' }, schwarz: { body: '#45454d', wing: '#2a2a31' }, gold: { body: '#f5c542', wing: '#dba520' },
+  },
+  hund: {
+    schwarz: { fur: '#45403c', dark: '#262321', light: '#b8a48c' }, weiss: { fur: '#f7f3ea', dark: '#d8cdb8', light: '#ffffff' },
+    gold: { fur: '#f0b54a', dark: '#c98a1e', light: '#fff0cc' },
+  },
+  kaninchen: {
+    grau: { fur: '#b9bcc2' }, braun: { fur: '#b8845a' }, schwarz: { fur: '#4b4744' }, rosa: { fur: '#ffc2dc', inner: '#ff8fb8' },
+  },
+  schwein: {
+    gefleckt: { skin: '#5f5757', dark: '#403a3a' }, braun: { skin: '#b8845f', dark: '#96664a' }, gold: { skin: '#f7cf5a', dark: '#e0ad2b' },
+  },
+  kuh: {
+    rotbunt: { black: '#a0522d' }, braun: { white: '#c49a6c', black: '#8f6238' }, weiss: { black: '#fdfbf7' }, lila: { black: '#9b6bd6' },
+  },
+  esel: {
+    braun: { fur: '#9a7352', dark: '#6b4c33' }, weiss: { fur: '#f2efe8', dark: '#cfc8bb' },
+  },
+  schaf: {
+    braun: { woolC: '#b08a63' }, schwarz: { woolC: '#57534f', face: '#2f2c2a' }, gold: { woolC: '#f6d25a' },
+  },
+  pferd: {
+    fuchs: { fur: '#d08a3c', dark: '#b56a22', light: '#f3d7b0' }, rappe: { fur: '#45403d', dark: '#1f1c1b', light: '#7a716b' },
+    schimmel: { fur: '#f4f1ea', dark: '#c9c2b6', light: '#ffffff' }, palomino: { fur: '#e9b862', dark: '#fff3d6', light: '#f8e2b8' },
+    regenbogen: { fur: '#fbf8ff', dark: '#c77dff', light: '#ffd6ec' },
+  },
+  ziege: {
+    braun: { fur: '#b98a5e', shade: '#8f6540' }, schwarz: { fur: '#4b4643', shade: '#2b2826', muzzle: '#9a918a' }, gold: { fur: '#f4cc55', shade: '#d9a92c' },
+  },
+  lama: {
+    braun: { fur: '#a9764a', light: '#e6cdb0' }, weiss: { fur: '#fbfaf6', light: '#ffffff' }, schwarz: { fur: '#45403d', light: '#9a918a' },
+  },
+  katze: {
+    grau: { fur: '#9aa0a8', dark: '#6f757d' }, schwarz: { fur: '#403c3a', dark: '#211f1e', white: '#403c3a' },
+    weiss: { fur: '#fbf8f2', dark: '#e3dccf' }, siam: { fur: '#efe2c9', dark: '#5a4334', white: '#7a5c48' },
+  },
+  alpaka: {
+    weiss: { fur: '#fbf7ee', light: '#ffffff' }, dunkelbraun: { fur: '#8a5c3a', light: '#d9bfa3' },
+    grau: { fur: '#aeb0b3', light: '#e8e8e8' }, schwarz: { fur: '#45403d', light: '#9a918a' },
+  },
+  pinguin: {
+    blau: { dark: '#3f6f9f' }, gold: { dark: '#d4a12a' },
+  },
+};
+
+// Fertiges SVG für ein Tier (gender nur beim Huhn sichtbar: Henne / Hahn)
+function animalSvg(type, gender, coat, pixelSize = ANIMAL_TEXTURE_SIZE) {
   const draw = ANIMAL_ART[type];
   if (!draw) return null;
-  const body = draw(gender).filter(Boolean).join('');
+  const colors = (ANIMAL_COAT_COLORS[type] || {})[getCoat(type, coat).key] || {};
+  const body = draw(gender, colors).filter(Boolean).join('');
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${pixelSize}" height="${pixelSize}" viewBox="0 0 ${ANIMAL_ART_SIZE} ${ANIMAL_ART_SIZE}">${body}</svg>`;
 }
 
-// Name des Bildes zu einem Tier
-function animalTextureKey(type, gender) {
-  if (type === 'huhn' && gender === 'm') return 'animal_huhn_m';
-  return 'animal_' + type;
+// Name des Bildes zu einem Tier (Art, Henne/Hahn, Fellfarbe)
+function animalTextureKey(type, gender, coat) {
+  return `animal_${type}_${getCoat(type, coat).key}${type === 'huhn' && gender === 'm' ? '_m' : ''}`;
 }
 
+// Alle Bilder: jede Art in jeder Fellfarbe, Hühner zusätzlich als Hahn
 function animalTextureList() {
-  const list = Object.keys(ANIMAL_ART).map(type => ({ key: 'animal_' + type, type, gender: 'f' }));
-  list.push({ key: 'animal_huhn_m', type: 'huhn', gender: 'm' });
+  const list = [];
+  for (const type of Object.keys(ANIMAL_ART)) {
+    for (const [coat] of ANIMAL_COATS[type]) {
+      list.push({ key: animalTextureKey(type, 'f', coat), type, gender: 'f', coat });
+      if (type === 'huhn') list.push({ key: animalTextureKey(type, 'm', coat), type, gender: 'm', coat });
+    }
+  }
   return list;
 }
 
@@ -351,6 +405,6 @@ function svgToTexture(scene, key, svg, size) {
 // Alle Tier-Bilder erzeugen. Rückgabe: Promise, erfüllt wenn alle fertig sind.
 function loadAnimalTextures(scene) {
   return Promise.all(animalTextureList().map(t =>
-    svgToTexture(scene, t.key, animalSvg(t.type, t.gender), ANIMAL_TEXTURE_SIZE)
+    svgToTexture(scene, t.key, animalSvg(t.type, t.gender, t.coat), ANIMAL_TEXTURE_SIZE)
   ));
 }

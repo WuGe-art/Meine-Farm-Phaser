@@ -208,7 +208,14 @@ class GridRenderer {
     const parts = [b.key, land, b.constructing ? 'c' + b.buildDaysLeft : ''];
     if (b.key === 'farmhouse') parts.push('fh' + (G.farmhouse?.level || 1));
     if (config && config.cap > 0) parts.push('n' + this.countInBuilding(b, config));
+    if (config && config.isProject) parts.push('p' + this.projectLevel(config));
+    if (b.paused) parts.push('paused');
     return parts.join('|');
+  }
+
+  // Ausbaustufe eines Bauprojekts (mindestens 1, sobald es steht)
+  projectLevel(config) {
+    return Math.max(1, G.projects[config.project]?.level || 1);
   }
 
   // Zahl für das Schild am Stall: Bewohner bzw. heutige Reiter
@@ -355,8 +362,23 @@ class GridRenderer {
     const scene = this.scene;
 
     this.renderGroundUnderBuilding(cell, row, col);
-    cell.sprites.building = buildingImage(scene, bldg.key, cx, cy - 10, this.tw, this.th);
-    this.addLabel(cell, cx, y, config.name, 14);
+    const level = config.isProject ? this.projectLevel(config) : 0;
+    cell.sprites.building = buildingImage(scene, bldg.key, cx, cy - 10, this.tw, this.th, level);
+    const projectName = config.isProject ? PROJECT_CONFIG[config.project].levels[level]?.name : null;
+    this.addLabel(cell, cx, y, projectName || config.name, 14);
+
+    // Windmühle: Flügel drehen sich (größere Mühle = schneller)
+    if (bldg.key === 'windmuehle') {
+      const scale = 0.8 + level * 0.1;
+      const blades = millBladesImage(scene, cx, cy - 10 - 30 * scale).setScale(scale * 0.5);
+      scene.tweens.add({ targets: blades, angle: 360, duration: 9000 - level * 1500, repeat: -1 });
+      cell.sprites.blades = blades;
+    }
+
+    // Verarbeitung pausiert
+    if (bldg.paused) {
+      cell.sprites.paused = scene.add.text(cx, cy - 12, '⏸️', { font: '26px Arial' }).setOrigin(0.5).setDepth(10);
+    }
 
     // Belegung (nur bei Ställen und Reitplätzen)
     if (config.cap > 0) {

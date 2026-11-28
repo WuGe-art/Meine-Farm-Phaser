@@ -40,19 +40,54 @@ class RidingSystem {
   }
 
   // Schickt ein Pferd für heute auf einen Platz. Rückgabe: true bei Erfolg.
-  send(animal, building) {
+  // silent: keine Meldung (für die tägliche feste Zuteilung)
+  send(animal, building, { silent = false } = {}) {
     const config = BUILDING_CONFIG[building.key];
     if (!config || !config.isRiding || building.constructing) return false;
     if (!this.isRidingHorse(animal) || animal._ridingToday) return false;
     if (this.getRiders(building.id).length >= config.cap) {
-      this.scene.showToast(`⚠️ ${config.name} ist heute voll!`);
+      if (!silent) this.scene.showToast(`⚠️ ${config.name} ist heute voll!`);
       return false;
     }
     animal._ridingToday = true;
     animal._ridingAt = building.id;
     animal._ridingIncome = config.incomePerHorse;
-    this.scene.showToast(`🏇 ${animal.name} → ${config.name}!`);
-    this.scene.renderAllTiles();
+    animal._ridingTraining = config.training || 0;
+    if (!silent) {
+      this.scene.showToast(`🏇 ${animal.name} → ${config.name}!`);
+      this.scene.renderAllTiles();
+    }
     return true;
+  }
+
+  findRidingBuilding(buildingId) {
+    for (const row of this.scene.grid) {
+      for (const cell of row) {
+        const b = cell.building;
+        if (b && b.id === buildingId && BUILDING_CONFIG[b.key]?.isRiding) return b;
+      }
+    }
+    return null;
+  }
+
+  // Feste Zuteilung: Das Pferd geht ab jetzt jeden Tag auf diesen Platz
+  // (building = null beendet die Zuteilung).
+  setPlan(animal, building) {
+    animal.ridingPlan = building ? building.id : null;
+    if (building && !animal._ridingToday) this.send(animal, building);
+    else this.scene.renderAllTiles();
+  }
+
+  // Jeden Morgen: alle fest zugeteilten Pferde auf ihren Platz schicken.
+  // Rückgabe: Zahl der geschickten Pferde.
+  applyPlans() {
+    let sent = 0;
+    for (const animal of G.animals) {
+      if (!animal.ridingPlan) continue;
+      const building = this.findRidingBuilding(animal.ridingPlan);
+      if (!building) { animal.ridingPlan = null; continue; }   // Platz gibt es nicht mehr
+      if (this.send(animal, building, { silent: true })) sent++;
+    }
+    return sent;
   }
 }

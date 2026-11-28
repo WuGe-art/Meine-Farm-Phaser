@@ -21,7 +21,7 @@ class AnimalActor {
     this.hungerStep = null;
 
     this.shadow = scene.add.ellipse(0, 0, 20, 6, 0x000000, 0.18);
-    this.sprite = scene.add.image(0, 0, animalTextureKey(animal.type, animal.gender)).setOrigin(0.5, ANIMAL_ORIGIN_Y);
+    this.sprite = scene.add.image(0, 0, animalTextureKey(animal.type, animal.gender, animal.coat)).setOrigin(0.5, ANIMAL_ORIGIN_Y);
     this.bar = scene.add.graphics();
     this.heart = scene.add.text(0, 0, '💕', { font: '11px Arial' }).setOrigin(0.5).setVisible(false);
     this.container = scene.add.container(0, 0, [this.shadow, this.sprite, this.bar, this.heart]).setDepth(8);

@@ -48,6 +48,7 @@ class ProgressionSystem {
   earn(amount, { xpShare = 1, float = true } = {}) {
     if (!amount || amount <= 0) return;
     G.money += amount;
+    if (xpShare > 0 && G.stats) G.stats.earned += amount;   // Erstattungen zählen nicht als Verdienst
     this.earnXP(amount * xpShare);
     if (float && typeof showMoneyFloat === 'function') showMoneyFloat(this.scene, amount);
   }

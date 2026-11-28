@@ -13,7 +13,10 @@ class OrderSystem {
     if (!G.completedOrders) G.completedOrders = 0;
     if (G.availableOrders.length >= 3) return;
 
-    const possibleProducts = Object.keys(G.products).filter(k => {
+    // Bestellt wird nur, was die Farm auch herstellen kann
+    const processing = this.scene.processingSystem;
+    const possibleProducts = Object.keys(PRODUCT_CONFIG).filter(k => {
+      if (PRODUCT_CONFIG[k].processed) return !!processing && processing.makes(k);
       return G.animals.some(a => ANIMAL_CONFIG[a.type]?.produces === k);
     });
     if (possibleProducts.length === 0) return;
@@ -21,7 +24,7 @@ class OrderSystem {
     while (G.availableOrders.length < 3) {
       const product = possibleProducts[randInt(0, possibleProducts.length - 1)];
       const pc = PRODUCT_CONFIG[product];
-      const amount = randInt(3, 8 + G.level * 2);
+      const amount = pc.processed ? randInt(2, 3 + Math.floor(G.level / 2)) : randInt(3, 8 + G.level * 2);
       const bonus = Math.round(pc.sellPrice * amount * 1.5);
       G.availableOrders.push({
         id: Date.now() + randInt(0, 999),

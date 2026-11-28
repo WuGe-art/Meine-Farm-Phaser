@@ -116,6 +116,9 @@ class EconomySystem {
       { state: G.cafe,      levels: CAFE_LEVELS,      emoji: '☕' },
       { state: G.shop,      levels: SHOP_LEVELS,      emoji: '🛍️' },
     ];
+    for (const [key, cfg] of Object.entries(PROJECT_CONFIG)) {
+      jobs.push({ state: G.projects[key], levels: cfg.levels, emoji: cfg.emoji });
+    }
     for (const job of jobs) {
       const st = job.state;
       if (!st || !st.building) continue;
@@ -201,16 +204,23 @@ class EconomySystem {
     let totalIncome = 0;
     let riders = 0;
 
+    const projects = this.scene.projectSystem;
+    const bonus = 1 + (projects ? projects.ridingBonus() : 0);
+    const extraTraining = projects ? projects.trainingBonus() : 0;
+
     for (const animal of G.animals) {
       if (animal._ridingToday && animal._ridingIncome) {
         if (animal.happy >= 50) {
-          totalIncome += animal._ridingIncome;
+          totalIncome += Math.round(animal._ridingIncome * bonus);
           riders++;
         }
+        // Reitstunden trainieren das Pferd nebenbei
+        animal.skill = Math.min(HORSE_SKILL_MAX, (animal.skill || 0) + (animal._ridingTraining || 0) + extraTraining);
         // Reset — das Pferd ist am nächsten Tag wieder im Stall
         animal._ridingToday = false;
         animal._ridingAt = null;
         animal._ridingIncome = 0;
+        animal._ridingTraining = 0;
       }
     }
 
@@ -221,10 +231,13 @@ class EconomySystem {
     return totalIncome;
   }
 
+  // Rückgabe: { income, food: { getreide: 20, … } }
   processLandIncome() {
     let totalIncome = 0;
     const foodProduced = {};
     const grid = this.scene.grid;
+    // Windmühle: mehr Ertrag auf Feldern und Heuwiesen
+    const yieldMult = 1 + (this.scene.projectSystem ? this.scene.projectSystem.fieldBonus() : 0);
 
     for (let r = 0; r < grid.length; r++) {
       for (let c = 0; c < grid[r].length; c++) {
@@ -236,7 +249,8 @@ class EconomySystem {
         if (cfg.income > 0) totalIncome += cfg.income;
 
         if (cfg.produces) {
-          for (const [food, amount] of Object.entries(cfg.produces)) {
+          for (const [food, base] of Object.entries(cfg.produces)) {
+            const amount = Math.round(base * yieldMult);
             G.food[food] = (G.food[food] || 0) + amount;
             foodProduced[food] = (foodProduced[food] || 0) + amount;
           }
@@ -253,7 +267,7 @@ class EconomySystem {
       const foodStr = Object.entries(foodProduced).map(([k, v]) => `+${v} ${FOOD_CONFIG[k]?.emoji || ''}`).join(' ');
       this.scene.showToast(`🌾 Ernte: ${foodStr}`);
     }
-    return totalIncome;
+    return { income: totalIncome, food: foodProduced };
   }
 
   // ─── Farmhaus ausbauen ───

@@ -27,6 +27,10 @@ function resetGameState() {
   G.availableOrders = [];
   G.activeOrder = null;
   G.completedOrders = 0;
+  G.stats = defaultStats();
+  G.goals = null;
+  G.projects = defaultProjects();
+  G.trophies = defaultTrophies();
 }
 
 function emptyCell(type, landType) {

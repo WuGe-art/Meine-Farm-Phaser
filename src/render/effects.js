@@ -23,7 +23,7 @@ function playSound(name) {
 const TOAST_SOUNDS = [
   ['💸', 'error'], ['⚠️', 'error'], ['❌', 'error'], ['🔒', 'error'],
   ['🍼', 'born'], ['🌿', 'feed'], ['💕', 'love'], ['💾', 'save'],
-  ['🏗️', 'build'], ['🛒', 'spend'], ['🗺️', 'spend'],
+  ['🏗️', 'build'], ['🛒', 'spend'], ['🗺️', 'spend'], ['🎯', 'born'], ['✨', 'born'],
 ];
 function playToastSound(message) {
   const hit = TOAST_SOUNDS.find(([prefix]) => message.startsWith(prefix));

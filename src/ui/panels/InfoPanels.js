@@ -25,7 +25,7 @@ function openInfoPanel(farm, { name, title, stroke, width = 340, lines, buttons 
   }
 
   if (buttons.length) {
-    const gap = 150;
+    const gap = Math.min(150, (width - 40) / buttons.length);
     const startX = width / 2 - (buttons.length - 1) * gap / 2;
     buttons.forEach((b, i) => {
       panel.button(startX + i * gap, y + 10, b.label, {
@@ -126,31 +126,122 @@ function openRidingPlacePanel(farm, row, col) {
   }
 
   return openInfoPanel(farm, {
-    name: 'info', title: `${config.emoji} ${config.name}`, stroke: UI.color.orange,
-    lines, buttons: [moveButton(farm, row, col)],
+    name: 'info', width: 400, title: `${config.emoji} ${config.name}`, stroke: UI.color.orange,
+    lines, buttons: [
+      { label: '🏆 Turnier', bg: UI.css.orange, onClick: () => openTournamentPanel(farm) },
+      moveButton(farm, row, col),
+    ],
+  });
+}
+
+/* ─── Käserei, Bäckerei, Spinnerei ─── */
+
+function openProcessingPanel(farm, row, col) {
+  const building = farm.grid[row][col].building;
+  const config = BUILDING_CONFIG[building.key];
+  const sys = farm.processingSystem;
+  const recipe = PROCESSING_CONFIG[building.key];
+
+  const lines = [{ text: sys.describeRecipe(building.key), size: 13, bold: true, color: UI.css.text }];
+  if (building.constructing) {
+    lines.push({ text: `🏗️ Im Bau: noch ${building.buildDaysLeft} Tage`, color: UI.css.orange });
+  } else if (building.paused) {
+    lines.push({ text: '⏸️ Pausiert: die Zutaten bleiben im Lager', color: UI.css.orange });
+  } else {
+    const today = Math.min(recipe.perDay, sys.possibleBatches(recipe));
+    lines.push({ text: today > 0 ? `Morgen früh entstehen ${today} ${PRODUCT_CONFIG[recipe.product].emoji}` : 'Im Lager fehlen Zutaten', color: today > 0 ? UI.css.green : UI.css.muted });
+  }
+  lines.push({ text: `1 ${PRODUCT_CONFIG[recipe.product].name} bringt ${PRODUCT_CONFIG[recipe.product].sellPrice}€`, size: 12, color: UI.css.muted });
+
+  const buttons = [];
+  if (!building.constructing) {
+    buttons.push({
+      label: building.paused ? '▶️ Weiter' : '⏸️ Pause', bg: UI.css.orange,
+      onClick: () => { sys.togglePause(building); farm.renderAllTiles(); openProcessingPanel(farm, row, col); },
+    });
+  }
+  buttons.push(moveButton(farm, row, col));
+  return openInfoPanel(farm, { name: 'info', width: 400, title: `${config.emoji} ${config.name}`, lines, buttons });
+}
+
+/* ─── Bauprojekte ─── */
+
+function openProjectPanel(farm, row, col) {
+  const key = BUILDING_CONFIG[farm.grid[row][col].building.key].project;
+  const cfg = PROJECT_CONFIG[key];
+  const sys = farm.projectSystem;
+  const state = sys.state(key);
+  const current = sys.current(key);
+  const next = cfg.levels[state.level + 1];
+
+  let nextLine;
+  if (state.building) nextLine = { text: `🏗️ Ausbau läuft: noch ${state.buildDaysLeft} Tage`, color: UI.css.orange };
+  else if (next) nextLine = { text: `Nächste Stufe: ${next.name} (${formatNumber(next.cost)}€)` };
+  else nextLine = { text: '✨ Höchste Stufe erreicht' };
+
+  const buttons = [];
+  if (next && !state.building) {
+    buttons.push({ label: '⬆️ Ausbauen', bg: UI.css.orange, onClick: () => farm.scene.launch('ShopScene', { tab: 'projects' }) });
+  }
+  buttons.push(moveButton(farm, row, col));
+  return openInfoPanel(farm, {
+    name: 'info', width: 420, title: `${cfg.emoji} ${current ? current.name : cfg.name}`,
+    lines: [
+      { text: `Stufe ${state.level} von ${cfg.levels.length - 1}`, size: 12, color: UI.css.muted },
+      { text: current ? cfg.describe(current) : 'Noch nicht gebaut', size: 13, bold: true, color: UI.css.green },
+      nextLine,
+    ],
+    buttons,
   });
 }
 
 /* ─── Auswahl: auf welchen Reitplatz? ─── */
 
+// Je Platz zwei Möglichkeiten: nur heute, oder ab jetzt jeden Tag.
 function openRidingChoicePanel(farm, animal, onDone) {
-  const places = farm.ridingSystem.getFreePlaces();
-  const send = (place) => {
-    farm.ridingSystem.send(animal, place.building);
-    if (onDone) onDone();
-  };
-  if (places.length === 0) return null;
-  if (places.length === 1) { send(places[0]); return null; }
-
   const ui = farm.ui();
-  const width = 320, height = 70 + places.length * 42 + 30;
-  const panel = new UIPanel(ui, { name: 'ridingChoice', width, height, title: `🏇 Wohin mit ${animal.name}?`, stroke: UI.color.orange, dim: 0.4 });
-  places.forEach((place, i) => {
-    panel.button(width / 2, 62 + i * 42, `${place.config.emoji} ${place.config.name} (+${place.config.incomePerHorse}€/Tag, ${place.freeSlots} frei)`, {
-      bg: UI.css.orange, padX: 12, padY: 6, origin: [0.5, 0.5],
-      onClick: () => { panel.close(); send(place); },
-    });
+  if (!ui) return null;
+  const riding = farm.ridingSystem;
+  const places = riding.getFreePlaces();
+  const done = () => { farm.updateHUD(); if (onDone) onDone(); };
+
+  const rows = places.length + (animal.ridingPlan ? 1 : 0);
+  const width = 440, height = 96 + Math.max(1, rows) * 44 + 30;
+  const panel = new UIPanel(ui, { name: 'ridingChoice', width, height, title: `🏇 Reitstunde für ${animal.name}`, stroke: UI.color.orange, dim: 0.4 });
+  panel.text(width / 2, 46, `Können ${Math.floor(animal.skill || 0)} von ${HORSE_SKILL_MAX} · Reitstunden bringen Geld und Training`, {
+    size: 11, color: UI.css.muted, origin: [0.5, 0.5],
   });
+
+  let y = 66;
+  if (places.length === 0 && !animal.ridingPlan) {
+    panel.text(width / 2, y + 14, 'Heute ist kein Platz mehr frei.', { size: 13, italic: true, color: UI.css.muted, origin: [0.5, 0.5] });
+  }
+  for (const place of places) {
+    const planned = animal.ridingPlan === place.building.id;
+    panel.text(16, y + 2, `${place.config.emoji} ${place.config.name}`, { size: 13, bold: true });
+    panel.text(16, y + 19, `+${place.config.incomePerHorse}€, Können +${place.config.training} · ${place.freeSlots} frei`, { size: 10, color: UI.css.soft });
+    panel.button(width - 150, y + 4, 'Heute', {
+      bg: UI.css.orange, size: 12, padX: 10, padY: 5, origin: [1, 0], enabled: !animal._ridingToday,
+      onClick: () => { panel.close(); riding.send(animal, place.building); done(); },
+    });
+    panel.button(width - 16, y + 4, planned ? '✔ Jeden Tag' : 'Jeden Tag', {
+      bg: UI.css.green, size: 12, padX: 10, padY: 5, origin: [1, 0],
+      onClick: () => {
+        panel.close();
+        riding.setPlan(animal, place.building);
+        farm.showToast(`🔁 ${animal.name} geht jetzt jeden Tag auf den ${place.config.name}`);
+        done();
+      },
+    });
+    y += 44;
+  }
+  if (animal.ridingPlan) {
+    panel.button(width / 2, y + 16, '⏹️ Nicht mehr jeden Tag', {
+      bg: '#eeeeee', color: UI.css.text, size: 12, padX: 12, padY: 6, origin: [0.5, 0.5],
+      onClick: () => { panel.close(); riding.setPlan(animal, null); farm.showToast(`${animal.name} hat wieder frei`); done(); },
+    });
+  }
+
   panel.button(width / 2, height - 20, '❌ Abbrechen', {
     bg: null, color: UI.css.red, size: 13, bold: false, origin: [0.5, 0.5], onClick: () => panel.close(),
   });

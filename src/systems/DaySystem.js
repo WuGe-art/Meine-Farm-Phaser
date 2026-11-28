@@ -13,13 +13,15 @@ class DaySystem {
   }
 
   // Rechnet einen Tag weiter. Rückgabe: Bericht über den Tag
-  //   { day, weather, moneyBefore, moneyAfter,
-  //     income: { riding, hofladen, shop, cafe, research, land, penguins },
-  //     produced: { ei: 12, … }, births: [{name,type}], deaths: [{name,type}],
-  //     finished: ['Scheune', …] }
+  //   { day, weather, moneyBefore, moneyAfter, levelBefore, levelAfter,
+  //     income: { riding, hofladen, shop, cafe, research, land, projects, penguins },
+  //     produced: { ei: 12, … }, processed: { kaese: 3, … }, harvest: { getreide: 20, … },
+  //     births: [{name,type,coat,rarity}], deaths: [{name,type}], finished: ['Scheune', …],
+  //     ridersSent, tournamentToday }
   advanceDay() {
     const s = this.scene;
     const moneyBefore = G.money;
+    const levelBefore = G.level;
     G.day++;
 
     // Wetter
@@ -34,24 +36,30 @@ class DaySystem {
     // Forschung
     s.researchSystem.processDaily();
 
-    // Einnahmen: Reitstunden, Läden, Café, Forschung, Land
-    const income = {
-      riding: s.economySystem.processRidingIncome(),
-      hofladen: s.economySystem.processHofladen(),
-      shop: s.economySystem.processShop(),
-      cafe: s.economySystem.processCafe(),
-      research: s.economySystem.processResearchIncome(),
-      land: s.economySystem.processLandIncome(),
-      penguins: animals.penguinIncome,
-    };
+    // Reitstunden von gestern abrechnen, dann die fest zugeteilten Pferde
+    // für heute auf ihre Plätze schicken
+    const riding = s.economySystem.processRidingIncome();
+    const ridersSent = s.ridingSystem.applyPlans();
+
+    // Käserei, Bäckerei, Spinnerei — vor den Läden, damit die frische Ware
+    // gleich verkauft werden kann
+    const processed = s.processingSystem.processDaily();
+
+    // Einnahmen: Läden, Café, Forschung, Land, Projekte
+    const hofladen = s.economySystem.processHofladen();
+    const shop = s.economySystem.processShop();
+    const cafe = s.economySystem.processCafe();
+    const research = s.economySystem.processResearchIncome();
+    const land = s.economySystem.processLandIncome();
+    const projects = s.projectSystem.processDaily();
 
     // Aufträge nachfüllen
     s.orderSystem.generateOrders();
 
-    // Ausbau von Farmhaus und Läden
+    // Ausbau von Farmhaus, Läden und Projekten
     s.economySystem.processUpgradeConstruction();
 
-    // Läden, deren Ausbau fertig ist, auf den Hof stellen
+    // Läden und Projekte, deren Ausbau fertig ist, auf den Hof stellen
     s.buildingSystem.syncServiceBuildings();
 
     this.lastReport = {
@@ -59,11 +67,17 @@ class DaySystem {
       weather: G.weather,
       moneyBefore,
       moneyAfter: G.money,
-      income,
+      levelBefore,
+      levelAfter: G.level,
+      income: { riding, hofladen, shop, cafe, research, land: land.income, projects, penguins: animals.penguinIncome },
       produced: animals.produced,
+      processed,
+      harvest: land.food,
       births: animals.births,
       deaths: animals.deaths,
       finished: animals.finished,
+      ridersSent,
+      tournamentToday: s.tournamentSystem.isTournamentDay(),
     };
     return this.lastReport;
   }

@@ -25,7 +25,7 @@ class BuildingSystem {
   buyBuilding(key, row, col) {
     const config = BUILDING_CONFIG[key];
     const cell = this.scene.grid[row]?.[col];
-    if (!config || !cell || config.isService || config.isResearch || key === 'farmhouse') return false;
+    if (!config || !cell || config.isService || config.isResearch || config.isProject || key === 'farmhouse') return false;
     if (cell.type !== 'empty') {
       this.scene.showToast('❌ Feld ist belegt!');
       return false;
@@ -149,8 +149,7 @@ class BuildingSystem {
   syncServiceBuildings({ silent = false } = {}) {
     let changed = false;
     for (const [buildingKey, config] of Object.entries(BUILDING_CONFIG)) {
-      if (!config.isService) continue;
-      const state = G[config.service];
+      const state = config.isService ? G[config.service] : config.isProject ? G.projects[config.project] : null;
       if (!state) continue;
       const cells = this.findBuildingCells(buildingKey);
 
@@ -162,7 +161,8 @@ class BuildingSystem {
         }
       }
 
-      if (cells.length > 0 && state.level === 0 && !state.building) {
+      // Nur Läden: früher als Gebäude gekauft → zählt als Stufe 1
+      if (config.isService && cells.length > 0 && state.level === 0 && !state.building) {
         state.level = 1;
         changed = true;
       }
@@ -363,7 +363,7 @@ class BuildingSystem {
     if (cell.building.animals && cell.building.animals.length > 0) return false;
 
     const config = BUILDING_CONFIG[cell.building.key];
-    if (!config || config.isService || config.isResearch) return false;
+    if (!config || config.isService || config.isResearch || config.isProject) return false;
     const refund = Math.round(config.price * 0.5);
 
     cell.type = 'empty';

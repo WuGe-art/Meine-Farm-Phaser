@@ -18,6 +18,8 @@ function openBuildingPanel(farm, row, col) {
   else if (config.isRiding) openRidingPlacePanel(farm, row, col);
   else if (config.isResearch) openResearchPanel(farm, row, col);
   else if (config.isService) openServicePanel(farm, row, col);
+  else if (config.isProject) openProjectPanel(farm, row, col);
+  else if (config.isProcessing) openProcessingPanel(farm, row, col);
   else openStallPanel(farm, row, col);
 }
 
@@ -75,7 +77,7 @@ function openStallPanel(farm, row, col) {
     y += 2;
 
     // Zeile 1: Name, Geschlecht, umbenennen
-    panel.image(6, y - 5, animalTextureKey(animal.type, animal.gender), 26);
+    panel.image(6, y - 5, animalTextureKey(animal.type, animal.gender, animal.coat), 26);
     const nameText = panel.text(34, y, animal.name, { size: 13, bold: true });
     panel.text(34 + nameText.width + 5, y, animal.gender === 'f' ? '♀' : '♂', {
       size: 13, bold: true, color: animal.gender === 'f' ? '#E91E63' : '#1565C0',
@@ -93,14 +95,17 @@ function openStallPanel(farm, row, col) {
 
     // Altersstufe
     const daysLeft = sys.getDaysToNextStage(animal);
-    const stageText = {
-      baby: `🍼 Baby (${daysLeft}T → Jung)`,
-      young: `🐥 Jung (${daysLeft}T → Erwachsen)`,
+    const coat = getCoat(animal.type, animal.coat);
+    const details = [{
+      baby: `🍼 Baby (${daysLeft}T)`,
+      young: `🐥 Jung (${daysLeft}T)`,
       adult: '✅ Erwachsen',
       senior: '👴 Senior',
       old: '⚠️ Alt',
-    }[stage];
-    panel.text(34, y + 16, stageText, { size: 10, color: UI.css.muted });
+    }[stage]];
+    details.push(`${coat.name} ${COAT_RARITY[coat.rarity].stars}`.trim());
+    if (animal.type === 'pferd') details.push(`🏇 ${Math.floor(animal.skill || 0)}`);
+    panel.text(34, y + 16, details.join(' · '), { size: 10, color: coat.rarity >= 2 ? '#b8860b' : UI.css.muted, bold: coat.rarity >= 2 });
 
     y += compact ? 24 : 30;
 
@@ -112,12 +117,12 @@ function openStallPanel(farm, row, col) {
     });
     if (animal.hunger < 20) panel.text(barX + barW + 35, y - 1, '⚠️', { size: 10 });
 
-    if (farm.ridingSystem.isRidingHorse(animal) && ridingPlaces.length > 0) {
-      const btn = panel.button(pw - 85, y - 2, '🏇', {
-        bg: animal._ridingToday ? '#f5f5f5' : '#FFF3E0', size: 14, padX: 3, padY: 1,
-        onClick: animal._ridingToday ? undefined : () => openRidingChoicePanel(farm, animal, reopen),
+    // Reitstunde: grün = geht jeden Tag, blass = heute schon unterwegs
+    if (farm.ridingSystem.isRidingHorse(animal) && (ridingPlaces.length > 0 || animal.ridingPlan)) {
+      panel.button(pw - 85, y - 2, '🏇', {
+        bg: animal.ridingPlan ? '#c8f7c5' : animal._ridingToday ? '#f5f5f5' : '#FFF3E0', size: 14, padX: 3, padY: 1,
+        onClick: () => openRidingChoicePanel(farm, animal, reopen),
       });
-      if (animal._ridingToday) btn.setAlpha(0.5);
     }
 
     panel.button(pw - 60, y - 2, '🌿', {

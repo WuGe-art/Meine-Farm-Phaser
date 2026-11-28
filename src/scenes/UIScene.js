@@ -22,6 +22,7 @@ class UIScene extends Phaser.Scene {
     this.panels = [];
     this.toasts = new UIToasts(this);
     this.weatherFx = new WeatherFx(this);
+    this.goalChips = new GoalChips(this, this.farmScene);
 
     // ─── OBERE STATUSLEISTE ───
     const topBarH = 60;
@@ -155,7 +156,11 @@ class UIScene extends Phaser.Scene {
     // ─── KEYBOARD SHORTCUTS (nur Desktop) ───
     if (this.input.keyboard) {
       const whenFree = fn => () => { if (!this.hasModalPanel()) { fn(); this.updateAll(); } };
-      this.input.keyboard.on('keydown-SPACE', whenFree(() => this.farmScene.nextDay()));
+      this.input.keyboard.on('keydown-SPACE', () => {
+        // Leertaste: erst den Tagesbericht schließen, sonst nächster Tag
+        if (this.closePanel('report')) return;
+        whenFree(() => this.farmScene.nextDay())();
+      });
       this.input.keyboard.on('keydown-F', whenFree(() => this.farmScene.animalSystem.feedAll()));
       this.input.keyboard.on('keydown-B', whenFree(() => this.farmScene.animalSystem.breedAll()));
       this.input.keyboard.on('keydown-S', whenFree(() => this.farmScene.manualSave()));
@@ -291,6 +296,7 @@ class UIScene extends Phaser.Scene {
     this.resourceText.setText(prods ? `${food}   │   ${prods}` : food);
 
     this.layoutTopBar();
+    this.goalChips.refresh();
   }
 
   // Texte der Kopfzeile nebeneinander anordnen. Wird der Platz knapp

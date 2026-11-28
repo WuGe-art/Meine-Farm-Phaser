@@ -6,7 +6,7 @@
   <style>
     body { margin: 0; padding: 16px; font-family: Arial, sans-serif; background: #7bc67e; }
     h1 { font-size: 18px; margin: 0 0 12px; color: #1f3d22; }
-    .grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 10px; }
+    .grid { display: grid; grid-template-columns: repeat(10, 1fr); gap: 6px; }
     .card { background: #ffffffcc; border-radius: 10px; padding: 6px; text-align: center; font-size: 13px; }
     .card svg { width: 100%; height: auto; display: block; }
     .small { display: flex; gap: 4px; align-items: flex-end; justify-content: center; height: 44px; }
@@ -15,19 +15,23 @@
   </style>
 </head>
 <body>
-  <h1>Tier-Zeichnungen (groß, und darunter in Spielgröße: erwachsen und Baby)</h1>
+  <h1>Tier-Zeichnungen in allen Fellfarben (★ besonders, ★★ selten, ★★★ legendär)</h1>
   <div class="grid" id="animals"></div>
+  <script src="../src/config/animals.js"></script>
+  <script src="../src/config/buildings.js"></script>
+  <script src="../src/config/constants.js"></script>
+  <script src="../src/config/levels.js"></script>
+  <script src="../src/config/content.js"></script>
   <script src="../src/render/animalArt.js"></script>
   <script>
-    const names = { huhn: 'Henne', hund: 'Hund', kaninchen: 'Kaninchen', schwein: 'Schwein', kuh: 'Kuh', esel: 'Esel',
-      schaf: 'Schaf', pferd: 'Pferd', ziege: 'Ziege', lama: 'Lama', katze: 'Katze', alpaka: 'Alpaka', pinguin: 'Pinguin' };
     const root = document.getElementById('animals');
     for (const t of animalTextureList()) {
-      const svg = animalSvg(t.type, t.gender, 256);
+      const svg = animalSvg(t.type, t.gender, t.coat, 256);
+      const coat = getCoat(t.type, t.coat);
       const card = document.createElement('div');
       card.className = 'card';
       card.innerHTML = svg + `<div class="small">${svg}${svg.replace('<svg ', '<svg class="baby" ')}</div>` +
-        (t.gender === 'm' ? 'Hahn' : names[t.type]);
+        `${t.gender === 'm' ? 'Hahn' : ANIMAL_CONFIG[t.type].name}: ${coat.name} ${COAT_RARITY[coat.rarity].stars}`;
       root.appendChild(card);
     }
   </script>

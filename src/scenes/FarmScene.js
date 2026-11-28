@@ -30,6 +30,7 @@ class FarmScene extends Phaser.Scene {
     this.grid = [];
     this._seasonDecor = [];
     this._dayTransitioning = false;
+    this._captured = null;       // gesammelte Meldungen, solange ein Tag berechnet wird
     this._pendingToasts = [];
     this._lastHeartCheck = 0;
     // Eingabe
@@ -51,6 +52,10 @@ class FarmScene extends Phaser.Scene {
     this.orderSystem = new OrderSystem(this);
     this.researchSystem = new ResearchSystem(this);
     this.ridingSystem = new RidingSystem(this);
+    this.processingSystem = new ProcessingSystem(this);
+    this.projectSystem = new ProjectSystem(this);
+    this.tournamentSystem = new TournamentSystem(this);
+    this.goalSystem = new GoalSystem(this);
     this.gridRenderer = new GridRenderer(this);
 
     const isLoaded = !(data && data.newGame) && !!G._savedGrid;
@@ -72,6 +77,10 @@ class FarmScene extends Phaser.Scene {
 
     this.orderSystem.generateOrders();
 
+    // Ziele anlegen. Auf einer Farm, die es schon länger gibt, gelten
+    // bereits erreichte Ziele als erledigt.
+    const goalsAreNew = this.goalSystem.init();
+
     this.gridRenderer.createGrid();
     this.setupCamera();
     this.setupInput();
@@ -84,6 +93,7 @@ class FarmScene extends Phaser.Scene {
 
     if (isLoaded) {
       this.showToast('💾 Spiel geladen!');
+      if (goalsAreNew) this.showToast('🎯 Neu: Ziele! Schau links oben.');
       // Läden, die es bisher nur im Menü gab, auf den Hof stellen
       this.buildingSystem.syncServiceBuildings();
     } else {
@@ -105,6 +115,8 @@ class FarmScene extends Phaser.Scene {
   }
 
   showToast(message) {
+    // Während der Tag berechnet wird, sammeln wir die Meldungen für den Tagesbericht
+    if (this._captured) { this._captured.push(message); return; }
     const ui = this.ui();
     if (ui) {
       ui.toasts.show(message);
@@ -142,16 +154,23 @@ class FarmScene extends Phaser.Scene {
     closeStallPanel(this);
 
     playDayTransition(this, () => {
-      // Spielregeln für den neuen Tag (ohne Anzeige)
-      this.daySystem.advanceDay();
+      // Spielregeln für den neuen Tag (ohne Anzeige). Meldungen sammeln.
+      this._captured = [];
+      const report = this.daySystem.advanceDay();
 
       // Jahreszeit sichtbar machen
       this.weatherSystem.applySeasonVisuals();
+      const notes = this._captured;
+      this._captured = null;
 
       SaveManager.autoSave(this.grid);
       this.renderAllTiles();
       this.updateHUD();
       this._dayTransitioning = false;
+
+      // Morgens ein Bericht — oder, wenn abgeschaltet, die Meldungen wie früher
+      if (DayReportSetting.isOn()) openDayReport(this, report, notes);
+      else notes.forEach(m => this.showToast(m));
     });
   }
 

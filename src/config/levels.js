@@ -52,7 +52,7 @@ const RESEARCH_CONFIG = {
   tierarzt:         { name:'Tierarzt-Station',   emoji:'🏥', cost:1000, days:4, desc:'Tiere leben 20% länger' },
   auto_fuetterung:  { name:'Auto-Fütterung',     emoji:'⚙️', cost:1200, days:4, desc:'Tiere werden 20% langsamer hungrig' },
   marketing:        { name:'Marketing-Kurs',     emoji:'📢', cost:700,  days:2, desc:'Hofladen verkauft 50% mehr pro Tag' },
-  genetik:          { name:'Genetik-Wissen',     emoji:'🧬', cost:1500, days:5, desc:'25% Chance auf Zwillinge' },
+  genetik:          { name:'Genetik-Wissen',     emoji:'🧬', cost:1500, days:5, desc:'25% Zwillinge, seltene Farben doppelt so oft' },
 };
 
 // Wirkung der Forschungen — eine Stelle für alle Zahlen
@@ -64,6 +64,7 @@ const RESEARCH_EFFECTS = {
   hungerPerDay: 12,       // auto_fuetterung (sonst HUNGER_PER_DAY)
   hofladenCapMult: 1.5,   // marketing
   twinChance: 0.25,       // genetik
+  rareCoatMult: 2,        // genetik: seltene Fellfarben doppelt so oft
 };
 const HUNGER_PER_DAY = 15;
 

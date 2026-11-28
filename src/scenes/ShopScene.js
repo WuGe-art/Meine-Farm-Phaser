@@ -17,7 +17,7 @@ class ShopScene extends Phaser.Scene {
     this.overlay = this.add.rectangle(w / 2, h / 2, w, h, 0x000000, 0.6).setInteractive();
 
     // Panel
-    const pw = 500, ph = 500;
+    const pw = 600, ph = 500;
     this.panel = this.add.rectangle(w / 2, h / 2, pw, ph, 0xffffff, 0.95)
       .setStrokeStyle(3, 0x24a56a);
 
@@ -36,11 +36,12 @@ class ShopScene extends Phaser.Scene {
       { key: 'orders', label: '📋 Aufträge' },
       { key: 'research', label: '🔬 Forschung' },
       { key: 'upgrades', label: '⬆️ Upgrades' },
+      { key: 'projects', label: '🏛️ Projekte' },
     ];
 
     const tabY = h / 2 - ph / 2 + 15;
     tabs.forEach((t, i) => {
-      const btn = this.add.text(w / 2 - pw / 2 + 20 + i * 115, tabY, t.label, {
+      const btn = this.add.text(w / 2 - pw / 2 + 20 + i * 108, tabY, t.label, {
         font: `${tab === t.key ? 'bold ' : ''}12px Arial`,
         color: tab === t.key ? '#24a56a' : '#666',
         backgroundColor: tab === t.key ? '#e8f5e9' : '#f5f5f5',
@@ -61,6 +62,7 @@ class ShopScene extends Phaser.Scene {
       case 'orders': this.renderOrders(contentX, contentY, contentW); break;
       case 'research': this.renderResearch(contentX, contentY, contentW); break;
       case 'upgrades': this.renderUpgrades(contentX, contentY, contentW); break;
+      case 'projects': this.renderProjects(contentX, contentY, contentW); break;
     }
   }
 
@@ -115,9 +117,70 @@ class ShopScene extends Phaser.Scene {
     const fh = FARMHOUSE_LEVELS[G.farmhouse.level];
     text += `🏠 ${fh.name} (XP +${Math.round(fh.xpBonus * 100)}%)\n`;
 
-    this.add.text(x, y, text, {
+    // Projekte, Schleifen, Statistik
+    for (const [key, cfg] of Object.entries(PROJECT_CONFIG)) {
+      const level = G.projects[key]?.level || 0;
+      if (level > 0) text += `${cfg.emoji} ${cfg.levels[level].name}: ${cfg.describe(cfg.levels[level])}\n`;
+    }
+    const ribbons = Object.values(G.trophies).reduce((sum, t) => sum + t[0] + t[1] + t[2], 0);
+    if (ribbons > 0) text += `🎀 ${ribbons} Turnier-Schleifen, davon ${Object.values(G.trophies).reduce((sum, t) => sum + t[0], 0)} Siege\n`;
+    text += `💰 Insgesamt verdient: ${formatNumber(G.stats.earned)}€  |  🍼 ${G.stats.babies} Babys gezüchtet\n`;
+
+    const body = this.add.text(x, y, text, {
       font: '13px Arial', color: '#333', lineSpacing: 4, wordWrap: { width: w }
     });
+
+    // Tagesbericht an/aus
+    const on = DayReportSetting.isOn();
+    const toggle = this.add.text(x, body.y + body.height + 10, `📰 Tagesbericht am Morgen: ${on ? 'an' : 'aus'}`, {
+      font: 'bold 12px Arial', color: '#fff', backgroundColor: on ? '#24a56a' : '#999999', padding: { x: 10, y: 5 }
+    }).setInteractive({ useHandCursor: true });
+    toggle.on('pointerdown', () => {
+      DayReportSetting.set(!on);
+      this.scene.restart({ tab: 'overview' });
+    });
+  }
+
+  renderProjects(x, y, w) {
+    let yPos = y;
+    const sys = this.farmScene.projectSystem;
+    this.add.text(x, yPos, 'Große Bauprojekte: teuer, aber jede Stufe bringt dauerhaft etwas.', { font: '12px Arial', color: '#666' });
+    yPos += 26;
+
+    for (const [key, cfg] of Object.entries(PROJECT_CONFIG)) {
+      const st = sys.state(key);
+      const current = sys.current(key);
+      const next = cfg.levels[st.level + 1];
+      const status = current ? `${current.name} — ${cfg.describe(current)}` : 'Noch nicht gebaut';
+      this.add.text(x, yPos, `${cfg.emoji} ${cfg.name}: ${status}`, { font: 'bold 13px Arial', color: '#333', wordWrap: { width: w } });
+      yPos += 18;
+
+      if (st.building) {
+        this.add.text(x + 10, yPos, `🏗️ Bau läuft: noch ${st.buildDaysLeft} Tage`, { font: '12px Arial', color: '#FF6B35' });
+      } else if (!sys.isUnlocked(key)) {
+        this.add.text(x + 10, yPos, `🔒 Wird bei Level ${cfg.minLevel} freigeschaltet (du bist Level ${G.level})`, { font: '11px Arial', color: '#999' });
+      } else if (next) {
+        const reqs = sys.getRequirements(key);
+        const canBuild = reqs.every(r => r.ok);
+        this.add.text(x + 10, yPos, `Nächste Stufe: ${next.name} · ${cfg.describe(next)}`, { font: '11px Arial', color: '#666' });
+        yPos += 16;
+        const reqLines = reqs.map(r => (r.ok ? `✅ ${r.text}` : `❌ ${r.text} ${r.hint}`));
+        reqLines.push(`⏱ ${next.buildDays} Tage Bauzeit`);
+        this.add.text(x + 10, yPos, reqLines.join('  ·  '), { font: '10px Arial', color: canBuild ? '#24a56a' : '#CC6600' });
+        yPos += 16;
+        const btn = this.add.text(x + 10, yPos, current ? '⬆️ Ausbauen' : '⬆️ Bauen', {
+          font: 'bold 12px Arial', color: '#fff',
+          backgroundColor: canBuild ? '#24a56a' : '#aaa',
+          padding: { x: 10, y: 4 }
+        }).setInteractive({ useHandCursor: true });
+        btn.on('pointerdown', () => {
+          if (sys.startUpgrade(key)) this.scene.restart({ tab: 'projects' });
+        });
+      } else {
+        this.add.text(x + 10, yPos, '✅ Höchste Stufe erreicht', { font: '12px Arial', color: '#24a56a' });
+      }
+      yPos += 32;
+    }
   }
 
   renderOrders(x, y, w) {

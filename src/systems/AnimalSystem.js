@@ -8,7 +8,8 @@ class AnimalSystem {
   }
 
   // ─── Tier erstellen ───
-  createAnimal(type, gender, age) {
+  // coat: Fellfarbe (ohne Angabe: eine gewöhnliche Farbe, wie beim Kauf)
+  createAnimal(type, gender, age, coat) {
     const cfg = ANIMAL_CONFIG[type];
     const names = ANIMAL_NAMES[type];
     const pool = gender === 'f' ? names.f : names.m;
@@ -39,7 +40,33 @@ class AnimalSystem {
       pregnant: false,
       pregDays: 0,
       buildingId: null,
+      coat: coat || this.randomCommonCoat(type),
+      skill: 0,          // Können im Reiten (nur bei Pferden wichtig)
+      ribbons: 0,        // gewonnene Turnier-Schleifen
+      ridingPlan: null,  // Reitplatz, auf den das Pferd jeden Tag geht
     };
+  }
+
+  // ─── Fellfarben ───
+  randomCommonCoat(type) {
+    const common = coatsOfRarity(type, 1);
+    return common.length ? common[randInt(0, common.length - 1)] : getCoat(type).key;
+  }
+
+  // Farbe eines Babys: die von Mutter oder Vater. Mit kleiner Chance wird
+  // sie eine Stufe seltener (Genetik-Forschung verdoppelt die Chance).
+  inheritCoat(type, motherCoat, fatherCoat) {
+    const fromFather = fatherCoat && Math.random() < 0.5;
+    const base = getCoat(type, fromFather ? fatherCoat : motherCoat);
+    let chance = COAT_UPGRADE_CHANCE[base.rarity] || 0;
+    if (hasResearch('genetik')) chance *= RESEARCH_EFFECTS.rareCoatMult;
+    if (Math.random() < chance) {
+      for (let rarity = base.rarity + 1; rarity <= 4; rarity++) {
+        const rarer = coatsOfRarity(type, rarity);
+        if (rarer.length) return rarer[randInt(0, rarer.length - 1)];
+      }
+    }
+    return base.key;
   }
 
   // ─── Lebensdauer & Alters-Stufen ───
@@ -91,7 +118,9 @@ class AnimalSystem {
     const cfg = ANIMAL_CONFIG[animal.type];
     const base = cfg.sellBase || cfg.buyCost || 10;
     const share = SELL_PRICE_BY_STAGE[this.getAgeStage(animal)] ?? 1;
-    return Math.max(1, Math.round(base * share));
+    // Seltene Fellfarben sind mehr wert
+    const rarity = COAT_RARITY[getCoat(animal.type, animal.coat).rarity].sellMult;
+    return Math.max(1, Math.round(base * share * rarity));
   }
 
   sellAnimal(animal) {
@@ -392,16 +421,20 @@ class AnimalSystem {
           a.pregDays = 0;
           // Genetik-Forschung: Chance auf Zwillinge
           const count = hasResearch('genetik') && Math.random() < RESEARCH_EFFECTS.twinChance ? 2 : 1;
+          const father = G.animals.find(m => m.id === a._mateId);
           for (let i = 0; i < count; i++) {
-            babies.push({ type: a.type, motherBuildingId: a.buildingId });
+            babies.push({
+              type: a.type, motherBuildingId: a.buildingId,
+              coat: this.inheritCoat(a.type, a.coat, father ? father.coat : null),
+            });
           }
           G.totalBreeds++;
           delete a._mateId;
         }
       }
     }
-    for (const { type, motherBuildingId } of babies) {
-      const baby = this.createAnimal(type, Math.random() < 0.5 ? 'm' : 'f', 0);
+    for (const { type, motherBuildingId, coat } of babies) {
+      const baby = this.createAnimal(type, Math.random() < 0.5 ? 'm' : 'f', 0, coat);
       baby.hunger = 60;
       G.animals.push(baby);
       // Baby IMMER in den Stall der Mutter (auch bei Überbelegung)
@@ -411,8 +444,15 @@ class AnimalSystem {
           this.assignToBuilding(baby, motherBuilding);
         }
       }
-      summary.births.push({ name: baby.name, type });
-      this.scene.showToast(`🍼 ${baby.name} geboren!`);
+      const coatInfo = getCoat(type, baby.coat);
+      summary.births.push({ name: baby.name, type, coat: baby.coat, rarity: coatInfo.rarity });
+      G.stats.babies++;
+      if (coatInfo.rarity >= 2) {
+        G.stats.specialBorn++;
+        this.scene.showToast(`✨ ${baby.name} geboren — ${coatInfo.name} ${COAT_RARITY[coatInfo.rarity].stars}!`);
+      } else {
+        this.scene.showToast(`🍼 ${baby.name} geboren!`);
+      }
     }
 
     // 6. Baustellen voranschreiten

@@ -1,5 +1,5 @@
 /* ══════════════════════════════════════
-   SaveManager — Speichern & Laden (Format v5)
+   SaveManager — Speichern & Laden (Format v6)
 
    Jede Farm hat einen festen Platz (slot_1 bis slot_3) mit zwei Ständen:
    - 'slot_N'       — von Hand gespeichert (💾)
@@ -14,7 +14,7 @@
 
 const SAVE_PREFIX = 'meineFarm_v3_';
 const SAVE_PREFIX_OLD = 'meineFarm_';
-const SAVE_VERSION = 5;
+const SAVE_VERSION = 6;
 const FARM_SLOTS = ['slot_1', 'slot_2', 'slot_3'];
 const LEGACY_AUTOSAVE = 'autosave';
 const SAVE_SLOTS = [LEGACY_AUTOSAVE, ...FARM_SLOTS, ...FARM_SLOTS.map(s => 'auto_' + s)];
@@ -29,6 +29,24 @@ function defaultProducts() {
   const p = {};
   for (const key of Object.keys(PRODUCT_CONFIG)) p[key] = 0;
   return p;
+}
+
+// Zähler für Ziele und Statistik
+function defaultStats() {
+  return { earned: 0, babies: 0, specialBorn: 0, processed: 0, tournaments: 0, tournamentsWon: 0 };
+}
+
+function defaultProjects() {
+  const p = {};
+  for (const key of Object.keys(PROJECT_CONFIG)) p[key] = defaultUpgradeState(0);
+  return p;
+}
+
+// Schleifen je Liga: [Gold, Silber, Bronze]
+function defaultTrophies() {
+  const t = {};
+  for (const key of Object.keys(TOURNAMENT_LEAGUES)) t[key] = [0, 0, 0];
+  return t;
 }
 
 // Game State — globales Objekt
@@ -52,6 +70,10 @@ const G = {
   availableOrders: [],
   activeOrder: null,
   completedOrders: 0,
+  stats: defaultStats(),
+  goals: null,                    // wird beim Start einer Farm angelegt (GoalSystem.init)
+  projects: defaultProjects(),
+  trophies: defaultTrophies(),
   // Runtime-only (nicht gespeichert)
   _activeSlot: null,
   _farmName: 'Meine Farm',
@@ -118,6 +140,10 @@ class SaveManager {
         availableOrders: (G.availableOrders || []).map(o => ({ ...o })),
         activeOrder: G.activeOrder ? { ...G.activeOrder } : null,
         completedOrders: G.completedOrders || 0,
+        stats: { ...defaultStats(), ...G.stats },
+        goals: G.goals ? { done: [...G.goals.done], tiers: { ...G.goals.tiers } } : null,
+        projects: JSON.parse(JSON.stringify(G.projects || defaultProjects())),
+        trophies: JSON.parse(JSON.stringify(G.trophies || defaultTrophies())),
       },
 
       // Grid — serialisiert
@@ -232,6 +258,13 @@ class SaveManager {
         pregnant: !!a.pregnant,
         pregDays: Math.max(0, Math.floor(num(a.pregDays, 0))),
         buildingId: a.buildingId ?? null,
+        // Fellfarbe: ältere Stände haben keine → eine gewöhnliche Farbe, je Tier fest
+        coat: (ANIMAL_COATS[a.type] || []).some(c => c[0] === a.coat)
+          ? a.coat
+          : (coatsOfRarity(a.type, 1)[id % Math.max(1, coatsOfRarity(a.type, 1).length)] || getCoat(a.type).key),
+        skill: clamp(num(a.skill, 0), 0, HORSE_SKILL_MAX),
+        ribbons: Math.max(0, Math.floor(num(a.ribbons, 0))),
+        ridingPlan: typeof a.ridingPlan === 'string' ? a.ridingPlan : null,
       });
     }
     const maxId = s.animals.reduce((m, a) => Math.max(m, a.id), 0);
@@ -261,6 +294,26 @@ class SaveManager {
     s.availableOrders = (Array.isArray(src.availableOrders) ? src.availableOrders : []).filter(validOrder).map(o => ({ ...o }));
     s.activeOrder = validOrder(src.activeOrder) ? { ...src.activeOrder } : null;
     s.completedOrders = Math.max(0, Math.floor(num(src.completedOrders, 0)));
+
+    // Statistik, Ziele, Projekte, Schleifen (alles neu ab Format v6)
+    s.stats = defaultStats();
+    for (const key of Object.keys(s.stats)) s.stats[key] = Math.max(0, num(src.stats?.[key], 0));
+    s.stats.babies = Math.max(s.stats.babies, s.totalBreeds);   // ältere Stände zählten nur hier
+    s.goals = null;
+    if (src.goals && Array.isArray(src.goals.done)) {
+      s.goals = { done: [...new Set(src.goals.done.filter(id => typeof id === 'string'))], tiers: {} };
+      for (const [key, tier] of Object.entries(src.goals.tiers || {})) s.goals.tiers[key] = Math.max(0, Math.floor(num(tier, 0)));
+    }
+    s.projects = defaultProjects();
+    for (const key of Object.keys(s.projects)) {
+      s.projects[key] = upgrade(src.projects?.[key], 0);
+      s.projects[key].level = clamp(s.projects[key].level, 0, PROJECT_CONFIG[key].levels.length - 1);
+    }
+    s.trophies = defaultTrophies();
+    for (const key of Object.keys(s.trophies)) {
+      const t = src.trophies?.[key];
+      if (Array.isArray(t)) s.trophies[key] = [0, 1, 2].map(i => Math.max(0, Math.floor(num(t[i], 0))));
+    }
 
     // Raster: unbekannte Gebäude entfernen, Gebäude-IDs eindeutig machen
     const grid = SaveManager.migrateGrid(saveData.grid);
@@ -305,6 +358,7 @@ class SaveManager {
           animals: Array.isArray(b.animals) ? [...b.animals] : [],
           constructing: !!b.constructing,
           buildDaysLeft: Math.max(0, Number(b.buildDaysLeft) || 0),
+          paused: !!b.paused,
         };
         if (out.type !== 'farmhouse') out.type = 'building';
       } else if (out.type === 'building') {
@@ -339,6 +393,10 @@ class SaveManager {
     G.availableOrders = s.availableOrders;
     G.activeOrder = s.activeOrder;
     G.completedOrders = s.completedOrders;
+    G.stats = s.stats;
+    G.goals = s.goals;
+    G.projects = s.projects;
+    G.trophies = s.trophies;
 
     // Runtime-Felder aus Save-Metadaten
     G._farmName = data.farmName;
@@ -362,6 +420,7 @@ class SaveManager {
           animals: cell.building.animals ? [...cell.building.animals] : [],
           constructing: cell.building.constructing || false,
           buildDaysLeft: cell.building.buildDaysLeft || 0,
+          paused: !!cell.building.paused,
         } : null,
       };
     }));
