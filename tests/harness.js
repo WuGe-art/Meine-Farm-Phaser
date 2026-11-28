@@ -34,6 +34,8 @@ const RULE_FILES = [
   'src/systems/ProjectSystem.js',
   'src/systems/TournamentSystem.js',
   'src/systems/GoalSystem.js',
+  'src/systems/AlbumSystem.js',
+  'src/systems/RoutineSystem.js',
   'src/systems/DaySystem.js',
 ];
 
@@ -86,6 +88,8 @@ function createScene(game, rows = 8, cols = 12) {
     scene.projectSystem = new ProjectSystem(scene);
     scene.tournamentSystem = new TournamentSystem(scene);
     scene.goalSystem = new GoalSystem(scene);
+    scene.albumSystem = new AlbumSystem(scene);
+    scene.routineSystem = new RoutineSystem(scene);
     scene;
   `);
 }

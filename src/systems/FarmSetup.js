@@ -25,9 +25,11 @@ function resetGameState() {
   G.research = { active: null, completed: [] };
   G.farmhouse = defaultUpgradeState(1);
   G.availableOrders = [];
-  G.activeOrder = null;
+  G.activeOrders = [];
   G.completedOrders = 0;
   G.stats = defaultStats();
+  G.album = [];
+  G.retired = [];
   G.goals = null;
   G.projects = defaultProjects();
   G.trophies = defaultTrophies();

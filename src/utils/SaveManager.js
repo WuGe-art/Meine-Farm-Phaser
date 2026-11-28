@@ -1,5 +1,5 @@
 /* ══════════════════════════════════════
-   SaveManager — Speichern & Laden (Format v6)
+   SaveManager — Speichern & Laden (Format v7)
 
    Jede Farm hat einen festen Platz (slot_1 bis slot_3) mit zwei Ständen:
    - 'slot_N'       — von Hand gespeichert (💾)
@@ -10,11 +10,14 @@
    - 'autosave'     — alter, gemeinsamer Autosave (Format v4). Wird nie
                       gelöscht; neue Autosaves gehen in 'auto_slot_N'.
    - 'trash_slot_N' — letzter überschriebener oder gelöschter Stand
+   - 'days_slot_N'  — der Morgen der letzten HISTORY_DAYS Spieltage
+                      („Frühere Tage" im Menü)
    ══════════════════════════════════════ */
 
 const SAVE_PREFIX = 'meineFarm_v3_';
 const SAVE_PREFIX_OLD = 'meineFarm_';
-const SAVE_VERSION = 6;
+const SAVE_VERSION = 7;
+const HISTORY_DAYS = 5;
 const FARM_SLOTS = ['slot_1', 'slot_2', 'slot_3'];
 const LEGACY_AUTOSAVE = 'autosave';
 const SAVE_SLOTS = [LEGACY_AUTOSAVE, ...FARM_SLOTS, ...FARM_SLOTS.map(s => 'auto_' + s)];
@@ -33,7 +36,7 @@ function defaultProducts() {
 
 // Zähler für Ziele und Statistik
 function defaultStats() {
-  return { earned: 0, babies: 0, specialBorn: 0, processed: 0, tournaments: 0, tournamentsWon: 0 };
+  return { earned: 0, babies: 0, specialBorn: 0, processed: 0, tournaments: 0, tournamentsWon: 0, retired: 0 };
 }
 
 function defaultProjects() {
@@ -68,9 +71,11 @@ const G = {
   research: { active: null, completed: [] },
   farmhouse: defaultUpgradeState(1),
   availableOrders: [],
-  activeOrder: null,
+  activeOrders: [],
   completedOrders: 0,
   stats: defaultStats(),
+  album: [],                      // entdeckte Fellfarben, z. B. 'kuh:braun'
+  retired: [],                    // Tiere auf dem Gnadenhof
   goals: null,                    // wird beim Start einer Farm angelegt (GoalSystem.init)
   projects: defaultProjects(),
   trophies: defaultTrophies(),
@@ -138,9 +143,11 @@ class SaveManager {
         },
         farmhouse: { ...defaultUpgradeState(1), ...G.farmhouse },
         availableOrders: (G.availableOrders || []).map(o => ({ ...o })),
-        activeOrder: G.activeOrder ? { ...G.activeOrder } : null,
+        activeOrders: (G.activeOrders || []).map(o => ({ ...o })),
         completedOrders: G.completedOrders || 0,
         stats: { ...defaultStats(), ...G.stats },
+        album: [...(G.album || [])],
+        retired: (G.retired || []).map(r => ({ ...r })),
         goals: G.goals ? { done: [...G.goals.done], tiers: { ...G.goals.tiers } } : null,
         projects: JSON.parse(JSON.stringify(G.projects || defaultProjects())),
         trophies: JSON.parse(JSON.stringify(G.trophies || defaultTrophies())),
@@ -176,19 +183,65 @@ class SaveManager {
     const data = SaveManager.buildSaveData(slotId, grid, slotName);
     if (SaveManager.writeRaw(slotId, data)) return true;
 
-    // Speicher voll: Papierkorb leeren und noch einmal versuchen
-    for (const s of FARM_SLOTS) {
-      try { localStorage.removeItem(SAVE_PREFIX + 'trash_' + s); } catch (e) { /* ignore */ }
+    // Speicher voll: erst den Papierkorb leeren, dann die früheren Tage,
+    // und jeweils noch einmal versuchen
+    for (const prefix of ['trash_', 'days_']) {
+      for (const s of FARM_SLOTS) {
+        try { localStorage.removeItem(SAVE_PREFIX + prefix + s); } catch (e) { /* ignore */ }
+      }
+      if (SaveManager.writeRaw(slotId, data)) return true;
     }
-    return SaveManager.writeRaw(slotId, data);
+    return false;
   }
 
   // Automatisch speichern: in den Autosave der aktiven Farm.
   // Ohne aktive Farm (alter Autosave geladen, noch kein Platz gewählt)
   // bleibt es beim alten gemeinsamen Autosave.
-  static autoSave(grid) {
+  // snapshot: true (beim Tageswechsel) merkt sich zusätzlich den Morgen
+  // dieses Tages unter „Frühere Tage".
+  static autoSave(grid, { snapshot = false } = {}) {
     const target = G._activeSlot ? SaveManager.autoSlotId(G._activeSlot) : LEGACY_AUTOSAVE;
-    return SaveManager.save(target, grid, '⏰ Autosave');
+    const ok = SaveManager.save(target, grid, '⏰ Autosave');
+    if (ok && snapshot && G._activeSlot) {
+      SaveManager.pushHistory(G._activeSlot, SaveManager.buildSaveData(target, grid, `Tag ${G.day} am Morgen`));
+    }
+    return ok;
+  }
+
+  // ─── Frühere Tage ───
+  // Je Farm der Stand am Morgen der letzten HISTORY_DAYS Spieltage, neuester zuerst.
+  static historyId(slotId) {
+    return 'days_' + slotId;
+  }
+
+  static readHistory(slotId) {
+    const list = SaveManager.readRaw(SaveManager.historyId(slotId));
+    return Array.isArray(list) ? list.filter(e => e && e.state && e.meta) : [];
+  }
+
+  static pushHistory(slotId, data) {
+    if (!FARM_SLOTS.includes(slotId)) return false;
+    // Spätere Tage fallen weg: Wer zu Tag 50 zurückgeht und weiterspielt,
+    // hat danach wieder eine lückenlose Reihe.
+    const list = SaveManager.readHistory(slotId).filter(e => e.state.day < data.state.day);
+    list.unshift(data);
+    list.length = Math.min(list.length, HISTORY_DAYS);
+    // Reicht der Speicher nicht, die ältesten Tage weglassen
+    while (list.length > 0 && !SaveManager.writeRaw(SaveManager.historyId(slotId), list)) list.pop();
+    return list.length > 0;
+  }
+
+  // Für das Menü: [{ day, savedAt, meta }]
+  static getHistory(slotId) {
+    return SaveManager.readHistory(slotId).map(e => ({
+      day: e.state.day,
+      savedAt: e.savedAt,
+      meta: { ...e.meta, levelTitle: getLevelTitleText(e.meta.level) },
+    }));
+  }
+
+  static loadHistoryDay(slotId, day) {
+    return SaveManager.readHistory(slotId).find(e => e.state.day === day) || null;
   }
 
   // ─── Laden ───
@@ -292,7 +345,9 @@ class SaveManager {
 
     const validOrder = o => o && typeof o === 'object' && PRODUCT_CONFIG[o.product] && num(o.amount, 0) > 0;
     s.availableOrders = (Array.isArray(src.availableOrders) ? src.availableOrders : []).filter(validOrder).map(o => ({ ...o }));
-    s.activeOrder = validOrder(src.activeOrder) ? { ...src.activeOrder } : null;
+    // Bis Format v6 gab es nur einen angenommenen Auftrag (activeOrder)
+    s.activeOrders = (Array.isArray(src.activeOrders) ? src.activeOrders : [src.activeOrder])
+      .filter(validOrder).slice(0, MAX_ACTIVE_ORDERS).map(o => ({ ...o }));
     s.completedOrders = Math.max(0, Math.floor(num(src.completedOrders, 0)));
 
     // Statistik, Ziele, Projekte, Schleifen (alles neu ab Format v6)
@@ -314,6 +369,22 @@ class SaveManager {
       const t = src.trophies?.[key];
       if (Array.isArray(t)) s.trophies[key] = [0, 1, 2].map(i => Math.max(0, Math.floor(num(t[i], 0))));
     }
+
+    // Sammelalbum: bekannte Farben, dazu alle Tiere, die gerade auf der Farm leben
+    const album = new Set();
+    for (const key of (Array.isArray(src.album) ? src.album : [])) {
+      const [type, coat] = typeof key === 'string' ? key.split(':') : [];
+      if ((ANIMAL_COATS[type] || []).some(c => c[0] === coat)) album.add(key);
+    }
+    for (const a of s.animals) album.add(`${a.type}:${a.coat}`);
+    s.album = [...album];
+
+    // Gnadenhof
+    s.retired = (Array.isArray(src.retired) ? src.retired : [])
+      .filter(r => r && typeof r === 'object' && ANIMAL_CONFIG[r.type] && typeof r.name === 'string')
+      .slice(-RETIRED_MAX)
+      .map(r => ({ name: r.name.slice(0, 40), type: r.type, coat: getCoat(r.type, r.coat).key, day: Math.max(1, Math.floor(num(r.day, 1))) }));
+    s.stats.retired = Math.max(s.stats.retired, s.retired.length);
 
     // Raster: unbekannte Gebäude entfernen, Gebäude-IDs eindeutig machen
     const grid = SaveManager.migrateGrid(saveData.grid);
@@ -391,9 +462,11 @@ class SaveManager {
     G.research = s.research;
     G.farmhouse = s.farmhouse;
     G.availableOrders = s.availableOrders;
-    G.activeOrder = s.activeOrder;
+    G.activeOrders = s.activeOrders;
     G.completedOrders = s.completedOrders;
     G.stats = s.stats;
+    G.album = s.album;
+    G.retired = s.retired;
     G.goals = s.goals;
     G.projects = s.projects;
     G.trophies = s.trophies;
@@ -530,7 +603,22 @@ class SaveManager {
     try {
       localStorage.removeItem(SAVE_PREFIX + slotId);
       localStorage.removeItem(SAVE_PREFIX + autoId);
+      localStorage.removeItem(SAVE_PREFIX + SaveManager.historyId(slotId));
     } catch (e) { /* ignore */ }
+  }
+
+  // Der neueste Stand eines Platzes als Rohdaten (oder null)
+  static latestRaw(slotId) {
+    const manual = SaveManager.readRaw(slotId);
+    const auto = SaveManager.readRaw(SaveManager.autoSlotId(slotId));
+    if (manual && auto) return SaveManager.isNewer(auto, manual) ? auto : manual;
+    return manual || auto;
+  }
+
+  // Vor dem Zurückgehen zu einem früheren Tag: den heutigen Stand in den Papierkorb
+  static keepInTrash(slotId) {
+    const latest = SaveManager.latestRaw(slotId);
+    return latest ? SaveManager.writeRaw('trash_' + slotId, latest) : false;
   }
 
   static deleteSlot(slotId) {

@@ -56,6 +56,8 @@ class FarmScene extends Phaser.Scene {
     this.projectSystem = new ProjectSystem(this);
     this.tournamentSystem = new TournamentSystem(this);
     this.goalSystem = new GoalSystem(this);
+    this.albumSystem = new AlbumSystem(this);
+    this.routineSystem = new RoutineSystem(this);
     this.gridRenderer = new GridRenderer(this);
 
     const isLoaded = !(data && data.newGame) && !!G._savedGrid;
@@ -65,6 +67,7 @@ class FarmScene extends Phaser.Scene {
       G._savedGrid = null;
       // Altlasten aus älteren Spielständen aufräumen (nur Daten, vor dem Zeichnen)
       this.buildingSystem.repairAnimalHomes();
+      this.albumSystem.syncFromAnimals();
     } else {
       // Neues Spiel
       G._savedGrid = null;
@@ -163,7 +166,8 @@ class FarmScene extends Phaser.Scene {
       const notes = this._captured;
       this._captured = null;
 
-      SaveManager.autoSave(this.grid);
+      // Speichern und den Morgen dieses Tages für „Frühere Tage" merken
+      SaveManager.autoSave(this.grid, { snapshot: true });
       this.renderAllTiles();
       this.updateHUD();
       this._dayTransitioning = false;

@@ -1,5 +1,9 @@
 /* ══════════════════════════════════════
    OrderSystem — Aufträge
+
+   Es liegen immer bis zu drei Aufträge zur Auswahl bereit
+   (G.availableOrders). Bis zu MAX_ACTIVE_ORDERS davon kann man
+   gleichzeitig annehmen (G.activeOrders).
    ══════════════════════════════════════ */
 
 class OrderSystem {
@@ -7,9 +11,16 @@ class OrderSystem {
     this.scene = scene;
   }
 
+  newOrderId() {
+    const used = new Set([...(G.availableOrders || []), ...(G.activeOrders || [])].map(o => o.id));
+    let id = Date.now();
+    while (used.has(id)) id++;
+    return id;
+  }
+
   generateOrders() {
     if (!G.availableOrders) G.availableOrders = [];
-    if (!G.activeOrder) G.activeOrder = null;
+    if (!G.activeOrders) G.activeOrders = [];
     if (!G.completedOrders) G.completedOrders = 0;
     if (G.availableOrders.length >= 3) return;
 
@@ -27,7 +38,7 @@ class OrderSystem {
       const amount = pc.processed ? randInt(2, 3 + Math.floor(G.level / 2)) : randInt(3, 8 + G.level * 2);
       const bonus = Math.round(pc.sellPrice * amount * 1.5);
       G.availableOrders.push({
-        id: Date.now() + randInt(0, 999),
+        id: this.newOrderId(),
         title: `${amount}x ${pc.emoji} ${pc.name} liefern`,
         product,
         amount,
@@ -36,37 +47,51 @@ class OrderSystem {
     }
   }
 
-  acceptOrder(orderId) {
-    if (G.activeOrder) {
-      this.scene.showToast('⚠️ Bereits ein aktiver Auftrag!');
-      return;
-    }
-    const idx = G.availableOrders.findIndex(o => o.id === orderId);
-    if (idx < 0) return;
-    G.activeOrder = G.availableOrders.splice(idx, 1)[0];
-    this.scene.showToast('📋 Auftrag angenommen!');
+  // Ein angenommener Auftrag; ohne Angabe der erste
+  findActive(orderId) {
+    const list = G.activeOrders || [];
+    return orderId === undefined ? list[0] || null : list.find(o => o.id === orderId) || null;
   }
 
-  fulfillOrder() {
-    if (!G.activeOrder) return;
-    const o = G.activeOrder;
+  canFulfill(order) {
+    return (G.products[order.product] || 0) >= order.amount;
+  }
+
+  acceptOrder(orderId) {
+    if (!G.activeOrders) G.activeOrders = [];
+    if (G.activeOrders.length >= MAX_ACTIVE_ORDERS) {
+      this.scene.showToast(`⚠️ Mehr als ${MAX_ACTIVE_ORDERS} Aufträge gleichzeitig gehen nicht.`);
+      return false;
+    }
+    const idx = G.availableOrders.findIndex(o => o.id === orderId);
+    if (idx < 0) return false;
+    G.activeOrders.push(G.availableOrders.splice(idx, 1)[0]);
+    this.scene.showToast('📋 Auftrag angenommen!');
+    return true;
+  }
+
+  fulfillOrder(orderId) {
+    const o = this.findActive(orderId);
+    if (!o) return false;
     const have = G.products[o.product] || 0;
     if (have < o.amount) {
       this.scene.showToast(`❌ ${PRODUCT_CONFIG[o.product]?.name}: ${have}/${o.amount} vorhanden`);
-      return;
+      return false;
     }
     G.products[o.product] -= o.amount;
-    const prog = this.scene.progressionSystem;
-    prog.earnMoney(o.bonus);
+    this.scene.progressionSystem.earnMoney(o.bonus);
     G.completedOrders++;
-    this.scene.showToast(`✅ Auftrag erfüllt! +${o.bonus}€`);
-    G.activeOrder = null;
+    G.activeOrders = G.activeOrders.filter(x => x !== o);
+    this.scene.showToast(`✅ Auftrag erfüllt! +${formatNumber(o.bonus)}€`);
+    return true;
   }
 
-  cancelOrder() {
-    if (!G.activeOrder) return;
-    G.availableOrders.push(G.activeOrder);
-    G.activeOrder = null;
+  cancelOrder(orderId) {
+    const o = this.findActive(orderId);
+    if (!o) return false;
+    G.activeOrders = G.activeOrders.filter(x => x !== o);
+    G.availableOrders.push(o);
     this.scene.showToast('📋 Auftrag abgebrochen.');
+    return true;
   }
 }

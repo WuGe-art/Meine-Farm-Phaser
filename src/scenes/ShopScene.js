@@ -185,56 +185,44 @@ class ShopScene extends Phaser.Scene {
 
   renderOrders(x, y, w) {
     const os = this.farmScene.orderSystem;
+    const active = G.activeOrders || [];
+    const full = active.length >= MAX_ACTIVE_ORDERS;
+    const restart = () => this.scene.restart({ tab: 'orders' });
+    const button = (bx, by, label, bg, onClick) => {
+      const btn = this.add.text(bx, by, label, {
+        font: 'bold 11px Arial', color: '#fff', backgroundColor: bg, padding: { x: 8, y: 4 }
+      }).setInteractive({ useHandCursor: true });
+      btn.on('pointerdown', onClick);
+    };
     let yPos = y;
 
-    // Aktiver Auftrag
-    if (G.activeOrder) {
-      const o = G.activeOrder;
-      const have = G.products[o.product] || 0;
-      this.add.text(x, yPos, `📋 Aktiv: ${o.title}`, { font: 'bold 13px Arial', color: '#4C97FF' });
-      yPos += 20;
-      this.add.text(x, yPos, `Hast: ${have}/${o.amount}  |  Belohnung: ${o.bonus}€`, { font: '12px Arial', color: '#333' });
-      yPos += 22;
-
-      const fulfillBtn = this.add.text(x, yPos, '✅ Abgeben', {
-        font: 'bold 12px Arial', color: '#fff', backgroundColor: have >= o.amount ? '#24a56a' : '#aaa',
-        padding: { x: 10, y: 4 }
-      }).setInteractive({ useHandCursor: true });
-      fulfillBtn.on('pointerdown', () => {
-        os.fulfillOrder();
-        this.scene.restart({ tab: 'orders' });
-      });
-
-      const cancelBtn = this.add.text(x + 120, yPos, '❌ Abbrechen', {
-        font: 'bold 12px Arial', color: '#fff', backgroundColor: '#E74C3C',
-        padding: { x: 10, y: 4 }
-      }).setInteractive({ useHandCursor: true });
-      cancelBtn.on('pointerdown', () => {
-        os.cancelOrder();
-        this.scene.restart({ tab: 'orders' });
-      });
-
-      yPos += 35;
-    } else {
-      this.add.text(x, yPos, 'Kein aktiver Auftrag.', { font: '12px Arial', color: '#888', fontStyle: 'italic' });
-      yPos += 25;
-    }
-
-    // Verfügbare Aufträge
-    this.add.text(x, yPos, '🆕 Verfügbar:', { font: 'bold 13px Arial', color: '#333' });
-    yPos += 22;
-
-    for (const o of (G.availableOrders || [])) {
-      this.add.text(x, yPos, `${o.title}  →  +${o.bonus}€`, { font: '12px Arial', color: '#333' });
-      const btn = this.add.text(x + 300, yPos, '📋 Annehmen', {
-        font: 'bold 11px Arial', color: '#fff', backgroundColor: G.activeOrder ? '#aaa' : '#4C97FF',
-        padding: { x: 8, y: 3 }
-      }).setInteractive({ useHandCursor: true });
-      btn.on('pointerdown', () => {
-        os.acceptOrder(o.id);
-        this.scene.restart({ tab: 'orders' });
-      });
+    // Angenommene Aufträge
+    this.add.text(x, yPos, `📋 Angenommen: ${active.length} von ${MAX_ACTIVE_ORDERS}`, { font: 'bold 13px Arial', color: '#4C97FF' });
+    yPos += 24;
+    if (active.length === 0) {
+      this.add.text(x, yPos, 'Noch kein Auftrag angenommen.', { font: '12px Arial', color: '#888', fontStyle: 'italic' });
       yPos += 26;
+    }
+    for (const o of active) {
+      const have = G.products[o.product] || 0;
+      const ready = have >= o.amount;
+      this.add.text(x, yPos, `${o.title}  →  +${formatNumber(o.bonus)}€`, { font: '12px Arial', color: '#333' });
+      this.add.text(x, yPos + 17, ready ? '✅ Alles da!' : `Du hast ${have} von ${o.amount}`, {
+        font: '11px Arial', color: ready ? '#24a56a' : '#CC6600'
+      });
+      button(x + 300, yPos + 4, '✅ Abgeben', ready ? '#24a56a' : '#aaa', () => { os.fulfillOrder(o.id); restart(); });
+      button(x + 392, yPos + 4, '↩️ Zurückgeben', '#E74C3C', () => { os.cancelOrder(o.id); restart(); });
+      yPos += 44;
+    }
+    yPos += 8;
+
+    // Aufträge zur Auswahl
+    this.add.text(x, yPos, '🆕 Zur Auswahl:', { font: 'bold 13px Arial', color: '#333' });
+    yPos += 24;
+    for (const o of (G.availableOrders || [])) {
+      this.add.text(x, yPos, `${o.title}  →  +${formatNumber(o.bonus)}€`, { font: '12px Arial', color: '#333' });
+      button(x + 300, yPos - 3, '📋 Annehmen', full ? '#aaa' : '#4C97FF', () => { os.acceptOrder(o.id); restart(); });
+      yPos += 28;
     }
   }
 

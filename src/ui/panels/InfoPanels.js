@@ -283,12 +283,14 @@ function openFarmhousePanel(farm) {
   panel.button(width / 2 - 80, height - 36, '✏️ Umbenennen', {
     bg: UI.css.blue, padX: 10, padY: 6, origin: [0.5, 0.5],
     onClick: () => {
-      const newName = askText('Neuer Farm-Name:', G._farmName || 'Meine Farm');
-      if (newName !== null && newName.trim()) {
-        G._farmName = newName.trim().slice(0, 40);
-        farm.updateHUD();
-        reopen();
-      }
+      uiAskText(ui, {
+        title: '✏️ Wie soll deine Farm heißen?', value: G._farmName || 'Meine Farm',
+        onDone: (name) => {
+          G._farmName = name;
+          farm.updateHUD();
+          reopen();
+        },
+      });
     },
   });
   panel.button(width / 2 + 80, height - 36, '❌ Schließen', {

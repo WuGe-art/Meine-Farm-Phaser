@@ -39,22 +39,3 @@ function applyEmojiFallbacks() {
     if (typeof BUILDING_CONFIG !== 'undefined' && BUILDING_CONFIG.eselstall) BUILDING_CONFIG.eselstall.emoji = '🐎';
   }
 }
-
-// Namens-Eingabe und Rückfrage über den Browser. Manche eingebetteten
-// Browser kennen diese Dialoge nicht und werfen einen Fehler — dann gilt
-// der Vorschlag bzw. „Ja", statt dass die Aktion abbricht.
-function askText(message, defaultValue) {
-  try {
-    return window.prompt(message, defaultValue);
-  } catch (e) {
-    return defaultValue;
-  }
-}
-
-function askConfirm(message) {
-  try {
-    return window.confirm(message);
-  } catch (e) {
-    return true;
-  }
-}

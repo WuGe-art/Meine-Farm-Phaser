@@ -29,7 +29,7 @@ class AnimalSystem {
       }
     }
 
-    return {
+    const animal = {
       id: G.nextAnimalId++,
       type,
       name,
@@ -45,6 +45,9 @@ class AnimalSystem {
       ribbons: 0,        // gewonnene Turnier-Schleifen
       ridingPlan: null,  // Reitplatz, auf den das Pferd jeden Tag geht
     };
+    // Neue Fellfarbe? Dann kommt sie ins Sammelalbum.
+    if (this.scene.albumSystem) this.scene.albumSystem.discover(animal);
+    return animal;
   }
 
   // ─── Fellfarben ───
@@ -289,14 +292,30 @@ class AnimalSystem {
   }
 
   // ─── Alle züchten ───
-  breedAll() {
+  // Freie Stallplätze für eine Tierart, abzüglich der Babys, die schon unterwegs sind
+  roomForBabies(type) {
+    const free = this.findAvailableStalls(type).reduce((sum, stall) => sum + this.getFreeSlots(stall), 0);
+    const expected = G.animals.filter(a => a.type === type && a.pregnant).length;
+    return Math.max(0, free - expected);
+  }
+
+  // Bildet alle möglichen Paare. Rückgabe: Zahl der Paare
+  //   onlyWithRoom: nur so viele Paare, wie Babys noch Platz im Stall haben.
+  //   Die Paare, die deshalb warten, stehen danach in this.lastWaitingPairs.
+  breedPairs({ onlyWithRoom = false } = {}) {
     let bred = 0;
+    this.lastWaitingPairs = 0;
     for (const type of Object.keys(ANIMAL_CONFIG)) {
       const cfg = ANIMAL_CONFIG[type];
       if (!cfg.gender) continue;
       const females = G.animals.filter(a => a.type === type && a.gender === 'f' && !a.pregnant && this.getAgeStage(a) === 'adult' && a.hunger >= 25);
       const males = G.animals.filter(a => a.type === type && a.gender === 'm' && this.getAgeStage(a) === 'adult' && a.hunger >= 25);
-      const pairs = Math.min(females.length, males.length);
+      let pairs = Math.min(females.length, males.length);
+      if (onlyWithRoom) {
+        const room = this.roomForBabies(type);
+        this.lastWaitingPairs += Math.max(0, pairs - room);
+        pairs = Math.min(pairs, room);
+      }
       for (let i = 0; i < pairs; i++) {
         females[i].pregnant = true;
         females[i].pregDays = 0;
@@ -304,26 +323,36 @@ class AnimalSystem {
         bred++;
       }
     }
-    if (bred > 0) this.scene.showToast(`💕 ${bred} Paar(e) züchten!`);
+    return bred;
+  }
+
+  breedAll() {
+    const bred = this.breedPairs();
+    if (bred > 0) this.scene.showToast(`💕 ${bred} ${bred === 1 ? 'Paar züchtet' : 'Paare züchten'}!`);
     else this.scene.showToast('💕 Keine Zucht-Paare verfügbar.');
+    return bred;
   }
 
-  // ─── Babys verkaufen ───
+  // ─── Sammelverkauf ───
+  // Tiere mit besonderer Fellfarbe (★ und seltener) bleiben immer da:
+  // Die verkauft man nur einzeln und mit Absicht.
+  listForSale(stages) {
+    return G.animals.filter(a => stages.includes(this.getAgeStage(a)) && getCoat(a.type, a.coat).rarity < 2);
+  }
+
+  listYoung() { return this.listForSale(['baby', 'young']); }
+  listOld() { return this.listForSale(['senior', 'old']); }
+
+  saleValue(list) {
+    return list.reduce((sum, a) => sum + this.getSellPrice(a), 0);
+  }
+
   sellBabies() {
-    const babies = G.animals.filter(a => {
-      const stage = this.getAgeStage(a);
-      return stage === 'baby' || stage === 'young';
-    });
-    return this.sellAnimals(babies, 'Keine Jungtiere.', 'Jungtiere');
+    return this.sellAnimals(this.listYoung(), 'Keine Jungtiere zum Verkaufen.', 'Jungtiere');
   }
 
-  // ─── Alte Tiere verkaufen ───
   sellOld() {
-    const old = G.animals.filter(a => {
-      const stage = this.getAgeStage(a);
-      return stage === 'old' || stage === 'senior';
-    });
-    return this.sellAnimals(old, 'Keine alten Tiere.', 'alte Tiere');
+    return this.sellAnimals(this.listOld(), 'Keine alten Tiere zum Verkaufen.', 'alte Tiere');
   }
 
   // ─── Produkte verkaufen ───
@@ -477,12 +506,13 @@ class AnimalSystem {
       }
     }
 
-    // 7. Tod (Alter)
+    // 7. Am Ende ihres Lebens ziehen die Tiere auf den Gnadenhof
     const dead = G.animals.filter(a => a.age >= this.getLifespan(a.type));
     for (const d of dead) {
       this.removeFromBuilding(d);
-      summary.deaths.push({ name: d.name, type: d.type });
-      this.scene.showToast(`💀 ${d.name} ist gestorben.`);
+      summary.deaths.push({ name: d.name, type: d.type, coat: d.coat });
+      if (this.scene.albumSystem) this.scene.albumSystem.retire(d);
+      this.scene.showToast(`🌻 ${d.name} zieht auf den Gnadenhof.`);
     }
     if (dead.length > 0) {
       const deadIds = new Set(dead.map(d => d.id));

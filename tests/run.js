@@ -97,7 +97,7 @@ test('Alter Stand (v4) wird auf das aktuelle Format gebracht, ohne dass etwas ve
   const before = FIXTURE[P + 'autosave'];
   const after = get(game, `SaveManager.migrate(SaveManager.load('autosave'))`);
   assert.strictEqual(before.version, 4);
-  assert.strictEqual(after.version, 6);
+  assert.strictEqual(after.version, 7);
   assert.strictEqual(after.farmName, 'Gretas und Cleos Farm');
   assert.strictEqual(after.state.day, 102);
   assert.strictEqual(after.state.money, 76271);
@@ -182,7 +182,7 @@ test('Alle drei alten Farmen: laden, 30 Tage spielen, speichern, wieder laden', 
     // Speichern und wieder laden ergibt denselben Zustand
     game.run(`G._activeSlot = 'slot_3'; SaveManager.autoSave(scene.grid);`);
     const saved = get(game, `SaveManager.load('auto_slot_3')`);
-    assert.strictEqual(saved.version, 6);
+    assert.strictEqual(saved.version, 7);
     const again = get(game, `SaveManager.migrate(SaveManager.load('auto_slot_3'))`);
     assert.deepStrictEqual(again.state, saved.state, `${storageId}: eigener Stand übersteht das Laden unverändert`);
     assert.deepStrictEqual(again.grid.flat().map(c => c.building), saved.grid.flat().map(c => c.building));
@@ -221,7 +221,7 @@ test('Beschädigte Stände stören das Spiel nicht', () => {
   assert.strictEqual(out.state.animals[0].happy, 0);
   assert.strictEqual(out.state.nextAnimalId, 8);
   assert.deepStrictEqual(out.state.research, { completed: ['tierarzt'], active: null });
-  assert.strictEqual(out.state.activeOrder, null);
+  assert.deepStrictEqual(out.state.activeOrders, []);
   assert.strictEqual(out.grid[0][0].type, 'empty');
   assert.strictEqual(out.grid[0][1].building, null, 'unbekanntes Gebäude ist entfernt');
   assert.strictEqual(out.grid[0][1].type, 'empty');
@@ -884,7 +884,7 @@ test('Neue Felder überstehen Speichern und Laden; alte Tiere bekommen eine Farb
     var back = SaveManager.migrate(SaveManager.load('auto_slot_1'));
   `);
   const back = get(game, 'back');
-  assert.strictEqual(back.version, 6);
+  assert.strictEqual(back.version, 7);
   assert.strictEqual(back.state.projects.windmuehle.level, 2);
   assert.deepStrictEqual(back.state.trophies.kreis, [2, 1, 0]);
   assert.strictEqual(back.state.stats.processed, 17);
@@ -892,6 +892,303 @@ test('Neue Felder überstehen Speichern und Laden; alte Tiere bekommen eine Farb
   const horse = back.state.animals.find(a => a.coat === 'palomino');
   assert.deepStrictEqual([horse.skill, horse.ribbons], [42, 3]);
   assert.strictEqual(back.grid.flat().find(c => c.building && c.building.key === 'kaeserei').building.paused, true);
+});
+
+/* ─────────── Bequemer spielen: Aufträge, Album, Gnadenhof, Morgen-Runde, Frühere Tage ─────────── */
+
+test('Aufträge: bis zu drei gleichzeitig; jeder für sich abgeben oder zurückgeben', () => {
+  const game = freshFarm();
+  game.run(`build('huehnerstall'); addAnimal('huhn', 'f'); scene.orderSystem.generateOrders();`);
+  const ids = get(game, 'G.availableOrders.map(o => o.id)');
+  assert.strictEqual(new Set(ids).size, 3, 'drei Aufträge mit eigenen Nummern');
+  for (const id of ids) assert.strictEqual(game.run(`scene.orderSystem.acceptOrder(${id})`), true);
+  assert.strictEqual(game.run('G.activeOrders.length'), 3);
+
+  game.run('scene.orderSystem.generateOrders()');
+  assert.strictEqual(game.run('scene.orderSystem.acceptOrder(G.availableOrders[0].id)'), false, 'ein vierter geht nicht');
+  assert.strictEqual(game.run('G.availableOrders.length'), 3);
+
+  // Den zweiten abgeben: genau seine Ware geht weg, genau seine Belohnung kommt
+  game.run(`var o2 = G.activeOrders[1]; G.products[o2.product] = o2.amount; var m0 = G.money;`);
+  assert.strictEqual(game.run('scene.orderSystem.fulfillOrder(o2.id)'), true);
+  assert.strictEqual(game.run('G.money - m0'), game.run('o2.bonus'));
+  assert.strictEqual(game.run('G.products[o2.product]'), 0);
+  assert.strictEqual(game.run('G.completedOrders'), 1);
+  assert.strictEqual(game.run('G.activeOrders.includes(o2)'), false);
+  assert.strictEqual(game.run('G.activeOrders.length'), 2);
+
+  assert.strictEqual(game.run('scene.orderSystem.fulfillOrder(G.activeOrders[0].id)'), false, 'ohne Ware kein Abgeben');
+  game.run('var o1 = G.activeOrders[0];');
+  assert.strictEqual(game.run('scene.orderSystem.cancelOrder(o1.id)'), true);
+  assert.strictEqual(game.run('G.activeOrders.length'), 1);
+  assert.strictEqual(game.run('G.availableOrders.includes(o1)'), true, 'zurückgegeben liegt er wieder zur Auswahl');
+
+  // Alter Stand mit nur einem angenommenen Auftrag
+  const out = get(game, `SaveManager.migrate({ state: { activeOrder: { id: 5, product: 'ei', amount: 3, bonus: 30, title: 'x' } }, grid: [] })`);
+  assert.deepStrictEqual(out.state.activeOrders.map(o => o.id), [5]);
+  const many = get(game, `SaveManager.migrate({ state: { activeOrders: [1, 2, 3, 4, 5].map(id => ({ id, product: 'ei', amount: 3, bonus: 30 })) }, grid: [] })`);
+  assert.strictEqual(many.state.activeOrders.length, 3, 'höchstens drei');
+});
+
+test('Sammelalbum: neue Farben werden eingetragen; alte Farm kennt ihre Tiere; Abzeichen', () => {
+  const game = freshFarm();
+  game.run(`build('scheune'); var cow = addAnimal('kuh', 'f');`);
+  assert.deepStrictEqual(get(game, 'G.album'), [`kuh:${game.run('cow.coat')}`]);
+  assert.ok(get(game, 'scene.toasts').some(t => t.startsWith('📖 Neu im Album')), 'Meldung bei neuer Farbe');
+
+  game.run(`var n = scene.toasts.length; scene.animalSystem.createAnimal('kuh', 'f', 0, cow.coat);`);
+  assert.strictEqual(game.run('scene.toasts.length - n'), 0, 'bekannte Farbe: keine Meldung');
+  assert.strictEqual(game.run('G.album.length'), 1);
+
+  game.run(`scene.animalSystem.createAnimal('kuh', 'f', 0, 'lila');`);
+  assert.strictEqual(game.run(`scene.albumSystem.has('kuh', 'lila')`), true);
+  assert.deepStrictEqual(get(game, 'scene.albumSystem.totals()'), { have: 2, total: 56, species: 1, speciesTotal: 13 });
+  assert.strictEqual(game.run('scene.albumSystem.bestRarity()'), 4);
+  const badges = get(game, 'scene.albumSystem.badges()');
+  assert.strictEqual(badges.length, 17);
+  assert.strictEqual(badges.find(b => b.id === 'farbe4').done, true);
+  assert.deepStrictEqual([badges.find(b => b.id === 'album50').current, badges.find(b => b.id === 'album50').target, badges.find(b => b.id === 'album50').done], [2, 28, false]);
+  assert.strictEqual(badges.find(b => b.id === 'level20').done, true);
+
+  // Alte Farm: alle lebenden Tiere stehen im Album; unbekannte Einträge fliegen raus
+  const old = gameWithOldStorage();
+  loadIntoScene(old, 'autosave', null);
+  assert.strictEqual(old.run('G.animals.every(a => scene.albumSystem.has(a.type, a.coat))'), true);
+  assert.ok(old.run('G.album.length') >= old.run('new Set(G.animals.map(a => a.type)).size'));
+  const cleaned = get(old, `SaveManager.migrate({ state: { album: ['kuh:lila', 'kuh:pink', 'drache:rot', 7] }, grid: [] })`);
+  assert.deepStrictEqual(cleaned.state.album, ['kuh:lila']);
+});
+
+test('Gnadenhof: alte Tiere ziehen um, statt zu sterben', () => {
+  const game = freshFarm();
+  game.run(`var stall = build('huehnerstall'); var hen = addAnimal('huhn', 'f', 79); hen.name = 'Berta'; var report = scene.daySystem.advanceDay();`);
+  assert.strictEqual(game.run('G.animals.length'), 0);
+  assert.strictEqual(game.run('stall.animals.length'), 0);
+  assert.deepStrictEqual(get(game, 'report.deaths'), [{ name: 'Berta', type: 'huhn', coat: game.run('hen.coat') }]);
+  assert.deepStrictEqual(get(game, 'G.retired'), [{ name: 'Berta', type: 'huhn', coat: game.run('hen.coat'), day: 2 }]);
+  assert.strictEqual(game.run('G.stats.retired'), 1);
+  const toasts = get(game, 'scene.toasts');
+  assert.ok(toasts.includes('🌻 Berta zieht auf den Gnadenhof.'));
+  assert.ok(!toasts.some(t => t.includes('gestorben') || t.includes('💀')), 'kein „gestorben" mehr');
+
+  // Der Gnadenhof merkt sich die letzten 40; gezählt werden alle
+  game.run(`for (let i = 0; i < 45; i++) scene.albumSystem.retire({ name: 'Huhn ' + i, type: 'huhn', coat: 'weiss' });`);
+  assert.strictEqual(game.run('G.retired.length'), 40);
+  assert.strictEqual(game.run('G.retired[39].name'), 'Huhn 44');
+  assert.strictEqual(game.run('G.stats.retired'), 46);
+  assert.strictEqual(get(game, 'scene.albumSystem.badges()').find(b => b.id === 'gnadenhof').done, true);
+
+  // Übersteht Speichern und Laden
+  game.run(`G._activeSlot = 'slot_1'; SaveManager.autoSave(scene.grid); var back = SaveManager.migrate(SaveManager.load('auto_slot_1'));`);
+  assert.deepStrictEqual(get(game, 'back.state.retired'), get(game, 'G.retired'));
+  assert.strictEqual(game.run('back.state.stats.retired'), 46);
+});
+
+test('Morgen-Runde: kauft nur fehlendes Futter, füttert alle satt, bildet Paare', () => {
+  const game = freshFarm();
+  game.run(`
+    build('scheune'); build('huehnerstall');
+    var cow = addAnimal('kuh', 'f'), bull = addAnimal('kuh', 'm'), hen = addAnimal('huhn', 'f');
+    for (const a of G.animals) a.hunger = 40;
+    G.food = { heu: 0, getreide: 0, schrot: 0 }; G.money = 1000;
+    var need = scene.routineSystem.foodNeeded();
+    var expected = Object.entries(need).reduce((sum, [k, n]) => sum + Math.ceil(n / FOOD_CONFIG[k].buyAmount) * FOOD_CONFIG[k].buyAmount * FOOD_CONFIG[k].buyPrice, 0);
+    var r = scene.routineSystem.morningRound();
+  `);
+  const need = get(game, 'need');
+  assert.strictEqual(need[game.run('ANIMAL_CONFIG.kuh.food')] >= 2 * game.run('ANIMAL_CONFIG.kuh.foodAmt'), true);
+  assert.deepStrictEqual(get(game, 'r'), { spent: game.run('expected'), fed: 3, hungry: 0, pairs: 1, waiting: 0 });
+  assert.ok(game.run('expected') > 0);
+  assert.strictEqual(game.run('G.money'), 1000 - game.run('expected'));
+  assert.ok(game.run('G.animals.every(a => a.hunger >= 95)'), 'alle sind satt');
+  assert.ok(game.run('Object.values(G.food).every(v => v >= 0)'));
+  assert.strictEqual(game.run('cow.pregnant'), true);
+  for (const key of ['heu', 'getreide', 'schrot']) {
+    if (!need[key]) assert.strictEqual(game.run(`G.food.${key}`), 0, `${key} wird nicht gebraucht und nicht gekauft`);
+  }
+
+  // Satt und versorgt: nichts zu tun, nichts gekauft
+  game.run(`for (const a of G.animals) a.hunger = 100; var m1 = G.money; var r2 = scene.routineSystem.morningRound();`);
+  assert.deepStrictEqual(get(game, 'r2'), { spent: 0, fed: 0, hungry: 0, pairs: 0, waiting: 0 });
+  assert.strictEqual(game.run('G.money - m1'), 0);
+
+  // Kein Geld und kein Futter: Tiere bleiben hungrig, das Geld wird nie negativ
+  game.run(`for (const a of G.animals) a.hunger = 40; G.food = { heu: 0, getreide: 0, schrot: 0 }; G.money = 0; var r3 = scene.routineSystem.morningRound();`);
+  assert.deepStrictEqual(get(game, 'r3'), { spent: 0, fed: 0, hungry: 3, pairs: 0, waiting: 0 });
+  assert.strictEqual(game.run('G.money'), 0);
+  assert.ok(get(game, 'scene.toasts').some(t => t.startsWith('⚠️ 3 Tiere bleiben hungrig')));
+});
+
+test('Morgen-Runde züchtet nur, solange Babys Platz im Stall haben', () => {
+  const game = freshFarm();
+  game.run(`
+    var stall = build('huehnerstall'); var cap = BUILDING_CONFIG.huehnerstall.cap;
+    addAnimal('huhn', 'm'); addAnimal('huhn', 'm');
+    while (G.animals.length < cap - 1) addAnimal('huhn', 'f');
+    for (const a of G.animals) a.hunger = 100;
+    var r = scene.routineSystem.morningRound();
+  `);
+  assert.strictEqual(game.run('stall.animals.length'), game.run('cap') - 1, 'ein Platz ist frei');
+  assert.deepStrictEqual([game.run('r.pairs'), game.run('r.waiting')], [1, 1], 'ein Paar züchtet, eines wartet');
+  game.run('var r2 = scene.routineSystem.morningRound();');
+  assert.deepStrictEqual([game.run('r2.pairs'), game.run('r2.waiting')], [0, 1], 'der freie Platz ist für das erwartete Baby vergeben');
+  assert.ok(get(game, 'scene.toasts').some(t => t.startsWith('🏠 1 Paar wartet')));
+  assert.strictEqual(game.run('scene.animalSystem.breedAll()'), 1, '„Züchten" von Hand geht weiterhin');
+});
+
+test('Sammelverkauf lässt Tiere mit besonderer Farbe auf der Farm', () => {
+  const game = freshFarm();
+  game.run(`
+    build('scheune');
+    var plain = addAnimal('kuh', 'f', 0), special = addAnimal('kuh', 'f', 0), oldSpecial = addAnimal('kuh', 'm', 68);
+    special.coat = 'lila'; oldSpecial.coat = 'braun';
+  `);
+  assert.deepStrictEqual(get(game, 'scene.animalSystem.listYoung().map(a => a.id)'), [game.run('plain.id')]);
+  assert.strictEqual(game.run('scene.animalSystem.listOld().length'), 0);
+  assert.strictEqual(game.run('scene.animalSystem.saleValue(scene.animalSystem.listYoung())'), game.run('scene.animalSystem.getSellPrice(plain)'));
+  game.run('scene.animalSystem.sellBabies(); scene.animalSystem.sellOld();');
+  assert.deepStrictEqual(get(game, 'G.animals.map(a => a.id)'), [game.run('special.id'), game.run('oldSpecial.id')]);
+});
+
+test('Frühere Tage: der Morgen der letzten fünf Spieltage; zurückgehen und weiterspielen', () => {
+  const game = gameWithOldStorage();
+  loadIntoScene(game, 'slot_1', 'slot_1');
+  const day0 = game.run('G.day');
+  assert.deepStrictEqual(get(game, `SaveManager.getHistory('slot_1')`), []);
+  game.run(`for (let d = 0; d < 7; d++) { scene.animalSystem.feedAll(); scene.daySystem.advanceDay(); SaveManager.autoSave(scene.grid, { snapshot: true }); }`);
+  let hist = get(game, `SaveManager.getHistory('slot_1')`);
+  assert.deepStrictEqual(hist.map(h => h.day), [7, 6, 5, 4, 3].map(n => day0 + n), 'fünf Tage, neuester zuerst');
+  assert.strictEqual(hist[0].meta.money, Math.round(game.run('G.money')));
+
+  // Speichern ohne Tageswechsel (z. B. zurück ins Menü) lässt die Morgen-Stände in Ruhe
+  game.run(`G.money += 500; SaveManager.autoSave(scene.grid);`);
+  assert.strictEqual(get(game, `SaveManager.getHistory('slot_1')`)[0].meta.money, hist[0].meta.money);
+
+  // Zurück zum Morgen von vor zwei Tagen; der heutige Stand liegt im Papierkorb
+  game.run(`
+    SaveManager.keepInTrash('slot_1');
+    var okBack = SaveManager.restoreToGameState(SaveManager.loadHistoryDay('slot_1', ${day0 + 5}));
+    scene.grid = SaveManager.deserializeGrid(G._savedGrid); G._savedGrid = null; G._activeSlot = 'slot_1';
+  `);
+  assert.strictEqual(game.run('okBack'), true);
+  assert.strictEqual(game.run('G.day'), day0 + 5);
+  assert.strictEqual(get(game, `SaveManager.load('trash_slot_1')`).state.day, day0 + 7);
+  assertConsistent(game, 'nach dem Zurückgehen');
+  assert.strictEqual(game.run(`SaveManager.loadHistoryDay('slot_1', 1)`), null, 'unbekannter Tag');
+
+  // Weiterspielen: die überholten späteren Tage fallen weg
+  game.run(`scene.daySystem.advanceDay(); SaveManager.autoSave(scene.grid, { snapshot: true });`);
+  hist = get(game, `SaveManager.getHistory('slot_1')`);
+  assert.deepStrictEqual(hist.map(h => h.day), [6, 5, 4, 3].map(n => day0 + n));
+
+  // Jede Farm hat ihre eigene Reihe; ohne Farm-Platz gibt es keine
+  assert.deepStrictEqual(get(game, `SaveManager.getHistory('slot_2')`), []);
+  game.run(`G._activeSlot = null; SaveManager.autoSave(scene.grid, { snapshot: true }); G._activeSlot = 'slot_1';`);
+  assert.strictEqual(game.storage.keys().filter(k => k.includes('days_')).length, 1);
+
+  // Ist der Speicher voll, klappt das normale Speichern trotzdem
+  const setItem = game.storage.setItem;
+  game.storage.setItem = (k, v) => { if (k.includes('days_')) throw new Error('Speicher voll'); setItem(k, v); };
+  assert.strictEqual(game.run(`scene.daySystem.advanceDay(); SaveManager.autoSave(scene.grid, { snapshot: true })`), true);
+  assert.strictEqual(get(game, `SaveManager.load('auto_slot_1')`).state.day, day0 + 7);
+  game.storage.setItem = setItem;
+
+  // Wird die Farm gelöscht, verschwinden auch ihre früheren Tage
+  game.run(`SaveManager.deleteSlot('slot_1');`);
+  assert.deepStrictEqual(get(game, `SaveManager.getHistory('slot_1')`), []);
+});
+
+/* ─────────── Spieltest: ein Bot spielt wie ein Kind ─────────── */
+
+// Ein Tag: Morgen-Runde, Aufträge, Ziele, Turnier, ab und zu kaufen, bauen, verkaufen
+function botDay(game) {
+  game.run(`(function () {
+    scene.routineSystem.morningRound();
+    for (const o of [...G.availableOrders]) scene.orderSystem.acceptOrder(o.id);
+    for (const o of [...G.activeOrders]) if (scene.orderSystem.canFulfill(o)) scene.orderSystem.fulfillOrder(o.id);
+    for (const g of scene.goalSystem.getActive()) if (g.done) scene.goalSystem.claim(g.id);
+    if (scene.tournamentSystem.isTournamentDay()) {
+      for (const horse of scene.tournamentSystem.getHorses()) {
+        for (const league of ['land', 'kreis', 'dorf']) if (scene.tournamentSystem.enter(horse, league)) break;
+      }
+    }
+    for (const horse of scene.tournamentSystem.getHorses()) {
+      const place = scene.ridingSystem.getFreePlaces()[0];
+      if (place && !horse.ridingPlan && !horse._ridingToday) scene.ridingSystem.send(horse, place.building || place, { silent: true });
+    }
+    if (G.day % 5 === 0) {
+      const types = Object.keys(ANIMAL_CONFIG).filter(t => ANIMAL_CONFIG[t].minLevel <= G.level && G.money >= ANIMAL_CONFIG[t].buyCost * 3);
+      if (types.length) scene.animalSystem.buyAnimal(types[randInt(0, types.length - 1)], Math.random() < 0.5 ? 'f' : 'm');
+    }
+    if (G.day % 7 === 0) {
+      for (const key of Object.keys(PROJECT_CONFIG)) scene.projectSystem.startUpgrade(key);
+      for (const key of Object.keys(SERVICE_CONFIG)) scene.economySystem.startServiceUpgrade(key);
+      scene.economySystem.startFarmhouseUpgrade();
+    }
+    if (G.day % 9 === 0) scene.animalSystem.sellBabies();
+    if (G.day % 11 === 0) scene.animalSystem.sellAllProducts();
+    scene.daySystem.advanceDay();
+    SaveManager.autoSave(scene.grid, { snapshot: true });
+    scene.toasts.length = 0;
+  })()`);
+}
+
+function assertBotState(game, label) {
+  assertConsistent(game, label);
+  const problems = get(game, `(function () {
+    const out = [];
+    const isNum = v => typeof v === 'number' && isFinite(v);
+    if (G.money < 0) out.push('Geld ist negativ: ' + G.money);
+    for (const [k, v] of Object.entries(G.stats)) if (!isNum(v) || v < 0) out.push('Statistik ' + k + ': ' + v);
+    if (G.activeOrders.length > MAX_ACTIVE_ORDERS) out.push('zu viele Aufträge');
+    if (G.retired.length > RETIRED_MAX) out.push('Gnadenhof zu lang');
+    for (const a of G.animals) {
+      if (!scene.albumSystem.has(a.type, a.coat)) out.push(a.name + ' fehlt im Album');
+      if (!isNum(a.skill) || a.skill < 0 || a.skill > HORSE_SKILL_MAX) out.push(a.name + ' Können ' + a.skill);
+    }
+    if (SaveManager.getHistory(G._activeSlot).length > HISTORY_DAYS) out.push('zu viele frühere Tage');
+    return out;
+  })()`);
+  assert.deepStrictEqual(problems, [], `${label}: Bot-Zustand ist stimmig`);
+  const saved = get(game, `SaveManager.load('auto_' + G._activeSlot)`);
+  const again = get(game, `SaveManager.migrate(SaveManager.load('auto_' + G._activeSlot))`);
+  assert.deepStrictEqual(again.state, saved.state, `${label}: Stand übersteht das Laden unverändert`);
+}
+
+test('Spieltest: Bot spielt 120 Tage auf jeder alten Farm', () => {
+  for (const [storageId, slot] of [['autosave', 'slot_3'], ['slot_1', 'slot_1'], ['slot_2', 'slot_2'], ['slot_3', 'slot_3']]) {
+    const game = gameWithOldStorage();
+    loadIntoScene(game, storageId, slot);
+    game.run('scene.goalSystem.init();');
+    const start = get(game, '({ day: G.day, xp: G.xp, level: G.level })');
+    for (let d = 1; d <= 120; d++) {
+      botDay(game);
+      if (d % 20 === 0) assertBotState(game, `${storageId}, Tag +${d}`);
+    }
+    const end = get(game, '({ day: G.day, xp: G.xp, level: G.level, earned: G.stats.earned })');
+    assert.strictEqual(end.day, start.day + 120);
+    assert.ok(end.xp > start.xp && end.level >= start.level, 'die Farm kommt voran');
+    assert.ok(end.earned > 0);
+  }
+});
+
+test('Spieltest: Bot spielt 200 Tage auf einer neuen Farm', () => {
+  const game = freshFarm();
+  game.run(`
+    G.level = 1; G.xp = 0; G.money = 1000; G._activeSlot = 'slot_1';
+    build('huehnerstall'); build('hundehuette');
+    addAnimal('huhn', 'f'); addAnimal('huhn', 'm'); addAnimal('huhn', 'f');
+    scene.goalSystem.init();
+  `);
+  for (let d = 1; d <= 200; d++) {
+    botDay(game);
+    if (d % 25 === 0) assertBotState(game, `neue Farm, Tag ${d}`);
+  }
+  assert.strictEqual(game.run('G.day'), 201);
+  assert.ok(game.run('G.level') > 1, 'die Farm kommt voran');
+  assert.ok(game.run('G.goals.done.length') >= 2, 'der Bot holt Ziele ab');
+  assert.ok(game.run('G.stats.retired') > 0, 'nach 200 Tagen leben Tiere auf dem Gnadenhof');
+  assert.ok(game.run('G.animals.length') < 150, 'die Herde wächst nicht ungebremst');
 });
 
 /* ─────────── Ausführen ─────────── */

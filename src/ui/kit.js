@@ -335,3 +335,103 @@ class UIScrollList {
     }
   }
 }
+
+/* ─── Rückfrage: Ja oder Nein ───
+   Liegt über allen anderen Fenstern. onYes läuft nur bei „Ja". */
+function uiConfirm(scene, { title, text = '', yes = '✅ Ja', no = '❌ Nein', danger = false, onYes }) {
+  const width = 430;
+  const body = scene.add.text(0, 0, text, { font: UI.font(14), wordWrap: { width: width - 50 } });
+  const textH = text ? body.height : 0;
+  body.destroy();
+  const height = 122 + textH;
+  const color = danger ? UI.css.red : UI.css.green;
+  const panel = new UIPanel(scene, {
+    name: 'confirm', width, height, dim: 0.55, closeOnOverlay: false, depth: UI.depth.modal + 20,
+    stroke: danger ? UI.color.red : UI.color.green,
+  });
+  panel.text(width / 2, 32, title, { size: 17, bold: true, color: danger ? UI.css.red : UI.css.text, origin: [0.5, 0.5], wrap: width - 40, align: 'center' });
+  if (text) panel.text(width / 2, 58, text, { size: 14, color: UI.css.soft, origin: [0.5, 0], wrap: width - 50, align: 'center' });
+  panel.button(width / 2 - 10, height - 32, yes, {
+    bg: color, size: 14, padX: 16, padY: 8, origin: [1, 0.5], onClick: () => { panel.close(); if (onYes) onYes(); },
+  });
+  panel.button(width / 2 + 10, height - 32, no, {
+    bg: '#e0e0e0', color: UI.css.text, size: 14, padX: 16, padY: 8, origin: [0, 0.5], onClick: () => panel.close(),
+  });
+  return panel;
+}
+
+/* ─── Text eingeben (z. B. ein Name) ───
+   Das Fenster kommt aus dem Baukasten; das Eingabefeld selbst ist ein
+   echtes Feld des Browsers, das genau darüber liegt. Nur so erscheint auf
+   dem iPad die Bildschirm-Tastatur.
+   onDone(text) läuft nur, wenn etwas eingegeben und bestätigt wurde. */
+function uiAskText(scene, { title, value = '', maxLength = 40, okLabel = '✅ OK', onDone }) {
+  const width = 440, height = 178;
+  const panel = new UIPanel(scene, {
+    name: 'asktext', width, height, dim: 0.55, closeOnOverlay: false, depth: UI.depth.modal + 20,
+  });
+  panel.text(width / 2, 32, title, { size: 17, bold: true, origin: [0.5, 0.5], wrap: width - 40, align: 'center' });
+  const field = { x: 30, y: 58, w: width - 60, h: 42 };
+  panel.rect(field.x, field.y, field.w, field.h, 0xf1f8e9, 1);
+
+  const el = document.createElement('input');
+  el.type = 'text';
+  el.value = value;
+  el.maxLength = maxLength;
+  el.setAttribute('autocomplete', 'off');
+  el.setAttribute('autocapitalize', 'words');
+  Object.assign(el.style, {
+    position: 'fixed', zIndex: '1000', boxSizing: 'border-box', margin: '0',
+    border: '2px solid #24a56a', borderRadius: '6px', background: '#ffffff', color: '#333333',
+    fontFamily: 'Arial, sans-serif', fontWeight: 'bold', textAlign: 'center', outline: 'none',
+    userSelect: 'text', webkitUserSelect: 'text',
+  });
+
+  // Das Feld genau über die Stelle im Fenster legen (Spiel ist auf den Bildschirm skaliert)
+  const place = () => {
+    const rect = scene.game.canvas.getBoundingClientRect();
+    const k = (scene.uiScale || 1) * rect.width / scene.scale.gameSize.width;
+    el.style.left = `${rect.left + (panel.left + field.x) * k}px`;
+    el.style.top = `${rect.top + (panel.top + field.y) * k}px`;
+    el.style.width = `${field.w * k}px`;
+    el.style.height = `${field.h * k}px`;
+    el.style.fontSize = `${Math.max(12, 18 * k)}px`;
+  };
+  place();
+  document.body.appendChild(el);
+  window.addEventListener('resize', place);
+
+  const confirm = () => {
+    const text = el.value.trim().slice(0, maxLength);
+    if (!text) { el.focus(); return; }
+    panel.close();
+    if (onDone) onDone(text);
+  };
+  el.addEventListener('keydown', (e) => {
+    e.stopPropagation();                       // Tasten gehören dem Feld, nicht dem Spiel
+    if (e.key === 'Enter') confirm();
+    else if (e.key === 'Escape') panel.close();
+  });
+  el.addEventListener('keyup', e => e.stopPropagation());
+
+  const removeField = () => {
+    window.removeEventListener('resize', place);
+    el.remove();
+  };
+  // Wird die Szene neu aufgebaut (Fenstergröße geändert), verschwindet auch das Feld
+  scene.events.once('shutdown', removeField);
+  panel.onCleanup(() => {
+    removeField();
+    scene.events.off('shutdown', removeField);
+  });
+
+  panel.button(width / 2 - 10, height - 34, okLabel, {
+    size: 14, padX: 18, padY: 8, origin: [1, 0.5], onClick: confirm,
+  });
+  panel.button(width / 2 + 10, height - 34, '❌ Abbrechen', {
+    bg: '#e0e0e0', color: UI.css.text, size: 14, padX: 14, padY: 8, origin: [0, 0.5], onClick: () => panel.close(),
+  });
+
+  try { el.focus(); el.select(); } catch (e) { /* ignore */ }
+  return panel;
+}

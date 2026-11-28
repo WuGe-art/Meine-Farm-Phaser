@@ -134,3 +134,7 @@ const TOURNAMENT_RIVALS = ['Sternschnuppe', 'Donnerhuf', 'Wirbelwind', 'Morgenta
 BUILDING_CONFIG.reitplatz.training = 2;
 BUILDING_CONFIG.springplatz.training = 3;
 const HORSE_SKILL_MAX = 100;
+
+/* ─── Aufträge, Gnadenhof ─── */
+const MAX_ACTIVE_ORDERS = 3;         // so viele Aufträge kann man gleichzeitig annehmen
+const RETIRED_MAX = 40;              // so viele Tiere merkt sich der Gnadenhof

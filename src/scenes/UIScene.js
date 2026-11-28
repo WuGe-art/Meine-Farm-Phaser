@@ -40,6 +40,7 @@ class UIScene extends Phaser.Scene {
     this.xpBarFill = this.add.rectangle(0, 15, 0, 10, 0xFFD700, 1).setOrigin(0, 0.5);
     this.xpText = this.add.text(0, 8, '', { font: '12px Arial', color: '#FFE0B2' });
     this.animalText = this.add.text(0, 6, '', { font: '15px Arial', color: '#FFE0B2' });
+    uiOnClick(this.animalText, () => openAnimalListPanel(this.farmScene));
 
     // MITTE, Zeile 2: Tag, Jahreszeit, Wetter mit Vorhersage
     this.dayText = this.add.text(0, 32, '', { font: 'bold 16px Arial', color: '#ffffff' });
@@ -109,14 +110,15 @@ class UIScene extends Phaser.Scene {
 
     const farm = this.farmScene;
     const actions = [
-      { emoji: '🌿', text: 'Füttern',  cb: () => farm.animalSystem.feedAll() },
-      { emoji: '💕', text: 'Züchten',  cb: () => farm.animalSystem.breedAll() },
-      { emoji: '💰', text: 'Babys',    cb: () => farm.animalSystem.sellBabies() },
-      { emoji: '💰', text: 'Alte',     cb: () => farm.animalSystem.sellOld() },
-      { emoji: '📦', text: 'Verkauf',  cb: () => openSellPanel(farm) },
-      { emoji: '🛒', text: 'Futter',   cb: () => openFoodShopPanel(farm) },
-      { emoji: '🐾', text: 'Tier',     cb: () => openAnimalShop(farm) },
-      { emoji: '📊', text: 'Menü',     cb: () => this.scene.launch('ShopScene', { tab: 'overview' }) },
+      { emoji: '☀️', text: 'Morgen-Runde', cb: () => farm.routineSystem.morningRound() },
+      { emoji: '🌿', text: 'Füttern',      cb: () => farm.animalSystem.feedAll() },
+      { emoji: '💕', text: 'Züchten',      cb: () => farm.animalSystem.breedAll() },
+      { emoji: '📦', text: 'Verkauf',      cb: () => openSellPanel(farm) },
+      { emoji: '🛒', text: 'Futter',       cb: () => openFoodShopPanel(farm) },
+      { emoji: '🐾', text: 'Neues Tier',   cb: () => openAnimalShop(farm) },
+      { emoji: '📋', text: 'Meine Tiere',  cb: () => openAnimalListPanel(farm) },
+      { emoji: '📖', text: 'Album',        cb: () => openAlbumPanel(farm) },
+      { emoji: '📊', text: 'Menü',         cb: () => this.scene.launch('ShopScene', { tab: 'overview' }) },
     ];
 
     const spacing = w / actions.length;
@@ -161,6 +163,7 @@ class UIScene extends Phaser.Scene {
         if (this.closePanel('report')) return;
         whenFree(() => this.farmScene.nextDay())();
       });
+      this.input.keyboard.on('keydown-M', whenFree(() => this.farmScene.routineSystem.morningRound()));
       this.input.keyboard.on('keydown-F', whenFree(() => this.farmScene.animalSystem.feedAll()));
       this.input.keyboard.on('keydown-B', whenFree(() => this.farmScene.animalSystem.breedAll()));
       this.input.keyboard.on('keydown-S', whenFree(() => this.farmScene.manualSave()));
@@ -224,11 +227,13 @@ class UIScene extends Phaser.Scene {
 
   // ─── Aktionen der Kopfzeile ───
   renameFarm() {
-    const newName = askText('Farm umbenennen:', G._farmName || 'Meine Farm');
-    if (newName !== null && newName.trim()) {
-      G._farmName = newName.trim().slice(0, 40);
-      this.updateAll();
-    }
+    uiAskText(this, {
+      title: '✏️ Wie soll deine Farm heißen?', value: G._farmName || 'Meine Farm',
+      onDone: (name) => {
+        G._farmName = name;
+        this.updateAll();
+      },
+    });
   }
 
   backToMenu() {

@@ -92,6 +92,18 @@ class MenuScene extends Phaser.Scene {
     this.add.text(w / 2, h - 20, 'Ein Spiel von der Wübbels Familie 🌾', {
       font: '13px Arial', color: 'rgba(255,255,255,0.5)'
     }).setOrigin(0.5);
+
+    // ─── Version und „Was ist neu" ───
+    const newsBtn = this.add.text(12, 12, `🆕 Was ist neu?  ·  Version ${GAME_VERSION}`, {
+      font: 'bold 13px Arial', color: '#2c3e50', backgroundColor: '#ffffffcc', padding: { x: 10, y: 6 }
+    });
+    uiOnClick(newsBtn, () => openNewsPanel(this));
+    // Nach einer neuen Version einmal von selbst zeigen — aber nur, wenn
+    // schon jemand gespielt hat (wer neu anfängt, kennt die alte nicht)
+    if (!NewsSetting.seen()) {
+      if (SaveManager.hasAnySave()) openNewsPanel(this);
+      else NewsSetting.markSeen();
+    }
   }
 
   statsLine(m) {
@@ -143,6 +155,14 @@ class MenuScene extends Phaser.Scene {
     }).setOrigin(1, 1).setInteractive({ useHandCursor: true });
     exportBtn.on('pointerup', () => this.exportSlot(info));
 
+    // Frühere Tage: der Morgen der letzten Spieltage
+    if (SaveManager.getHistory(slot.slotId).length > 0) {
+      const daysBtn = this.add.text(x + w / 2 - 108, y + h / 2 - 6, '⏪ Frühere Tage', {
+        font: 'bold 11px Arial', color: '#1565C0', backgroundColor: '#e3f2fd', padding: { x: 5, y: 2 }
+      }).setOrigin(1, 1).setInteractive({ useHandCursor: true });
+      daysBtn.on('pointerdown', () => this.showHistory(slot));
+    }
+
     // Älterer, von Hand gespeicherter Stand: als „zurück zu …" anbieten
     if (slot.manual && slot.auto && info === slot.auto && slot.manual.meta.day !== slot.auto.meta.day) {
       // obere Zeile, links neben dem Datum — unten stehen die Zahlen der Farm
@@ -185,22 +205,23 @@ class MenuScene extends Phaser.Scene {
 
   // ─── Neues Spiel ───
   startNewGame(presetSlotId) {
-    const farmName = askText('Wie soll deine Farm heißen?', '🌾 Meine Farm');
-    if (farmName === null) return; // User cancelled
-    const name = (farmName.trim() || '🌾 Meine Farm').slice(0, 40);
-
-    if (presetSlotId) {
-      this.beginNewGame(presetSlotId, name);
-      return;
-    }
-    this.showSlotPicker(`💾 Platz für „${name}" wählen:`, (slot) => {
-      if (slot.exists) {
-        this.confirm('⚠️ Farm überschreiben?',
-          `„${slot.latest.farmName}" (Tag ${slot.latest.meta.day}) wird ersetzt.`,
-          '🗑️ Ja, ersetzen', () => this.beginNewGame(slot.slotId, name));
-      } else {
-        this.beginNewGame(slot.slotId, name);
-      }
+    uiAskText(this, {
+      title: '🌾 Wie soll deine Farm heißen?', value: 'Meine Farm', okLabel: '✅ Los geht\'s',
+      onDone: (name) => {
+        if (presetSlotId) {
+          this.beginNewGame(presetSlotId, name);
+          return;
+        }
+        this.showSlotPicker(`💾 Platz für „${name}" wählen:`, (slot) => {
+          if (slot.exists) {
+            this.confirm('⚠️ Farm überschreiben?',
+              `„${slot.latest.farmName}" (Tag ${slot.latest.meta.day}) wird ersetzt.`,
+              '🗑️ Ja, ersetzen', () => this.beginNewGame(slot.slotId, name));
+          } else {
+            this.beginNewGame(slot.slotId, name);
+          }
+        });
+      },
     });
   }
 
@@ -229,16 +250,7 @@ class MenuScene extends Phaser.Scene {
   }
 
   confirm(title, desc, yesLabel, onYes) {
-    const width = 400, height = 180;
-    const panel = new UIPanel(this, { width, height, stroke: UI.color.red, dim: 0.6, closeOnOverlay: false });
-    panel.text(width / 2, 34, title, { size: 18, bold: true, color: UI.css.red, origin: [0.5, 0.5] });
-    panel.text(width / 2, 78, desc, { size: 14, color: UI.css.soft, origin: [0.5, 0.5], wrap: 360, align: 'center' });
-    panel.button(width / 2 - 80, height - 36, yesLabel, {
-      bg: UI.css.red, size: 14, padX: 14, padY: 8, origin: [0.5, 0.5], onClick: () => { panel.close(); onYes(); },
-    });
-    panel.button(width / 2 + 90, height - 36, '❌ Nein', {
-      bg: '#e0e0e0', color: UI.css.text, size: 14, padX: 14, padY: 8, origin: [0.5, 0.5], onClick: () => panel.close(),
-    });
+    uiConfirm(this, { title, text: desc, yes: yesLabel, danger: true, onYes });
   }
 
   showMessage(title, desc) {
@@ -264,6 +276,45 @@ class MenuScene extends Phaser.Scene {
     this.confirm(`↩️ Zurück zu Tag ${slot.manual.meta.day}?`,
       `Du spielst dann ab Tag ${slot.manual.meta.day} weiter. Der Stand von Tag ${slot.auto.meta.day} wird beim nächsten Tageswechsel ersetzt.`,
       '↩️ Ja, zurück', () => this.loadSlot(slot.manual.slotId, slot.slotId));
+  }
+
+  // ─── Frühere Tage ───
+  showHistory(slot) {
+    const days = SaveManager.getHistory(slot.slotId);
+    const width = 480, height = 82 + days.length * 44 + 58;
+    const panel = new UIPanel(this, { width, height, dim: 0.6, title: '⏪ Frühere Tage', stroke: UI.color.blue });
+    panel.text(width / 2, 52, `„${slot.latest.farmName}": Zu welchem Morgen willst du zurück?`, {
+      size: 13, color: UI.css.soft, origin: [0.5, 0.5], wrap: width - 40, align: 'center',
+    });
+    days.forEach((d, i) => {
+      panel.button(width / 2, 96 + i * 44, `Tag ${d.day}  ·  💰 ${formatNumber(d.meta.money)}€  ·  🐾 ${d.meta.animalCount} Tiere`, {
+        bg: UI.css.blue, size: 14, padX: 16, padY: 8, origin: [0.5, 0.5], fixedWidth: 380, align: 'center',
+        onClick: () => { panel.close(); this.confirmHistory(slot, d); },
+      });
+    });
+    panel.button(width / 2, height - 26, '❌ Abbrechen', {
+      bg: '#fff0f0', color: UI.css.red, size: 14, padX: 14, padY: 8, origin: [0.5, 0.5], onClick: () => panel.close(),
+    });
+  }
+
+  confirmHistory(slot, entry) {
+    this.confirm(`⏪ Zurück zum Morgen von Tag ${entry.day}?`,
+      'Du spielst dann von dort weiter. Was danach passiert ist, zählt nicht mehr.',
+      '⏪ Ja, zurück', () => {
+        const data = SaveManager.loadHistoryDay(slot.slotId, entry.day);
+        if (!data) {
+          this.showMessage('⚠️ Laden nicht möglich', 'Dieser Tag ist nicht mehr gespeichert.');
+          return;
+        }
+        // Der heutige Stand bleibt als Sicherung im Papierkorb liegen
+        SaveManager.keepInTrash(slot.slotId);
+        if (!SaveManager.restoreToGameState(data)) {
+          this.showMessage('⚠️ Laden nicht möglich', 'Dieser Spielstand ist beschädigt.');
+          return;
+        }
+        G._activeSlot = slot.slotId;
+        this.scene.start('FarmScene', { fromSave: true });
+      });
   }
 
   // ─── Als Datei sichern ───

@@ -85,11 +85,14 @@ function openStallPanel(farm, row, col) {
     panel.button(pw - 35, y, '✏️', {
       bg: null, size: 12, padX: 2, padY: 0,
       onClick: () => {
-        const newName = askText(`Neuer Name für ${animal.name}:`, animal.name);
-        if (newName && newName.trim()) {
-          animal.name = newName.trim().slice(0, 40);
-          reopen();
-        }
+        uiAskText(ui, {
+          title: `✏️ Neuer Name für ${animal.name}:`, value: animal.name,
+          onDone: (name) => {
+            animal.name = name;
+            farm.renderAllTiles();
+            reopen();
+          },
+        });
       },
     });
 
@@ -134,12 +137,19 @@ function openStallPanel(farm, row, col) {
       bg: '#fff0f0', size: 14, padX: 3, padY: 1,
       onClick: () => {
         const price = sys.getSellPrice(animal);
-        if (!askConfirm(`${cfg.emoji} ${animal.name} (${STAGE_LABELS[stage]}) verkaufen für ${price}€?`)) return;
-        sys.sellAnimal(animal);
-        farm.showToast(`💰 ${animal.name} für ${price}€ verkauft!`);
-        farm.renderAllTiles();
-        farm.updateHUD();
-        reopen();
+        uiConfirm(ui, {
+          title: `${cfg.emoji} ${animal.name} verkaufen?`,
+          text: `${STAGE_LABELS[stage][0].toUpperCase()}${STAGE_LABELS[stage].slice(1)}, du bekommst ${formatNumber(price)}€.`
+            + (coat.rarity >= 2 ? `\nAchtung: ${animal.name} hat eine besondere Farbe (${coat.name} ${COAT_RARITY[coat.rarity].stars}).` : ''),
+          yes: '💰 Ja, verkaufen', danger: true,
+          onYes: () => {
+            sys.sellAnimal(animal);
+            farm.showToast(`💰 ${animal.name} für ${formatNumber(price)}€ verkauft!`);
+            farm.renderAllTiles();
+            farm.updateHUD();
+            reopen();
+          },
+        });
       },
     });
 

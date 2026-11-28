@@ -21,7 +21,7 @@ const REPORT_INCOME_LABELS = {
 };
 
 // Meldungen, die der Bericht schon auf andere Weise zeigt
-const REPORT_COVERED_PREFIXES = ['📦', '🍼', '✨', '💀', '🏪', '🛍️', '☕', '🔬 Forschungs-Einkommen', '🗺️', '🌾', '🏇', '🏛️', '🏭', '🎉', '🏗️'];
+const REPORT_COVERED_PREFIXES = ['📦', '🍼', '✨', '🌻', '🏪', '🛍️', '☕', '🔬 Forschungs-Einkommen', '🗺️', '🌾', '🏇', '🏛️', '🏭', '🎉', '🏗️'];
 
 // Liste von Namen, höchstens max, der Rest als „und N weitere"
 function reportNames(items, max, format = it => it.name) {
@@ -69,7 +69,7 @@ function buildDayReportLines(farm, report, notes) {
       lines.push({ text: `✨ ${b.name} hat eine besondere Farbe: ${coat.name} ${COAT_RARITY[coat.rarity].stars}`, bold: true, color: '#b8860b' });
     }
   }
-  if (report.deaths.length) lines.push({ text: `🕊️ Abschied genommen: ${reportNames(report.deaths, 4)}`, color: UI.css.soft, gap: report.births.length ? 0 : 6 });
+  if (report.deaths.length) lines.push({ text: `🌻 Auf den Gnadenhof gezogen: ${reportNames(report.deaths, 4)}`, color: UI.css.soft, gap: report.births.length ? 0 : 6 });
 
   // Besonderes
   if (report.finished.length) lines.push({ text: `🏗️ Fertig gebaut: ${reportNames(report.finished.map(name => ({ name })), 3)}`, gap: 6 });

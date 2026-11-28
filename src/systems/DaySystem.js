@@ -16,7 +16,7 @@ class DaySystem {
   //   { day, weather, moneyBefore, moneyAfter, levelBefore, levelAfter,
   //     income: { riding, hofladen, shop, cafe, research, land, projects, penguins },
   //     produced: { ei: 12, … }, processed: { kaese: 3, … }, harvest: { getreide: 20, … },
-  //     births: [{name,type,coat,rarity}], deaths: [{name,type}], finished: ['Scheune', …],
+  //     births: [{name,type,coat,rarity}], deaths: [{name,type,coat}] (Umzug auf den Gnadenhof), finished: ['Scheune', …],
   //     ridersSent, tournamentToday }
   advanceDay() {
     const s = this.scene;
