@@ -1,16 +1,35 @@
 /* ══════════════════════════════════════
-   SaveManager — Speichern & Laden v3
+   SaveManager — Speichern & Laden (Format v5)
 
-   Slots:
-   - 'autosave'     — Automatisch nach jedem Tag
-   - 'slot_1'       — Manueller Slot 1
-   - 'slot_2'       — Manueller Slot 2
-   - 'slot_3'       — Manueller Slot 3
+   Jede Farm hat einen festen Platz (slot_1 bis slot_3) mit zwei Ständen:
+   - 'slot_N'       — von Hand gespeichert (💾)
+   - 'auto_slot_N'  — automatisch nach jedem Tag
+   Das Menü lädt immer den neueren der beiden.
+
+   Weitere Schlüssel:
+   - 'autosave'     — alter, gemeinsamer Autosave (Format v4). Wird nie
+                      gelöscht; neue Autosaves gehen in 'auto_slot_N'.
+   - 'trash_slot_N' — letzter überschriebener oder gelöschter Stand
    ══════════════════════════════════════ */
 
 const SAVE_PREFIX = 'meineFarm_v3_';
 const SAVE_PREFIX_OLD = 'meineFarm_';
-const SAVE_SLOTS = ['autosave', 'slot_1', 'slot_2', 'slot_3'];
+const SAVE_VERSION = 5;
+const FARM_SLOTS = ['slot_1', 'slot_2', 'slot_3'];
+const LEGACY_AUTOSAVE = 'autosave';
+const SAVE_SLOTS = [LEGACY_AUTOSAVE, ...FARM_SLOTS, ...FARM_SLOTS.map(s => 'auto_' + s)];
+const LEGACY_ADOPTED_KEY = SAVE_PREFIX + 'autosave_adopted';
+const MAX_IMPORT_BYTES = 2 * 1024 * 1024;
+
+function defaultUpgradeState(level) {
+  return { level: level || 0, building: false, buildDaysLeft: 0, targetLevel: 0 };
+}
+
+function defaultProducts() {
+  const p = {};
+  for (const key of Object.keys(PRODUCT_CONFIG)) p[key] = 0;
+  return p;
+}
 
 // Game State — globales Objekt
 const G = {
@@ -21,16 +40,15 @@ const G = {
   weather: 'sonnig',
   weatherForecast: [],
   food: { heu: 20, getreide: 80, schrot: 25 },
-  products: { ei: 0, milch: 0, wolle: 0, ziegenmilch: 0, lamawolle: 0, alpakawolle: 0 },
+  products: defaultProducts(),
   animals: [],
   nextAnimalId: 1,
   totalBreeds: 0,
-  hofladen: { level: 0, building: false, buildDaysLeft: 0, targetLevel: 0 },
-  cafe: { level: 0, building: false, buildDaysLeft: 0, targetLevel: 0 },
-  shop: { level: 0, building: false, buildDaysLeft: 0, targetLevel: 0 },
+  hofladen: defaultUpgradeState(0),
+  cafe: defaultUpgradeState(0),
+  shop: defaultUpgradeState(0),
   research: { active: null, completed: [] },
-  family: { hunger: 100, satisfaction: 100 },
-  farmhouse: { level: 1, building: false, buildDaysLeft: 0, targetLevel: 0 },
+  farmhouse: defaultUpgradeState(1),
   availableOrders: [],
   activeOrder: null,
   completedOrders: 0,
@@ -42,15 +60,35 @@ const G = {
 
 class SaveManager {
 
-  // ─── Speichern ───
-  static save(slotId, grid, slotName) {
-    if (!SAVE_SLOTS.includes(slotId)) {
-      console.error('Ungültiger Slot:', slotId);
+  // ─── Speicher-Zugriff (alle Lese-/Schreibfehler abgefangen) ───
+  static readRaw(id) {
+    try {
+      const raw = localStorage.getItem(SAVE_PREFIX + id);
+      return raw ? JSON.parse(raw) : null;
+    } catch (e) {
+      console.error('Load failed:', id, e);
+      return null;
+    }
+  }
+
+  static writeRaw(id, data) {
+    try {
+      localStorage.setItem(SAVE_PREFIX + id, JSON.stringify(data));
+      return true;
+    } catch (e) {
+      console.error('Save failed:', id, e);
       return false;
     }
+  }
 
-    const data = {
-      version: 4,
+  static autoSlotId(slotId) {
+    return 'auto_' + slotId;
+  }
+
+  // ─── Spielstand aus dem laufenden Spiel bauen ───
+  static buildSaveData(slotId, grid, slotName) {
+    return {
+      version: SAVE_VERSION,
       slotId: slotId,
       slotName: slotName || SaveManager.generateSlotName(),
       farmName: G._farmName || 'Meine Farm',
@@ -69,13 +107,15 @@ class SaveManager {
         totalBreeds: G.totalBreeds || 0,
         weather: G.weather,
         weatherForecast: G.weatherForecast ? [...G.weatherForecast] : [],
-        hofladen: G.hofladen ? { ...G.hofladen } : { level: 0, building: false, buildDaysLeft: 0, targetLevel: 0 },
-        cafe: G.cafe ? { ...G.cafe } : { level: 0, building: false, buildDaysLeft: 0, targetLevel: 0 },
-        shop: G.shop ? { ...G.shop } : { level: 0, building: false, buildDaysLeft: 0, targetLevel: 0 },
-        research: G.research ? { active: G.research.active ? { ...G.research.active } : null, completed: [...(G.research.completed || [])] } : { active: null, completed: [] },
-        family: G.family ? { ...G.family } : { hunger: 100, satisfaction: 100 },
-        farmhouse: G.farmhouse ? { ...G.farmhouse } : { level: 1, building: false, buildDaysLeft: 0, targetLevel: 0 },
-        availableOrders: G.availableOrders ? G.availableOrders.map(o => ({ ...o })) : [],
+        hofladen: { ...defaultUpgradeState(0), ...G.hofladen },
+        cafe: { ...defaultUpgradeState(0), ...G.cafe },
+        shop: { ...defaultUpgradeState(0), ...G.shop },
+        research: {
+          active: G.research?.active ? { ...G.research.active } : null,
+          completed: [...(G.research?.completed || [])],
+        },
+        farmhouse: { ...defaultUpgradeState(1), ...G.farmhouse },
+        availableOrders: (G.availableOrders || []).map(o => ({ ...o })),
         activeOrder: G.activeOrder ? { ...G.activeOrder } : null,
         completedOrders: G.completedOrders || 0,
       },
@@ -84,85 +124,225 @@ class SaveManager {
       grid: SaveManager.serializeGrid(grid),
 
       // Meta für Slot-Anzeige
-      meta: {
-        day: G.day,
-        money: Math.round(G.money),
-        animalCount: G.animals.length,
-        animalTypes: new Set(G.animals.map(a => a.type)).size,
-        level: G.level,
-        levelTitle: SaveManager.getLevelTitle(G.level),
-        farmName: G._farmName || 'Meine Farm',
-      }
+      meta: SaveManager.buildMeta(G, G._farmName),
     };
+  }
 
-    try {
-      const json = JSON.stringify(data);
-      localStorage.setItem(SAVE_PREFIX + slotId, json);
-      console.log(`Saved to ${slotId}: ${(json.length / 1024).toFixed(1)} KB`);
-      return true;
-    } catch (e) {
-      console.error('Save failed:', e);
-      if (e.name === 'QuotaExceededError' && slotId !== 'autosave') {
-        localStorage.removeItem(SAVE_PREFIX + 'autosave');
-        try {
-          localStorage.setItem(SAVE_PREFIX + slotId, JSON.stringify(data));
-          return true;
-        } catch (e2) {
-          return false;
-        }
-      }
+  static buildMeta(state, farmName) {
+    const animals = state.animals || [];
+    return {
+      day: state.day,
+      money: Math.round(state.money),
+      animalCount: animals.length,
+      animalTypes: new Set(animals.map(a => a.type)).size,
+      level: state.level,
+      levelTitle: getLevelTitleText(state.level),
+      farmName: farmName || 'Meine Farm',
+    };
+  }
+
+  // ─── Speichern ───
+  static save(slotId, grid, slotName) {
+    if (!SAVE_SLOTS.includes(slotId)) {
+      console.error('Ungültiger Slot:', slotId);
       return false;
     }
+    const data = SaveManager.buildSaveData(slotId, grid, slotName);
+    if (SaveManager.writeRaw(slotId, data)) return true;
+
+    // Speicher voll: Papierkorb leeren und noch einmal versuchen
+    for (const s of FARM_SLOTS) {
+      try { localStorage.removeItem(SAVE_PREFIX + 'trash_' + s); } catch (e) { /* ignore */ }
+    }
+    return SaveManager.writeRaw(slotId, data);
+  }
+
+  // Automatisch speichern: in den Autosave der aktiven Farm.
+  // Ohne aktive Farm (alter Autosave geladen, noch kein Platz gewählt)
+  // bleibt es beim alten gemeinsamen Autosave.
+  static autoSave(grid) {
+    const target = G._activeSlot ? SaveManager.autoSlotId(G._activeSlot) : LEGACY_AUTOSAVE;
+    return SaveManager.save(target, grid, '⏰ Autosave');
   }
 
   // ─── Laden ───
   static load(slotId) {
-    try {
-      const raw = localStorage.getItem(SAVE_PREFIX + slotId);
-      if (!raw) return null;
-      return JSON.parse(raw);
-    } catch (e) {
-      console.error('Load failed:', e);
-      return null;
+    return SaveManager.readRaw(slotId);
+  }
+
+  // ─── Alten Spielstand auf das aktuelle Format bringen ───
+  // Rein rechnerisch: verändert die Eingabe nicht und braucht keinen Browser.
+  // Wird bei jedem Laden ausgeführt, auch für Stände im aktuellen Format,
+  // damit beschädigte oder von Hand bearbeitete Dateien das Spiel nicht stören.
+  static migrate(saveData) {
+    if (!saveData || typeof saveData !== 'object' || !saveData.state || typeof saveData.state !== 'object') return null;
+    const src = saveData.state;
+    const num = (v, fallback) => (typeof v === 'number' && isFinite(v) ? v : fallback);
+    const upgrade = (v, baseLevel) => {
+      const d = defaultUpgradeState(baseLevel);
+      if (!v || typeof v !== 'object') return d;
+      return {
+        level: num(v.level, d.level),
+        building: !!v.building,
+        buildDaysLeft: num(v.buildDaysLeft, 0),
+        targetLevel: num(v.targetLevel, 0),
+      };
+    };
+
+    const s = {};
+    s.money = num(src.money, 1000);
+    s.day = Math.max(1, Math.floor(num(src.day, 1)));
+    s.xp = Math.max(0, Math.floor(num(src.xp, 0)));
+
+    // Level: Niemand verliert ein Level. Ältere Stände haben teils ein
+    // höheres Level, als die heutige Tabelle für ihre XP vorsieht.
+    const maxLevel = LEVELS[LEVELS.length - 1].level;
+    s.level = clamp(Math.max(Math.floor(num(src.level, 1)), levelForXp(s.xp)), 1, maxLevel);
+
+    // Futter & Produkte: alle bekannten Schlüssel vorhanden, nichts negativ
+    s.food = { heu: 20, getreide: 80, schrot: 25 };
+    if (src.food && typeof src.food === 'object') {
+      for (const key of Object.keys(FOOD_CONFIG)) {
+        if (src.food[key] !== undefined) s.food[key] = Math.max(0, num(src.food[key], 0));
+      }
     }
+    s.products = defaultProducts();
+    if (src.products && typeof src.products === 'object') {
+      for (const key of Object.keys(PRODUCT_CONFIG)) {
+        s.products[key] = Math.max(0, Math.floor(num(src.products[key], 0)));
+      }
+    }
+
+    // Tiere: nur bekannte Arten, alle Felder vorhanden, IDs eindeutig
+    const seenIds = new Set();
+    s.animals = [];
+    for (const a of (Array.isArray(src.animals) ? src.animals : [])) {
+      if (!a || typeof a !== 'object' || !ANIMAL_CONFIG[a.type]) continue;
+      const id = num(a.id, NaN);
+      if (!isFinite(id) || seenIds.has(id)) continue;
+      seenIds.add(id);
+      s.animals.push({
+        ...a,
+        id,
+        name: typeof a.name === 'string' && a.name.trim() ? a.name.slice(0, 40) : ANIMAL_CONFIG[a.type].name,
+        gender: a.gender === 'm' ? 'm' : 'f',
+        age: Math.max(0, Math.floor(num(a.age, 0))),
+        hunger: clamp(num(a.hunger, 80), 0, 100),
+        happy: clamp(num(a.happy, 75), 0, 100),
+        pregnant: !!a.pregnant,
+        pregDays: Math.max(0, Math.floor(num(a.pregDays, 0))),
+        buildingId: a.buildingId ?? null,
+      });
+    }
+    const maxId = s.animals.reduce((m, a) => Math.max(m, a.id), 0);
+    s.nextAnimalId = Math.max(Math.floor(num(src.nextAnimalId, 1)), maxId + 1);
+    s.totalBreeds = Math.max(0, Math.floor(num(src.totalBreeds, 0)));
+
+    s.weather = WEATHER_TYPES[src.weather] ? src.weather : 'sonnig';
+    s.weatherForecast = (Array.isArray(src.weatherForecast) ? src.weatherForecast : []).filter(w => WEATHER_TYPES[w]).slice(0, 3);
+
+    s.hofladen = upgrade(src.hofladen, 0);
+    s.cafe = upgrade(src.cafe, 0);
+    s.shop = upgrade(src.shop, 0);
+    s.farmhouse = upgrade(src.farmhouse, 1);
+    s.hofladen.level = clamp(s.hofladen.level, 0, HOFLADEN_LEVELS.length - 1);
+    s.cafe.level = clamp(s.cafe.level, 0, CAFE_LEVELS.length - 1);
+    s.shop.level = clamp(s.shop.level, 0, SHOP_LEVELS.length - 1);
+    s.farmhouse.level = clamp(s.farmhouse.level, 1, FARMHOUSE_LEVELS.length - 1);
+
+    const completed = Array.isArray(src.research?.completed) ? src.research.completed : [];
+    const active = src.research?.active;
+    s.research = {
+      completed: [...new Set(completed.filter(id => RESEARCH_CONFIG[id]))],
+      active: active && RESEARCH_CONFIG[active.id] ? { id: active.id, daysLeft: Math.max(1, num(active.daysLeft, 1)) } : null,
+    };
+
+    const validOrder = o => o && typeof o === 'object' && PRODUCT_CONFIG[o.product] && num(o.amount, 0) > 0;
+    s.availableOrders = (Array.isArray(src.availableOrders) ? src.availableOrders : []).filter(validOrder).map(o => ({ ...o }));
+    s.activeOrder = validOrder(src.activeOrder) ? { ...src.activeOrder } : null;
+    s.completedOrders = Math.max(0, Math.floor(num(src.completedOrders, 0)));
+
+    // Raster: unbekannte Gebäude entfernen, Gebäude-IDs eindeutig machen
+    const grid = SaveManager.migrateGrid(saveData.grid);
+
+    const farmName = typeof saveData.farmName === 'string' && saveData.farmName.trim()
+      ? saveData.farmName.trim().slice(0, 40)
+      : (saveData.meta?.farmName || 'Meine Farm');
+
+    return {
+      version: SAVE_VERSION,
+      slotId: saveData.slotId || null,
+      slotName: saveData.slotName || null,
+      farmName,
+      savedAt: saveData.savedAt || new Date().toISOString(),
+      state: s,
+      grid,
+      meta: SaveManager.buildMeta(s, farmName),
+    };
+  }
+
+  static migrateGrid(savedGrid) {
+    if (!Array.isArray(savedGrid)) return null;
+    const seen = new Set();
+    let n = 0;
+    return savedGrid.map(row => (Array.isArray(row) ? row : []).map(cell => {
+      if (!cell || typeof cell !== 'object') return { type: 'empty', landType: 'gras', building: null };
+      const out = {
+        type: cell.type || 'empty',
+        landType: cell.type === 'locked' ? (cell.landType || null) : (LAND_CONFIG[cell.landType] ? cell.landType : 'gras'),
+        building: null,
+      };
+      if (cell.farmhouseSection) out.farmhouseSection = cell.farmhouseSection;
+      const b = cell.building;
+      if (b && typeof b === 'object' && BUILDING_CONFIG[b.key]) {
+        let id = b.id || ('bldg_migrated_' + (++n));
+        if (seen.has(id)) id = id + '_' + (++n);
+        seen.add(id);
+        out.building = {
+          key: b.key,
+          id,
+          level: b.level,
+          animals: Array.isArray(b.animals) ? [...b.animals] : [],
+          constructing: !!b.constructing,
+          buildDaysLeft: Math.max(0, Number(b.buildDaysLeft) || 0),
+        };
+        if (out.type !== 'farmhouse') out.type = 'building';
+      } else if (out.type === 'building') {
+        out.type = 'empty';
+      }
+      return out;
+    }));
   }
 
   // ─── Save in Game State übernehmen ───
   static restoreToGameState(saveData) {
-    if (!saveData || !saveData.state) return false;
+    const data = SaveManager.migrate(saveData);
+    if (!data) return false;
+    const s = data.state;
 
-    const s = saveData.state;
-
-    G.money = s.money ?? 1000;
-    G.day = s.day ?? 1;
-    G.xp = s.xp ?? 0;
-    G.level = s.level ?? 1;
-
-    // Food — sicherstellen dass alle Keys existieren
-    G.food = s.food || {};
-    if (G.food.heu === undefined) G.food.heu = 20;
-    if (G.food.getreide === undefined) G.food.getreide = 80;
-    if (G.food.schrot === undefined) G.food.schrot = 25;
-
-    G.products = s.products || { ei: 0, milch: 0, wolle: 0, ziegenmilch: 0, lamawolle: 0, alpakawolle: 0 };
-    G.animals = s.animals || [];
-    G.nextAnimalId = s.nextAnimalId || (G.animals.length > 0 ? Math.max(...G.animals.map(a => a.id)) + 1 : 1);
-    G.totalBreeds = s.totalBreeds || 0;
-    G.weather = s.weather || 'sonnig';
-    G.weatherForecast = s.weatherForecast || [];
-    G.hofladen = s.hofladen || { level: 0, building: false, buildDaysLeft: 0, targetLevel: 0 };
-    G.cafe = s.cafe || { level: 0, building: false, buildDaysLeft: 0, targetLevel: 0 };
-    G.shop = s.shop || { level: 0, building: false, buildDaysLeft: 0, targetLevel: 0 };
-    G.research = s.research || { active: null, completed: [] };
-    G.family = s.family || { hunger: 100, satisfaction: 100 };
-    G.farmhouse = s.farmhouse || { level: 1, building: false, buildDaysLeft: 0, targetLevel: 0 };
-    G.availableOrders = s.availableOrders || [];
-    G.activeOrder = s.activeOrder || null;
-    G.completedOrders = s.completedOrders || 0;
+    G.money = s.money;
+    G.day = s.day;
+    G.xp = s.xp;
+    G.level = s.level;
+    G.food = s.food;
+    G.products = s.products;
+    G.animals = s.animals;
+    G.nextAnimalId = s.nextAnimalId;
+    G.totalBreeds = s.totalBreeds;
+    G.weather = s.weather;
+    G.weatherForecast = s.weatherForecast;
+    G.hofladen = s.hofladen;
+    G.cafe = s.cafe;
+    G.shop = s.shop;
+    G.research = s.research;
+    G.farmhouse = s.farmhouse;
+    G.availableOrders = s.availableOrders;
+    G.activeOrder = s.activeOrder;
+    G.completedOrders = s.completedOrders;
 
     // Runtime-Felder aus Save-Metadaten
-    G._farmName = saveData.farmName || 'Meine Farm';
-    G._savedGrid = saveData.grid || null;
+    G._farmName = data.farmName;
+    G._savedGrid = data.grid;
 
     return true;
   }
@@ -174,7 +354,7 @@ class SaveManager {
       if (!cell) return null;
       return {
         type: cell.type || 'empty',
-        landType: cell.landType || 'gras',
+        landType: cell.landType || (cell.type === 'locked' ? null : 'gras'),
         building: cell.building ? {
           key: cell.building.key,
           id: cell.building.id,
@@ -194,55 +374,155 @@ class SaveManager {
       if (!cell) return { type: 'empty', building: null, landType: 'gras', sprites: {}, baseTile: null };
       return {
         type: cell.type || 'empty',
-        landType: cell.landType || 'gras',
+        landType: cell.landType || (cell.type === 'locked' ? null : 'gras'),
         building: cell.building ? { ...cell.building } : null,
+        farmhouseSection: cell.farmhouseSection,
         sprites: {},
         baseTile: null,
       };
     }));
   }
 
-  // ─── Slot löschen ───
-  static deleteSlot(slotId) {
-    localStorage.removeItem(SAVE_PREFIX + slotId);
+  // ─── Infos für das Menü ───
+  static slotInfo(id) {
+    const data = SaveManager.readRaw(id);
+    if (!data || !data.meta) return null;
+    const meta = { ...data.meta, levelTitle: getLevelTitleText(data.meta.level) };
+    return {
+      slotId: id,
+      slotName: data.slotName || id,
+      farmName: data.farmName || data.meta.farmName || 'Meine Farm',
+      savedAt: data.savedAt,
+      meta,
+      exists: true,
+    };
   }
 
-  // ─── Alle Slot-Infos für Menü ───
-  static getSlotInfos() {
-    const infos = [];
-    for (const slotId of SAVE_SLOTS) {
-      const data = SaveManager.load(slotId);
-      if (data && data.meta) {
-        infos.push({
-          slotId,
-          slotName: data.slotName || slotId,
-          farmName: data.farmName || data.meta.farmName || 'Meine Farm',
-          savedAt: data.savedAt,
-          meta: data.meta,
-          exists: true,
-        });
-      } else {
-        infos.push({
-          slotId,
-          slotName: null,
-          farmName: null,
-          savedAt: null,
-          meta: null,
-          exists: false,
-        });
+  // Je Farm-Platz: von Hand gespeicherter Stand, Autosave und der neuere der beiden
+  static getFarmSlots() {
+    return FARM_SLOTS.map(slotId => {
+      const manual = SaveManager.slotInfo(slotId);
+      const auto = SaveManager.slotInfo(SaveManager.autoSlotId(slotId));
+      let latest = manual || auto;
+      if (manual && auto) latest = SaveManager.isNewer(auto, manual) ? auto : manual;
+      return { slotId, manual, auto, latest, exists: !!latest };
+    });
+  }
+
+  static isNewer(a, b) {
+    return (Date.parse(a.savedAt) || 0) > (Date.parse(b.savedAt) || 0);
+  }
+
+  // Alter gemeinsamer Autosave — nur noch sichtbar, solange er keiner Farm zugeordnet ist
+  static getLegacyAutosave() {
+    const info = SaveManager.slotInfo(LEGACY_AUTOSAVE);
+    if (!info) return null;
+    try {
+      if (localStorage.getItem(LEGACY_ADOPTED_KEY) === info.savedAt) return null;
+    } catch (e) { /* ignore */ }
+    return info;
+  }
+
+  // Ordnet den alten gemeinsamen Autosave einer Farm zu:
+  //   1. der Farm mit demselben Namen (wenn es genau eine gibt), sonst
+  //   2. dem ersten freien Platz.
+  // Der alte Autosave selbst bleibt als Sicherung im Speicher liegen.
+  static adoptLegacyAutosave() {
+    const legacy = SaveManager.getLegacyAutosave();
+    if (!legacy) return null;
+    const slots = SaveManager.getFarmSlots();
+    const sameName = slots.filter(s => s.exists && s.latest.farmName === legacy.farmName);
+
+    let target = null;
+    if (sameName.length === 1) {
+      target = sameName[0];
+      // Der Farm-Stand ist schon neuer: alter Autosave ist überholt
+      if (!SaveManager.isNewer(legacy, target.latest)) {
+        SaveManager.markLegacyAdopted(legacy);
+        return null;
       }
+    } else if (sameName.length === 0) {
+      target = slots.find(s => !s.exists) || null;
     }
-    return infos;
+    if (!target) return null;
+
+    const data = SaveManager.readRaw(LEGACY_AUTOSAVE);
+    const autoId = SaveManager.autoSlotId(target.slotId);
+    if (!SaveManager.writeRaw(autoId, { ...data, slotId: autoId })) return null;
+    SaveManager.markLegacyAdopted(legacy);
+    return target.slotId;
+  }
+
+  static markLegacyAdopted(legacyInfo) {
+    try { localStorage.setItem(LEGACY_ADOPTED_KEY, legacyInfo.savedAt); } catch (e) { /* ignore */ }
+  }
+
+  // ─── Farm-Platz freimachen ───
+  // Der neueste Stand wandert in den Papierkorb ('trash_slot_N'),
+  // dann werden beide Stände des Platzes entfernt.
+  static clearFarmSlot(slotId) {
+    if (!FARM_SLOTS.includes(slotId)) return;
+    const autoId = SaveManager.autoSlotId(slotId);
+    const manual = SaveManager.readRaw(slotId);
+    const auto = SaveManager.readRaw(autoId);
+    let newest = manual || auto;
+    if (manual && auto) newest = SaveManager.isNewer(auto, manual) ? auto : manual;
+    if (newest) SaveManager.writeRaw('trash_' + slotId, newest);
+    try {
+      localStorage.removeItem(SAVE_PREFIX + slotId);
+      localStorage.removeItem(SAVE_PREFIX + autoId);
+    } catch (e) { /* ignore */ }
+  }
+
+  static deleteSlot(slotId) {
+    SaveManager.clearFarmSlot(slotId);
   }
 
   // ─── Hat irgendein Save? ───
   static hasAnySave() {
-    return SAVE_SLOTS.some(id => localStorage.getItem(SAVE_PREFIX + id) !== null);
+    return SAVE_SLOTS.some(id => {
+      try { return localStorage.getItem(SAVE_PREFIX + id) !== null; } catch (e) { return false; }
+    });
   }
 
-  // ─── Auto-Save ───
-  static autoSave(grid) {
-    return SaveManager.save('autosave', grid, '⏰ Autosave');
+  // ─── Als Datei sichern / aus Datei laden ───
+  static exportText(storageId) {
+    const data = SaveManager.readRaw(storageId);
+    if (!data) return null;
+    return JSON.stringify({ app: 'MeineFarm', exportVersion: 1, exportedAt: new Date().toISOString(), save: data }, null, 1);
+  }
+
+  static exportFileName(info) {
+    const safe = (info.farmName || 'Farm').replace(/[^\p{L}\p{N} _-]/gu, '').trim().replace(/\s+/g, '_') || 'Farm';
+    return `MeineFarm_${safe}_Tag${info.meta.day}.json`;
+  }
+
+  // Liest eine Sicherungs-Datei. Rückgabe: geprüfter Spielstand im aktuellen
+  // Format. Wirft einen Fehler mit verständlichem Text, wenn die Datei nicht passt.
+  static parseImport(text) {
+    if (typeof text !== 'string' || text.length === 0) throw new Error('Die Datei ist leer.');
+    if (text.length > MAX_IMPORT_BYTES) throw new Error('Die Datei ist zu groß.');
+    let parsed;
+    try {
+      parsed = JSON.parse(text);
+    } catch (e) {
+      throw new Error('Das ist keine Spielstand-Datei.');
+    }
+    const raw = parsed && parsed.app === 'MeineFarm' && parsed.save ? parsed.save : parsed;
+    if (!raw || typeof raw !== 'object' || !raw.state || !Array.isArray(raw.grid)) {
+      throw new Error('Das ist keine Spielstand-Datei von „Meine Farm".');
+    }
+    const data = SaveManager.migrate(raw);
+    if (!data || !data.grid || data.grid.length === 0) throw new Error('Der Spielstand in der Datei ist beschädigt.');
+    return data;
+  }
+
+  // Schreibt einen importierten Stand als Autosave in einen Farm-Platz
+  static writeImported(slotId, data) {
+    if (!FARM_SLOTS.includes(slotId)) return false;
+    SaveManager.clearFarmSlot(slotId);
+    const autoId = SaveManager.autoSlotId(slotId);
+    return SaveManager.writeRaw(autoId, { ...data, slotId: autoId, savedAt: new Date().toISOString() });
   }
 
   // ─── Slot-Name generieren ───
@@ -251,51 +531,32 @@ class SaveManager {
     return `Tag ${G.day} — ${now.toLocaleDateString('de-DE')} ${now.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' })}`;
   }
 
-  // ─── Level-Titel (für Meta-Anzeige) ───
-  static getLevelTitle(level) {
-    const titles = {
-      1: 'Anfänger', 2: 'Lehrling', 3: 'Bauer', 4: 'Schäfer', 5: 'Pferdeflüsterer',
-      6: 'Hirte', 7: 'Tierfreund', 8: 'Zoohalter', 9: 'Meisterbauer', 10: 'Farmlegende',
-      11: 'Meisterfarmerin', 12: 'Diamantbauer', 13: 'Champion', 14: 'Weltbauer', 15: 'Legende',
-    };
-    return titles[level] || `Level ${level}`;
-  }
-
-  // ─── Migration: alte Saves (v2/v3 altes Prefix) → v4 ───
+  // ─── Migration: alte Saves (v2/v3 altes Prefix) → neues Prefix ───
   static migrateOldSaves() {
     let migrated = false;
 
     // 1. Ganz altes Format (meineFarm_phaser)
     try {
       const raw = localStorage.getItem('meineFarm_phaser');
-      if (raw) {
+      if (raw && !localStorage.getItem(SAVE_PREFIX + LEGACY_AUTOSAVE)) {
         const old = JSON.parse(raw);
         if (old && old.G) {
-          Object.assign(G, old.G);
-          if (!G.weatherForecast) G.weatherForecast = [];
-          const grid = old.grid || null;
+          const state = JSON.parse(JSON.stringify(old.G));
           const data = {
             version: 4,
-            slotId: 'autosave',
+            slotId: LEGACY_AUTOSAVE,
             slotName: '⏰ Migriert',
             farmName: 'Meine Farm',
             savedAt: new Date().toISOString(),
-            state: JSON.parse(JSON.stringify(G)),
-            grid: grid,
-            meta: {
-              day: G.day,
-              money: Math.round(G.money),
-              animalCount: G.animals ? G.animals.length : 0,
-              animalTypes: G.animals ? new Set(G.animals.map(a => a.type)).size : 0,
-              level: G.level,
-              levelTitle: SaveManager.getLevelTitle(G.level),
-              farmName: 'Meine Farm',
-            }
+            state,
+            grid: old.grid || null,
+            meta: SaveManager.buildMeta({ ...state, animals: state.animals || [], level: state.level || 1, day: state.day || 1, money: state.money || 0 }, 'Meine Farm'),
           };
-          localStorage.setItem(SAVE_PREFIX + 'autosave', JSON.stringify(data));
-          localStorage.removeItem('meineFarm_phaser');
-          console.log('Migrated meineFarm_phaser → v4 autosave');
-          migrated = true;
+          if (SaveManager.writeRaw(LEGACY_AUTOSAVE, data)) {
+            localStorage.removeItem('meineFarm_phaser');
+            console.log('Migrated meineFarm_phaser → autosave');
+            migrated = true;
+          }
         }
       }
     } catch (e) {
@@ -303,7 +564,7 @@ class SaveManager {
     }
 
     // 2. Altes Prefix meineFarm_ → neues Prefix meineFarm_v3_
-    for (const slotId of SAVE_SLOTS) {
+    for (const slotId of [LEGACY_AUTOSAVE, ...FARM_SLOTS]) {
       try {
         const oldKey = SAVE_PREFIX_OLD + slotId;
         const newKey = SAVE_PREFIX + slotId;
@@ -313,11 +574,11 @@ class SaveManager {
         if (!raw) continue;
         const data = JSON.parse(raw);
         if (!data) continue;
-        // Version hochsetzen und farmName ergänzen
-        data.version = 4;
         if (!data.farmName) data.farmName = 'Meine Farm';
         if (data.meta && !data.meta.farmName) data.meta.farmName = 'Meine Farm';
         localStorage.setItem(newKey, JSON.stringify(data));
+        // Alten Schlüssel entfernen (Inhalt ist kopiert), sonst käme eine
+        // später gelöschte Farm beim nächsten Start zurück
         localStorage.removeItem(oldKey);
         console.log(`Migrated ${oldKey} → ${newKey}`);
         migrated = true;

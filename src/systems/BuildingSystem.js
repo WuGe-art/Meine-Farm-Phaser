@@ -37,7 +37,7 @@ class BuildingSystem {
     cell.type = 'building';
     cell.building = {
       key: key,
-      id: 'bldg_' + Date.now(),
+      id: this.newBuildingId('bldg'),
       animals: [],
       constructing: config.buildDays > 0,
       buildDaysLeft: config.buildDays,
@@ -58,6 +58,144 @@ class BuildingSystem {
     }
 
     return true;
+  }
+
+  // Eindeutige Gebäude-ID (Zeit + Zähler, damit zwei Gebäude in derselben
+  // Millisekunde nie dieselbe ID bekommen)
+  newBuildingId(prefix) {
+    this._idCounter = (this._idCounter || 0) + 1;
+    return `${prefix}_${Date.now()}_${this._idCounter}`;
+  }
+
+  // ─── Gebäude automatisch auf ein freies Feld stellen ───
+  // Für Forschungs-Gebäude und Läden. Bevorzugt normale Wiese, damit kein
+  // Wald oder Bach zugebaut wird. Rückgabe: true, wenn ein Platz gefunden wurde.
+  placeAutoBuilding(buildingKey, idPrefix, { silent = false } = {}) {
+    const config = BUILDING_CONFIG[buildingKey];
+    if (!config) return false;
+    const grid = this.scene.grid;
+
+    let target = null;
+    let fallback = null;
+    for (let r = 0; r < grid.length && !target; r++) {
+      for (let c = 0; c < grid[r].length; c++) {
+        const cell = grid[r][c];
+        if (cell.type !== 'empty') continue;
+        if ((cell.landType || 'gras') === 'gras') { target = { r, c }; break; }
+        if (!fallback) fallback = { r, c };
+      }
+    }
+    target = target || fallback;
+
+    if (!target) {
+      if (!silent) this.scene.showToast(`⚠️ Kein Platz für ${config.name}! Kaufe ein Feld.`);
+      return false;
+    }
+
+    const cell = grid[target.r][target.c];
+    cell.type = 'building';
+    cell.building = {
+      key: buildingKey,
+      id: this.newBuildingId(idPrefix || 'auto'),
+      animals: [],
+      constructing: false,
+      buildDaysLeft: 0,
+    };
+    this.scene.renderTile(target.r, target.c);
+    if (!silent) this.scene.showToast(`🏗️ ${config.emoji} ${config.name} gebaut!`);
+    return true;
+  }
+
+  findBuildingCells(buildingKey) {
+    const cells = [];
+    const grid = this.scene.grid;
+    for (let r = 0; r < grid.length; r++) {
+      for (let c = 0; c < grid[r].length; c++) {
+        const cell = grid[r][c];
+        if (cell.building && cell.building.key === buildingKey) cells.push(cell);
+      }
+    }
+    return cells;
+  }
+
+  // ─── Läden: Stufe (Menü „Upgrades") und Gebäude auf dem Hof abgleichen ───
+  // Die Stufe in G.hofladen / G.cafe / G.shop ist die Wahrheit. Das Gebäude
+  // auf dem Hof zeigt sie nur an. Ältere Spielstände haben Café oder
+  // Bauernladen direkt als Gebäude gekauft: das zählt als Stufe 1.
+  syncServiceBuildings({ silent = false } = {}) {
+    let changed = false;
+    for (const [buildingKey, config] of Object.entries(BUILDING_CONFIG)) {
+      if (!config.isService) continue;
+      const state = G[config.service];
+      if (!state) continue;
+      const cells = this.findBuildingCells(buildingKey);
+
+      for (const cell of cells) {
+        if (cell.building.constructing) {
+          cell.building.constructing = false;
+          cell.building.buildDaysLeft = 0;
+          changed = true;
+        }
+      }
+
+      if (cells.length > 0 && state.level === 0 && !state.building) {
+        state.level = 1;
+        changed = true;
+      }
+
+      if (state.level >= 1 && cells.length === 0) {
+        if (this.placeAutoBuilding(buildingKey, 'service_' + buildingKey, { silent: true })) {
+          changed = true;
+          if (!silent) this.scene.showToast(`${config.emoji} ${config.name} steht jetzt auf deinem Hof!`);
+        }
+      }
+    }
+    return changed;
+  }
+
+  // ─── Tiere ohne gültigen Stall wieder unterbringen ───
+  // Schützt vor Altlasten: Tiere, deren Stall es nicht mehr gibt oder die
+  // früher versehentlich auf dem Reitplatz „wohnten".
+  repairAnimalHomes() {
+    const byId = {};
+    const stallsByType = {};
+    const grid = this.scene.grid;
+    for (let r = 0; r < grid.length; r++) {
+      for (let c = 0; c < grid[r].length; c++) {
+        const b = grid[r][c].building;
+        if (!b) continue;
+        if (!Array.isArray(b.animals)) b.animals = [];
+        byId[b.id] = b;
+        const cfg = BUILDING_CONFIG[b.key];
+        if (!cfg || cfg.cap <= 0 || cfg.isRiding) continue;
+        for (const type of cfg.types) {
+          (stallsByType[type] = stallsByType[type] || []).push(b);
+        }
+      }
+    }
+
+    const isHome = (animal, b) => {
+      const cfg = b && BUILDING_CONFIG[b.key];
+      return !!(cfg && cfg.cap > 0 && !cfg.isRiding && cfg.types.includes(animal.type));
+    };
+
+    let moved = 0;
+    for (const animal of G.animals) {
+      if (isHome(animal, byId[animal.buildingId])) continue;
+      const stalls = (stallsByType[animal.type] || []).filter(b => !b.constructing);
+      const withSpace = stalls.find(b => b.animals.length < BUILDING_CONFIG[b.key].cap);
+      const target = withSpace || stalls[0] || null;
+      animal.buildingId = target ? target.id : null;
+      if (target) moved++;
+    }
+
+    // Tier-Listen der Gebäude aus den Tieren neu aufbauen (eine Wahrheit)
+    for (const b of Object.values(byId)) b.animals = [];
+    for (const animal of G.animals) {
+      const b = byId[animal.buildingId];
+      if (b) b.animals.push(animal.id);
+    }
+    return moved;
   }
 
   // ─── Tiere automatisch umverteilen bei Überbelegung ───
@@ -196,11 +334,12 @@ class BuildingSystem {
   // ─── Abreißen ───
   demolish(row, col) {
     const cell = this.scene.grid[row][col];
-    if (cell.type === 'empty') return false;
-    if (cell.building && cell.building.key === 'farmhouse') return false;
-    if (cell.building && cell.building.animals && cell.building.animals.length > 0) return false;
+    if (cell.type === 'empty' || !cell.building) return false;
+    if (cell.building.key === 'farmhouse') return false;
+    if (cell.building.animals && cell.building.animals.length > 0) return false;
 
     const config = BUILDING_CONFIG[cell.building.key];
+    if (!config || config.isService || config.isResearch) return false;
     const refund = Math.round(config.price * 0.5);
 
     cell.type = 'empty';

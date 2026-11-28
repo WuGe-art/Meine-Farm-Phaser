@@ -58,20 +58,9 @@ class WeatherSystem {
     // Hintergrundfarbe ändern
     this.scene.cameras.main.setBackgroundColor(season.bgColor);
 
-    // Gras-Tiles umfärben
-    const grid = this.scene.grid;
-    for (let r = 0; r < grid.length; r++) {
-      for (let c = 0; c < grid[r].length; c++) {
-        const cell = grid[r][c];
-        if (cell.baseTile) {
-          if (cell.baseTile.setFillStyle) {
-            cell.baseTile.setFillStyle(season.grassColor);
-          } else if (cell.baseTile.setTint) {
-            cell.baseTile.setTint(season.grassColor);
-          }
-        }
-      }
-    }
+    // Wiesen in der Farbe der Jahreszeit. Wald, Bach, Felder und gesperrte
+    // Felder behalten ihre eigene Farbe (siehe FarmScene.getBaseTileStyle).
+    this.scene.applyAllTileStyles();
 
     // Jahreszeitwechsel-Toast
     const seasonDay = this.getSeasonDay();

@@ -1,6 +1,7 @@
 /* ══════════════════════════════════════
    MenuScene — Start-Bildschirm
-   Zeigt Save-Slots + Neues Spiel
+   Zeigt die Farm-Plätze, Neues Spiel und
+   Sichern/Laden als Datei
    ══════════════════════════════════════ */
 
 class MenuScene extends Phaser.Scene {
@@ -9,8 +10,9 @@ class MenuScene extends Phaser.Scene {
   }
 
   create() {
-    // Migrate alte Saves
+    // Alte Saves übernehmen; alten gemeinsamen Autosave einer Farm zuordnen
     SaveManager.migrateOldSaves();
+    SaveManager.adoptLegacyAutosave();
 
     const w = this.cameras.main.width;
     const h = this.cameras.main.height;
@@ -19,11 +21,12 @@ class MenuScene extends Phaser.Scene {
     this.add.rectangle(w / 2, h / 2, w, h, 0x4C97FF);
 
     // Dekorative Elemente
-    const emojis = ['🐔', '🐄', '🐴', '🐑', '🐷', '🐰', '🐱', '🐧', '🦙', '🫏', '🐐', '🐕'];
+    applyEmojiFallbacks();
+    const emojis = ['🐔', '🐄', '🐴', '🐑', '🐷', '🐰', '🐱', '🐧', '🦙', ANIMAL_CONFIG.esel.emoji, '🐐', '🐕'];
     for (let i = 0; i < 15; i++) {
       const emoji = emojis[randInt(0, emojis.length - 1)];
       const ex = randInt(30, w - 30);
-      const ey = randInt(h * 0.6, h - 20);
+      const ey = randInt(h * 0.72, h - 20);
       const e = this.add.text(ex, ey, emoji, { font: `${randInt(20, 36)}px Arial` })
         .setOrigin(0.5).setAlpha(0.4);
       this.tweens.add({
@@ -44,29 +47,26 @@ class MenuScene extends Phaser.Scene {
       font: '22px Arial', color: '#FFE0B2'
     }).setOrigin(0.5);
 
-    // ─── Save Slots ───
-    const slots = SaveManager.getSlotInfos();
+    // ─── Farm-Plätze ───
     const slotStartY = h * 0.32;
     const slotHeight = 70;
-    const slotWidth = 500;
+    const slotWidth = 760;
+    let y = slotStartY;
 
-    // Autosave (wenn vorhanden)
-    const autosave = slots.find(s => s.slotId === 'autosave');
-    if (autosave && autosave.exists) {
-      this.createSlotCard(w / 2, slotStartY, slotWidth, slotHeight - 10, autosave, true);
+    // Alter gemeinsamer Autosave — nur solange er keiner Farm zugeordnet ist
+    const legacy = SaveManager.getLegacyAutosave();
+    if (legacy) {
+      this.createLegacyCard(w / 2, y, slotWidth, slotHeight - 10, legacy);
+      y += slotHeight;
     }
 
-    // 3 manuelle Slots
-    const manualSlots = slots.filter(s => s.slotId !== 'autosave');
-    manualSlots.forEach((slot, i) => {
-      const y = slotStartY + (autosave && autosave.exists ? slotHeight : 0) + i * slotHeight;
-      this.createSlotCard(w / 2, y, slotWidth, slotHeight - 10, slot, false);
+    SaveManager.getFarmSlots().forEach((slot, i) => {
+      this.createFarmCard(w / 2, y, slotWidth, slotHeight - 10, slot, i + 1);
+      y += slotHeight;
     });
 
-    // ─── Neues Spiel Button ───
-    const newGameY = slotStartY + (autosave && autosave.exists ? slotHeight : 0) + manualSlots.length * slotHeight + 20;
-
-    const newBtn = this.add.text(w / 2, newGameY, '🆕 Neues Spiel starten', {
+    // ─── Neues Spiel ───
+    const newBtn = this.add.text(w / 2, y + 20, '🆕 Neues Spiel starten', {
       font: 'bold 22px Arial', color: '#fff',
       backgroundColor: '#24a56a', padding: { x: 30, y: 14 }
     }).setOrigin(0.5).setInteractive({ useHandCursor: true });
@@ -80,164 +80,272 @@ class MenuScene extends Phaser.Scene {
     newBtn.on('pointerover', () => newBtn.setAlpha(0.85));
     newBtn.on('pointerout', () => newBtn.setAlpha(1));
 
+    // ─── Spielstand aus Datei laden ───
+    const importBtn = this.add.text(w / 2, y + 78, '📂 Spielstand aus Datei laden', {
+      font: 'bold 14px Arial', color: '#2c3e50',
+      backgroundColor: '#ffffffcc', padding: { x: 14, y: 8 }
+    }).setOrigin(0.5).setInteractive({ useHandCursor: true });
+    // pointerup: Der Datei-Dialog öffnet sich nur direkt aus einer Nutzer-Aktion
+    importBtn.on('pointerup', () => this.pickImportFile());
+
     // ─── Credits ───
     this.add.text(w / 2, h - 20, 'Ein Spiel von der Wübbels Familie 🌾', {
       font: '13px Arial', color: 'rgba(255,255,255,0.5)'
     }).setOrigin(0.5);
   }
 
-  createSlotCard(x, y, w, h, slotInfo, isAutosave) {
-    const bg = this.add.rectangle(x, y, w, h, 0xffffff, 0.92)
-      .setStrokeStyle(2, slotInfo.exists ? 0x24a56a : 0xcccccc)
-      .setInteractive({ useHandCursor: slotInfo.exists });
-
-    if (slotInfo.exists) {
-      const m = slotInfo.meta;
-      const farmName = slotInfo.farmName || 'Meine Farm';
-      const slotLabel = isAutosave
-        ? `⏰ ${farmName} — Fortsetzen`
-        : `💾 Slot ${slotInfo.slotId.replace('slot_', '')}: ${farmName}`;
-      const savedDate = slotInfo.savedAt ? new Date(slotInfo.savedAt).toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '';
-
-      this.add.text(x - w / 2 + 15, y - h / 2 + 8, slotLabel, {
-        font: 'bold 15px Arial', color: '#333'
-      });
-
-      this.add.text(x - w / 2 + 15, y + 2,
-        `📅 Tag ${m.day}  |  💰 ${m.money}€  |  🐾 ${m.animalCount} Tiere (${m.animalTypes} Arten)  |  ⭐ Lv${m.level} ${m.levelTitle}`, {
-        font: '13px Arial', color: '#555'
-      });
-
-      this.add.text(x + w / 2 - 15, y - h / 2 + 10, savedDate, {
-        font: '11px Arial', color: '#999'
-      }).setOrigin(1, 0);
-
-      bg.on('pointerdown', () => this.loadSlot(slotInfo.slotId));
-      bg.on('pointerover', () => bg.setFillStyle(0xe8f5e9));
-      bg.on('pointerout', () => bg.setFillStyle(0xffffff, 0.92));
-
-      // Löschen-Button (nicht für Autosave)
-      if (!isAutosave) {
-        const delBtn = this.add.text(x + w / 2 - 15, y + h / 2 - 18, '🗑️', {
-          font: '16px Arial'
-        }).setOrigin(1, 1).setInteractive({ useHandCursor: true });
-        delBtn.on('pointerdown', (pointer) => {
-          pointer.event.stopPropagation();
-          this.confirmDelete(slotInfo.slotId);
-        });
-      }
-
-    } else {
-      const slotNum = slotInfo.slotId.replace('slot_', '');
-      this.add.text(x, y, `💾 Slot ${slotNum} — Leer`, {
-        font: '15px Arial', color: '#aaa', fontStyle: 'italic'
-      }).setOrigin(0.5);
-    }
+  statsLine(m) {
+    return `📅 Tag ${m.day}  |  💰 ${m.money}€  |  🐾 ${m.animalCount} Tiere (${m.animalTypes} Arten)  |  ⭐ Lv${m.level} ${m.levelTitle}`;
   }
 
-  loadSlot(slotId) {
-    const data = SaveManager.load(slotId);
-    if (!data) {
-      console.error('Load failed for slot:', slotId);
+  formatDate(iso) {
+    if (!iso) return '';
+    return new Date(iso).toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+  }
+
+  createFarmCard(x, y, w, h, slot, slotNum) {
+    const bg = this.add.rectangle(x, y, w, h, 0xffffff, 0.92)
+      .setStrokeStyle(2, slot.exists ? 0x24a56a : 0xcccccc)
+      .setInteractive({ useHandCursor: true });
+
+    if (!slot.exists) {
+      this.add.text(x, y, `🌱 Platz ${slotNum} — frei (antippen für eine neue Farm)`, {
+        font: '15px Arial', color: '#999', fontStyle: 'italic'
+      }).setOrigin(0.5);
+      bg.on('pointerdown', () => this.startNewGame(slot.slotId));
+      bg.on('pointerover', () => bg.setFillStyle(0xf1f8e9));
+      bg.on('pointerout', () => bg.setFillStyle(0xffffff, 0.92));
       return;
     }
 
-    SaveManager.restoreToGameState(data);
-    G._activeSlot = slotId === 'autosave' ? null : slotId;
+    const info = slot.latest;
+    this.add.text(x - w / 2 + 15, y - h / 2 + 8, `🌾 ${info.farmName}`, {
+      font: 'bold 15px Arial', color: '#333'
+    });
+    this.add.text(x - w / 2 + 15, y + 2, this.statsLine(info.meta), {
+      font: '13px Arial', color: '#555'
+    });
+    this.add.text(x + w / 2 - 15, y - h / 2 + 10, this.formatDate(info.savedAt), {
+      font: '11px Arial', color: '#999'
+    }).setOrigin(1, 0);
 
+    bg.on('pointerdown', () => this.loadSlot(info.slotId, slot.slotId));
+    bg.on('pointerover', () => bg.setFillStyle(0xe8f5e9));
+    bg.on('pointerout', () => bg.setFillStyle(0xffffff, 0.92));
+
+    // Knöpfe rechts unten: als Datei sichern, löschen
+    const delBtn = this.add.text(x + w / 2 - 12, y + h / 2 - 6, '🗑️', { font: '16px Arial' })
+      .setOrigin(1, 1).setInteractive({ useHandCursor: true });
+    delBtn.on('pointerdown', () => this.confirmDelete(slot));
+
+    const exportBtn = this.add.text(x + w / 2 - 44, y + h / 2 - 6, '⬇️ Datei', {
+      font: 'bold 11px Arial', color: '#1565C0', backgroundColor: '#e3f2fd', padding: { x: 5, y: 2 }
+    }).setOrigin(1, 1).setInteractive({ useHandCursor: true });
+    exportBtn.on('pointerup', () => this.exportSlot(info));
+
+    // Älterer, von Hand gespeicherter Stand: als „zurück zu …" anbieten
+    if (slot.manual && slot.auto && info === slot.auto && slot.manual.meta.day !== slot.auto.meta.day) {
+      // obere Zeile, links neben dem Datum — unten stehen die Zahlen der Farm
+      const backBtn = this.add.text(x + w / 2 - 130, y - h / 2 + 7, `↩️ zurück zu Tag ${slot.manual.meta.day}`, {
+        font: 'bold 11px Arial', color: '#8D6E63', backgroundColor: '#efebe9', padding: { x: 5, y: 2 }
+      }).setOrigin(1, 0).setInteractive({ useHandCursor: true });
+      backBtn.on('pointerdown', () => this.confirmLoadOlder(slot));
+    }
+  }
+
+  createLegacyCard(x, y, w, h, info) {
+    const bg = this.add.rectangle(x, y, w, h, 0xffffff, 0.92)
+      .setStrokeStyle(2, 0xFF9800)
+      .setInteractive({ useHandCursor: true });
+    this.add.text(x - w / 2 + 15, y - h / 2 + 8, `⏰ ${info.farmName} — Fortsetzen`, {
+      font: 'bold 15px Arial', color: '#333'
+    });
+    this.add.text(x - w / 2 + 15, y + 2, this.statsLine(info.meta), {
+      font: '13px Arial', color: '#555'
+    });
+    this.add.text(x + w / 2 - 15, y - h / 2 + 10, this.formatDate(info.savedAt), {
+      font: '11px Arial', color: '#999'
+    }).setOrigin(1, 0);
+    bg.on('pointerdown', () => this.loadSlot(info.slotId, null));
+    bg.on('pointerover', () => bg.setFillStyle(0xfff3e0));
+    bg.on('pointerout', () => bg.setFillStyle(0xffffff, 0.92));
+  }
+
+  // storageId: welcher gespeicherte Stand geladen wird
+  // farmSlotId: zu welchem Farm-Platz er gehört (null beim alten Autosave)
+  loadSlot(storageId, farmSlotId) {
+    const data = SaveManager.load(storageId);
+    if (!data || !SaveManager.restoreToGameState(data)) {
+      this.showMessage('⚠️ Laden nicht möglich', 'Dieser Spielstand ist beschädigt.');
+      return;
+    }
+    G._activeSlot = farmSlotId;
     this.scene.start('FarmScene', { fromSave: true });
   }
 
-  startNewGame() {
-    const farmName = window.prompt('Wie soll deine Farm heißen?', '🌾 Meine Farm');
+  // ─── Neues Spiel ───
+  startNewGame(presetSlotId) {
+    const farmName = askText('Wie soll deine Farm heißen?', '🌾 Meine Farm');
     if (farmName === null) return; // User cancelled
-    const name = farmName.trim() || '🌾 Meine Farm';
+    const name = (farmName.trim() || '🌾 Meine Farm').slice(0, 40);
 
-    this.showSlotPicker(name);
+    if (presetSlotId) {
+      this.beginNewGame(presetSlotId, name);
+      return;
+    }
+    this.showSlotPicker(`💾 Platz für „${name}" wählen:`, (slot) => {
+      if (slot.exists) {
+        this.confirm('⚠️ Farm überschreiben?',
+          `„${slot.latest.farmName}" (Tag ${slot.latest.meta.day}) wird ersetzt.`,
+          '🗑️ Ja, ersetzen', () => this.beginNewGame(slot.slotId, name));
+      } else {
+        this.beginNewGame(slot.slotId, name);
+      }
+    });
   }
 
-  showSlotPicker(farmName) {
+  beginNewGame(slotId, farmName) {
+    SaveManager.clearFarmSlot(slotId);
+    this.scene.start('FarmScene', { newGame: true, slotId, farmName });
+  }
+
+  // ─── Fenster-Bausteine ───
+  openPanel(pw, ph, strokeColor) {
     const w = this.cameras.main.width;
     const h = this.cameras.main.height;
-
-    const overlay = this.add.rectangle(w / 2, h / 2, w, h, 0x000000, 0.6)
-      .setInteractive().setDepth(100);
-
-    const panel = this.add.rectangle(w / 2, h / 2, 380, 260, 0xffffff, 0.95)
-      .setStrokeStyle(3, 0x24a56a).setDepth(101);
-
-    const titleText = this.add.text(w / 2, h / 2 - 100, `💾 "${farmName}" speichern in:`, {
-      font: 'bold 18px Arial', color: '#333'
-    }).setOrigin(0.5).setDepth(102);
-
-    const items = [overlay, panel, titleText];
-
-    const slots = SaveManager.getSlotInfos().filter(s => s.slotId !== 'autosave');
-
-    slots.forEach((slot, i) => {
-      const label = slot.exists
-        ? `Slot ${i + 1}: ${slot.farmName || slot.slotName} (ÜBERSCHREIBEN)`
-        : `Slot ${i + 1}: Leer`;
-      const color = slot.exists ? '#FF6B35' : '#24a56a';
-
-      const btn = this.add.text(w / 2, h / 2 - 35 + i * 42, label, {
-        font: 'bold 14px Arial', color: '#fff',
-        backgroundColor: color, padding: { x: 20, y: 10 }
+    const items = [];
+    const close = () => items.forEach(it => it.destroy());
+    items.push(this.add.rectangle(w / 2, h / 2, w, h, 0x000000, 0.6).setInteractive().setDepth(100));
+    items.push(this.add.rectangle(w / 2, h / 2, pw, ph, 0xffffff, 0.97)
+      .setStrokeStyle(3, strokeColor).setInteractive().setDepth(101));
+    const text = (y, str, style) => {
+      const t = this.add.text(w / 2, y, str, style).setOrigin(0.5).setDepth(102);
+      items.push(t);
+      return t;
+    };
+    const button = (x, y, label, bg, color, onClick) => {
+      const b = this.add.text(x, y, label, {
+        font: 'bold 14px Arial', color, backgroundColor: bg, padding: { x: 14, y: 8 }
       }).setOrigin(0.5).setDepth(102).setInteractive({ useHandCursor: true });
-
-      btn.on('pointerdown', () => {
-        items.forEach(it => it.destroy());
-        this.scene.start('FarmScene', { newGame: true, slotId: slot.slotId, farmName: farmName });
-      });
-      items.push(btn);
-    });
-
-    const cancelBtn = this.add.text(w / 2, h / 2 + 105, '❌ Abbrechen', {
-      font: 'bold 14px Arial', color: '#E74C3C',
-      backgroundColor: '#fff0f0', padding: { x: 16, y: 8 }
-    }).setOrigin(0.5).setDepth(102).setInteractive({ useHandCursor: true });
-
-    cancelBtn.on('pointerdown', () => {
-      items.forEach(it => it.destroy());
-    });
-    items.push(cancelBtn);
+      b.on('pointerdown', onClick);
+      items.push(b);
+      return b;
+    };
+    return { cx: w / 2, cy: h / 2, top: h / 2 - ph / 2, bottom: h / 2 + ph / 2, close, text, button };
   }
 
-  confirmDelete(slotId) {
-    const w = this.cameras.main.width;
-    const h = this.cameras.main.height;
-
-    const overlay = this.add.rectangle(w / 2, h / 2, w, h, 0x000000, 0.5)
-      .setInteractive().setDepth(200);
-
-    const panel = this.add.rectangle(w / 2, h / 2, 340, 160, 0xffffff, 0.95)
-      .setStrokeStyle(3, 0xE74C3C).setDepth(201);
-
-    const warnText = this.add.text(w / 2, h / 2 - 40, '🗑️ Wirklich löschen?', {
-      font: 'bold 18px Arial', color: '#E74C3C'
-    }).setOrigin(0.5).setDepth(202);
-
-    const descText = this.add.text(w / 2, h / 2 - 10, 'Der Spielstand ist dann weg!', {
-      font: '14px Arial', color: '#666'
-    }).setOrigin(0.5).setDepth(202);
-
-    const yesBtn = this.add.text(w / 2 - 60, h / 2 + 30, '🗑️ Ja, löschen', {
-      font: 'bold 14px Arial', color: '#fff',
-      backgroundColor: '#E74C3C', padding: { x: 12, y: 8 }
-    }).setOrigin(0.5).setDepth(202).setInteractive({ useHandCursor: true });
-
-    yesBtn.on('pointerdown', () => {
-      SaveManager.deleteSlot(slotId);
-      this.scene.restart();
+  showSlotPicker(title, onPick) {
+    const p = this.openPanel(460, 270, 0x24a56a);
+    p.text(p.top + 30, title, { font: 'bold 17px Arial', color: '#333', wordWrap: { width: 420 }, align: 'center' });
+    SaveManager.getFarmSlots().forEach((slot, i) => {
+      const label = slot.exists
+        ? `Platz ${i + 1}: „${slot.latest.farmName}" ersetzen`
+        : `Platz ${i + 1}: frei`;
+      p.button(p.cx, p.top + 82 + i * 44, label, slot.exists ? '#FF6B35' : '#24a56a', '#fff', () => {
+        p.close();
+        onPick(slot);
+      });
     });
+    p.button(p.cx, p.bottom - 28, '❌ Abbrechen', '#fff0f0', '#E74C3C', () => p.close());
+  }
 
-    const noBtn = this.add.text(w / 2 + 60, h / 2 + 30, '❌ Nein', {
-      font: 'bold 14px Arial', color: '#333',
-      backgroundColor: '#e0e0e0', padding: { x: 12, y: 8 }
-    }).setOrigin(0.5).setDepth(202).setInteractive({ useHandCursor: true });
+  confirm(title, desc, yesLabel, onYes) {
+    const p = this.openPanel(400, 180, 0xE74C3C);
+    p.text(p.top + 34, title, { font: 'bold 18px Arial', color: '#E74C3C' });
+    p.text(p.top + 70, desc, { font: '14px Arial', color: '#666', wordWrap: { width: 360 }, align: 'center' });
+    p.button(p.cx - 80, p.bottom - 36, yesLabel, '#E74C3C', '#fff', () => { p.close(); onYes(); });
+    p.button(p.cx + 90, p.bottom - 36, '❌ Nein', '#e0e0e0', '#333', () => p.close());
+  }
 
-    noBtn.on('pointerdown', () => {
-      [overlay, panel, warnText, descText, yesBtn, noBtn].forEach(o => o.destroy());
+  showMessage(title, desc) {
+    const p = this.openPanel(420, 170, 0x4C97FF);
+    p.text(p.top + 34, title, { font: 'bold 18px Arial', color: '#333' });
+    p.text(p.top + 72, desc, { font: '14px Arial', color: '#666', wordWrap: { width: 380 }, align: 'center' });
+    p.button(p.cx, p.bottom - 34, 'OK', '#4C97FF', '#fff', () => p.close());
+  }
+
+  confirmDelete(slot) {
+    this.confirm('🗑️ Wirklich löschen?',
+      `„${slot.latest.farmName}" (Tag ${slot.latest.meta.day}) ist dann weg!`,
+      '🗑️ Ja, löschen', () => {
+        SaveManager.deleteSlot(slot.slotId);
+        this.scene.restart();
+      });
+  }
+
+  confirmLoadOlder(slot) {
+    this.confirm(`↩️ Zurück zu Tag ${slot.manual.meta.day}?`,
+      `Du spielst dann ab Tag ${slot.manual.meta.day} weiter. Der Stand von Tag ${slot.auto.meta.day} wird beim nächsten Tageswechsel ersetzt.`,
+      '↩️ Ja, zurück', () => this.loadSlot(slot.manual.slotId, slot.slotId));
+  }
+
+  // ─── Als Datei sichern ───
+  exportSlot(info) {
+    const text = SaveManager.exportText(info.slotId);
+    if (!text) {
+      this.showMessage('⚠️ Sichern nicht möglich', 'Der Spielstand konnte nicht gelesen werden.');
+      return;
+    }
+    try {
+      const blob = new Blob([text], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = SaveManager.exportFileName(info);
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 2000);
+      this.showMessage('⬇️ Datei gesichert', `„${a.download}" liegt jetzt im Download-Ordner. Bewahre sie gut auf!`);
+    } catch (e) {
+      console.error('Export failed:', e);
+      this.showMessage('⚠️ Sichern nicht möglich', 'Die Datei konnte nicht erstellt werden.');
+    }
+  }
+
+  // ─── Aus Datei laden ───
+  pickImportFile() {
+    const input = document.createElement('input');
+    input.type = 'file';
+    input.accept = '.json,application/json';
+    input.style.display = 'none';
+    input.addEventListener('change', () => {
+      const file = input.files && input.files[0];
+      input.remove();
+      if (!file) return;
+      if (file.size > MAX_IMPORT_BYTES) {
+        this.showMessage('⚠️ Laden nicht möglich', 'Die Datei ist zu groß.');
+        return;
+      }
+      const reader = new FileReader();
+      reader.onload = () => this.handleImportText(String(reader.result || ''));
+      reader.onerror = () => this.showMessage('⚠️ Laden nicht möglich', 'Die Datei konnte nicht gelesen werden.');
+      reader.readAsText(file);
+    });
+    document.body.appendChild(input);
+    input.click();
+  }
+
+  handleImportText(text) {
+    let data;
+    try {
+      data = SaveManager.parseImport(text);
+    } catch (e) {
+      this.showMessage('⚠️ Laden nicht möglich', e.message);
+      return;
+    }
+    const write = (slot) => {
+      if (SaveManager.writeImported(slot.slotId, data)) this.scene.restart();
+      else this.showMessage('⚠️ Laden nicht möglich', 'Der Speicher im Browser ist voll.');
+    };
+    this.showSlotPicker(`📂 „${data.farmName}" (Tag ${data.state.day}) laden in:`, (slot) => {
+      if (slot.exists) {
+        this.confirm('⚠️ Farm überschreiben?',
+          `„${slot.latest.farmName}" (Tag ${slot.latest.meta.day}) wird ersetzt.`,
+          '🗑️ Ja, ersetzen', () => write(slot));
+      } else {
+        write(slot);
+      }
     });
   }
 }

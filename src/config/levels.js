@@ -49,11 +49,44 @@ const SHOP_LEVELS = [
 const RESEARCH_CONFIG = {
   premium_futter:   { name:'Premium-Futter',    emoji:'🥗', cost:600,  days:3, desc:'Milch +25%, Eier +20%' },
   brutkasten:       { name:'Brutkasten',         emoji:'🥚', cost:800,  days:3, desc:'Tragezeit -30%' },
-  tierarzt:         { name:'Tierarzt-Station',   emoji:'🏥', cost:1000, days:4, desc:'Tiere leben länger' },
-  auto_fuetterung:  { name:'Auto-Fütterung',     emoji:'⚙️', cost:1200, days:4, desc:'Futterverbrauch -20%' },
-  marketing:        { name:'Marketing-Kurs',     emoji:'📢', cost:700,  days:2, desc:'Hofladen +50% Kapazität' },
-  genetik:          { name:'Genetik-Wissen',     emoji:'🧬', cost:1500, days:5, desc:'Bessere Zucht-Ergebnisse' },
+  tierarzt:         { name:'Tierarzt-Station',   emoji:'🏥', cost:1000, days:4, desc:'Tiere leben 20% länger' },
+  auto_fuetterung:  { name:'Auto-Fütterung',     emoji:'⚙️', cost:1200, days:4, desc:'Tiere werden 20% langsamer hungrig' },
+  marketing:        { name:'Marketing-Kurs',     emoji:'📢', cost:700,  days:2, desc:'Hofladen verkauft 50% mehr pro Tag' },
+  genetik:          { name:'Genetik-Wissen',     emoji:'🧬', cost:1500, days:5, desc:'25% Chance auf Zwillinge' },
 };
+
+// Wirkung der Forschungen — eine Stelle für alle Zahlen
+const RESEARCH_EFFECTS = {
+  premiumMilk: 1.25,      // premium_futter: Milch & Ziegenmilch
+  premiumEggs: 1.20,      // premium_futter: Eier
+  breedDaysMult: 0.70,    // brutkasten
+  lifespanBonus: 0.20,    // tierarzt
+  hungerPerDay: 12,       // auto_fuetterung (sonst HUNGER_PER_DAY)
+  hofladenCapMult: 1.5,   // marketing
+  twinChance: 0.25,       // genetik
+};
+const HUNGER_PER_DAY = 15;
+
+// Tägliches Einkommen der Forschungs-Gebäude
+const RESEARCH_BUILDING_INCOME = {
+  tierarzt: 30, brutkasten: 15, auto_fuetterung: 10,
+  marketing_buero: 40, genetik_labor: 50, premium_kueche: 25,
+};
+const RESEARCH_BUILDING_INCOME_DESC = {
+  tierarzt: 'Behandlungen für Nachbar-Höfe', brutkasten: 'Brut-Service für andere Farmer',
+  auto_fuetterung: 'Futter-Effizienz-Beratung', marketing_buero: 'Werbung für andere Höfe',
+  genetik_labor: 'Genetik-Beratung', premium_kueche: 'Premium-Futter verkaufen',
+};
+
+// Verkaufspreis eines Tiers je Altersstufe (Anteil vom Grundpreis)
+const SELL_PRICE_BY_STAGE = { baby: 0.5, young: 0.5, adult: 1.0, senior: 0.3, old: 0.3 };
+
+// Titel ohne führendes Emoji, z. B. für die Spielstand-Liste
+function getLevelTitleText(level) {
+  const lv = LEVELS.find(l => l.level === level);
+  if (!lv) return `Level ${level}`;
+  return lv.title.replace(/^\S+\s+/, '');
+}
 
 const FARMHOUSE_LEVELS = [
   null,

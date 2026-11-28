@@ -50,7 +50,8 @@ function animateConstruction(scene, sprite) {
 }
 
 function addChimneySmoke(scene, buildingSprite) {
-  scene.time.addEvent({
+  // Der Timer endet mit dem Gebäude-Bild, sonst sammeln sich Timer an
+  const timer = scene.time.addEvent({
     delay: 2000, loop: true,
     callback: () => {
       if (!buildingSprite || !buildingSprite.active) return;
@@ -65,6 +66,7 @@ function addChimneySmoke(scene, buildingSprite) {
       });
     }
   });
+  buildingSprite.once('destroy', () => timer.remove());
 }
 
 function playDayTransition(scene, callback) {
@@ -150,21 +152,6 @@ function addSeasonalDecoration(scene) {
       }
     }
   }
-}
-
-function getDaysToNextStage(animal, animalSystem) {
-  const cfg = ANIMAL_CONFIG[animal.type];
-  const maxAge = cfg.maxAge;
-  const stage = animalSystem.getAgeStage(animal);
-  const babyEnd = Math.floor(maxAge * 0.03);
-  const youngEnd = Math.floor(maxAge * 0.08);
-  const adultEnd = Math.floor(maxAge * 0.80);
-  const seniorEnd = Math.floor(maxAge * 0.92);
-  if (stage === 'baby') return Math.max(1, babyEnd - animal.age);
-  if (stage === 'young') return Math.max(1, youngEnd - animal.age);
-  if (stage === 'adult') return Math.max(1, adultEnd - animal.age);
-  if (stage === 'senior') return Math.max(1, seniorEnd - animal.age);
-  return 0;
 }
 
 /* ─── Riding System Helpers ─── */
@@ -384,9 +371,7 @@ function showProductSellMenu(scene) {
       backgroundColor: '#4C97FF', padding: { x: 6, y: 3 }
     }).setScrollFactor(0).setDepth(302).setInteractive({ useHandCursor: true });
     sell1Btn.on('pointerdown', () => {
-      G.products[capturedKey]--;
-      G.money += pc.sellPrice;
-      G.xp += pc.sellPrice;
+      scene.animalSystem.sellProduct(capturedKey, 1);
       scene.showToast(`💰 1x ${pc.emoji} für ${pc.sellPrice}€ verkauft!`);
       items.forEach(it => it.destroy()); scene._sellMenu = null;
       showProductSellMenu(scene);
@@ -400,9 +385,7 @@ function showProductSellMenu(scene) {
       backgroundColor: '#24a56a', padding: { x: 6, y: 3 }
     }).setOrigin(1, 0).setScrollFactor(0).setDepth(302).setInteractive({ useHandCursor: true });
     sellAllBtn.on('pointerdown', () => {
-      G.money += totalPrice;
-      G.xp += totalPrice;
-      G.products[capturedKey] = 0;
+      scene.animalSystem.sellProduct(capturedKey);
       scene.showToast(`💰 ${capturedAmt}x ${pc.emoji} für ${totalPrice}€ verkauft!`);
       items.forEach(it => it.destroy()); scene._sellMenu = null;
       showProductSellMenu(scene);
@@ -431,14 +414,7 @@ function showProductSellMenu(scene) {
       backgroundColor: '#FF6B35', padding: { x: 16, y: 8 }
     }).setOrigin(0.5).setScrollFactor(0).setDepth(302).setInteractive({ useHandCursor: true });
     sellEverything.on('pointerdown', () => {
-      for (const [k, v] of Object.entries(G.products)) {
-        if (v > 0 && PRODUCT_CONFIG[k]) {
-          G.money += PRODUCT_CONFIG[k].sellPrice * v;
-          G.xp += PRODUCT_CONFIG[k].sellPrice * v;
-          G.products[k] = 0;
-        }
-      }
-      scene.showToast(`💰 Alles für ${totalAll}€ verkauft!`);
+      scene.animalSystem.sellAllProducts();
       items.forEach(it => it.destroy()); scene._sellMenu = null;
       const uiScene = scene.scene.get('UIScene');
       if (uiScene) uiScene.updateAll();
@@ -474,6 +450,12 @@ function showBuildingDetailPanel(scene, row, col) {
     return;
   }
 
+  // Läden (Hofladen, Café, Bauernladen): eigenes Info-Fenster
+  if (config.isService) {
+    showServiceBuildingInfo(scene, row, col);
+    return;
+  }
+
   const animals = G.animals.filter(a => a.buildingId === cell.building.id);
   const cam = scene.cameras.main;
 
@@ -502,8 +484,9 @@ function showBuildingDetailPanel(scene, row, col) {
   const items = [];
 
   // Hintergrund
+  // Interaktiv, damit Klicks auf das Fenster nicht das Feld dahinter treffen
   const bg = scene.add.rectangle(px + pw / 2, py + ph / 2, pw, ph, 0xffffff, 0.95)
-    .setScrollFactor(0).setDepth(150).setStrokeStyle(2, 0x24a56a);
+    .setScrollFactor(0).setDepth(150).setStrokeStyle(2, 0x24a56a).setInteractive();
   items.push(bg);
 
   // Titel
@@ -561,7 +544,7 @@ function showBuildingDetailPanel(scene, row, col) {
 
     // ─── Zeile 1: Name + Geschlecht + Alter ───
     let stageName;
-    const daysLeft = getDaysToNextStage(animal, scene.animalSystem);
+    const daysLeft = scene.animalSystem.getDaysToNextStage(animal);
     if (stage === 'baby') stageName = `🍼 Baby (${daysLeft}T → Jung)`;
     else if (stage === 'young') stageName = `🐥 Jung (${daysLeft}T → Erwachsen)`;
     else if (stage === 'adult') stageName = '✅ Erwachsen';
@@ -585,7 +568,7 @@ function showBuildingDetailPanel(scene, row, col) {
       font: '12px Arial'
     }).setScrollFactor(0).setDepth(152).setInteractive({ useHandCursor: true });
     renameBtn.on('pointerdown', () => {
-      const newName = window.prompt(`Neuer Name für ${capturedAnimal.name}:`, capturedAnimal.name);
+      const newName = askText(`Neuer Name für ${capturedAnimal.name}:`, capturedAnimal.name);
       if (newName && newName.trim()) {
         capturedAnimal.name = newName.trim();
         closeBuildingDetail(scene);
@@ -665,21 +648,14 @@ function showBuildingDetailPanel(scene, row, col) {
     }).setScrollFactor(0).setDepth(152).setInteractive({ useHandCursor: true });
     sellBtn.on('pointerdown', () => {
       const sCfg = ANIMAL_CONFIG[sellAnimal.type];
-      const sStage = scene.animalSystem.getAgeStage(sellAnimal);
-      const basePrice = sCfg.sellBase || sCfg.buyCost || 10;
-      const actualPrice = (sStage === 'baby' || sStage === 'young')
-        ? Math.round(basePrice * 0.5)
-        : (sStage === 'old' || sStage === 'senior')
-          ? Math.round(basePrice * 0.3)
-          : basePrice;
-      const confirmed = window.confirm(
+      const stageNames = { baby: 'Baby', young: 'Jungtier', adult: 'erwachsen', senior: 'Senior', old: 'alt' };
+      const sStage = stageNames[scene.animalSystem.getAgeStage(sellAnimal)];
+      const actualPrice = scene.animalSystem.getSellPrice(sellAnimal);
+      const confirmed = askConfirm(
         `${sCfg.emoji} ${sellAnimal.name} (${sStage}) verkaufen für ${actualPrice}€?`
       );
       if (confirmed) {
-        G.money += actualPrice;
-        G.xp += actualPrice;
-        scene.animalSystem.removeFromBuilding(sellAnimal);
-        G.animals = G.animals.filter(a => a.id !== sellAnimal.id);
+        scene.animalSystem.sellAnimal(sellAnimal);
         scene.showToast(`💰 ${sellAnimal.name} für ${actualPrice}€ verkauft!`);
         closeBuildingDetail(scene);
         showBuildingDetailPanel(scene, row, col);
@@ -741,7 +717,7 @@ function showBuildingDetailPanel(scene, row, col) {
 
     // ─── Zeile 4: Status-Info (Trächtigkeit) ───
     if (animal.pregnant) {
-      const daysPreg = cfg.breedDays - animal.pregDays;
+      const daysPreg = Math.max(1, scene.animalSystem.getBreedDays(animal.type) - animal.pregDays);
       const pregText = scene.add.text(px + 10, yPos, `💕 Trächtig — Baby in ${daysPreg} Tagen!`, {
         font: 'bold 10px Arial', color: '#E91E63'
       }).setScrollFactor(0).setDepth(151);
@@ -769,18 +745,7 @@ function showBuildingDetailPanel(scene, row, col) {
     backgroundColor: '#24a56a', padding: { x: 8, y: 5 }
   }).setScrollFactor(0).setDepth(152).setInteractive({ useHandCursor: true });
   feedAllBtn.on('pointerdown', () => {
-    let fed = 0;
-    for (const a of animals) {
-      if (a.hunger >= 95) continue;
-      const c = ANIMAL_CONFIG[a.type];
-      const foodKey = c.food;
-      if (!G.food[foodKey]) G.food[foodKey] = 0;
-      if (G.food[foodKey] < 1) continue;
-      const give = Math.min(G.food[foodKey], c.foodAmt || 2);
-      G.food[foodKey] -= give;
-      a.hunger = Math.min(100, a.hunger + give * 12);
-      fed++;
-    }
+    const fed = scene.animalSystem.feedList(animals).fed;
     if (fed > 0) scene.showToast(`🌿 ${fed} Tiere im Stall gefüttert!`);
     else scene.showToast('⚠️ Alle satt oder kein Futter!');
     closeBuildingDetail(scene);
@@ -811,7 +776,8 @@ function showBuildingDetailPanel(scene, row, col) {
     demolishBtn.on('pointerdown', () => {
       closeBuildingDetail(scene);
       const refund = scene.buildingSystem.demolish(row, col);
-      if (refund) scene.progressionSystem.earnMoney(refund);
+      // Erstattung ist kein Verdienst: Geld zurück, aber keine XP
+      if (refund) scene.progressionSystem.earn(refund, { xpShare: 0 });
     });
     items.push(demolishBtn);
   }
@@ -829,17 +795,15 @@ function showResearchBuildingInfo(scene, row, col) {
   const cell = scene.grid[row][col];
   const key = cell.building.key;
 
-  const researchInfo = {
-    'tierarzt':        { title: '🏥 Tierarztpraxis',  effect: 'Tiere leben 20% länger',       income: 30, incomeDesc: 'Behandlungen für Nachbar-Höfe' },
-    'brutkasten':      { title: '🥚 Brutstation',     effect: 'Tragezeit -30%',               income: 15, incomeDesc: 'Brut-Service für andere Farmer' },
-    'auto_fuetterung': { title: '⚙️ Futterautomat',   effect: 'Futterverbrauch -20%',         income: 10, incomeDesc: 'Futter-Effizienz-Beratung' },
-    'marketing_buero': { title: '📢 Marketing-Büro',  effect: 'Hofladen +50% Kapazität',      income: 40, incomeDesc: 'Werbung für andere Höfe' },
-    'genetik_labor':   { title: '🧬 Genetik-Labor',   effect: 'Bessere Zucht-Ergebnisse',     income: 50, incomeDesc: 'Genetik-Beratung' },
-    'premium_kueche':  { title: '🥗 Futterküche',     effect: 'Milch +25%, Eier +20%',        income: 25, incomeDesc: 'Premium-Futter verkaufen' },
+  const researchId = researchIdForBuilding(key);
+  const rCfg = RESEARCH_CONFIG[researchId];
+  if (!rCfg) return;
+  const info = {
+    title: `${BUILDING_CONFIG[key].emoji} ${BUILDING_CONFIG[key].name}`,
+    effect: rCfg.desc,
+    income: RESEARCH_BUILDING_INCOME[key] || 0,
+    incomeDesc: RESEARCH_BUILDING_INCOME_DESC[key] || '',
   };
-
-  const info = researchInfo[key];
-  if (!info) return;
 
   const cam = scene.cameras.main;
   const w = cam.width, h = cam.height;
@@ -899,6 +863,83 @@ function showResearchBuildingInfo(scene, row, col) {
   items.push(closeBtn);
 
   scene._researchPanel = items;
+}
+
+function describeService(serviceKey, level) {
+  const svc = SERVICE_CONFIG[serviceKey];
+  const cfg = svc.levels[level];
+  if (!cfg) return 'Noch nicht gebaut';
+  if (serviceKey === 'cafe') return `+${cfg.income}€ pro Tag`;
+  const cap = serviceKey === 'hofladen' ? (hasResearch('marketing') ? Math.round(cfg.capacity * RESEARCH_EFFECTS.hofladenCapMult) : cfg.capacity) : cfg.capacity;
+  return `bis zu ${cap} Produkte/Tag zum ${String(cfg.priceMult).replace('.', ',')}-fachen Preis`;
+}
+
+function showServiceBuildingInfo(scene, row, col) {
+  const cell = scene.grid[row][col];
+  const bCfg = BUILDING_CONFIG[cell.building.key];
+  const svc = SERVICE_CONFIG[bCfg.service];
+  const state = G[svc.stateKey];
+  const current = svc.levels[state.level];
+  const next = svc.levels[state.level + 1];
+
+  const cam = scene.cameras.main;
+  const w = cam.width, h = cam.height;
+  if (scene._servicePanel) scene._servicePanel.forEach(it => it.destroy());
+  const items = [];
+  const close = () => { items.forEach(it => it.destroy()); scene._servicePanel = null; };
+
+  const overlay = scene.add.rectangle(w / 2, h / 2, w, h, 0x000000, 0.4)
+    .setScrollFactor(0).setDepth(200).setInteractive();
+  overlay.on('pointerdown', close);
+  items.push(overlay);
+
+  const pw = 380, ph = 230;
+  const panel = scene.add.rectangle(w / 2, h / 2, pw, ph, 0xffffff, 0.95)
+    .setScrollFactor(0).setDepth(201).setStrokeStyle(2, 0x24a56a).setInteractive();
+  items.push(panel);
+
+  const addLine = (y, text, style) => {
+    const t = scene.add.text(w / 2, y, text, style).setOrigin(0.5).setScrollFactor(0).setDepth(202);
+    items.push(t);
+    return t;
+  };
+
+  const top = h / 2 - ph / 2;
+  addLine(top + 22, `${bCfg.emoji} ${current ? current.name : bCfg.name}`, { font: 'bold 18px Arial', color: '#333' });
+  addLine(top + 48, `Stufe ${state.level} von ${svc.levels.length - 1}`, { font: '12px Arial', color: '#888' });
+  addLine(top + 76, describeService(bCfg.service, state.level), { font: 'bold 14px Arial', color: '#24a56a' });
+
+  if (state.building) {
+    addLine(top + 104, `🏗️ Ausbau läuft: noch ${state.buildDaysLeft} Tage`, { font: '13px Arial', color: '#FF6B35' });
+  } else if (next) {
+    addLine(top + 104, `Nächste Stufe: ${next.name} (${next.cost}€)`, { font: '13px Arial', color: '#666' });
+  } else {
+    addLine(top + 104, '✨ Höchste Stufe erreicht', { font: '13px Arial', color: '#666' });
+  }
+
+  const btnY = top + ph - 72;
+  const canUpgrade = next && !state.building;
+  if (canUpgrade) {
+    const upBtn = scene.add.text(w / 2 - 75, btnY, '⬆️ Ausbauen', {
+      font: 'bold 12px Arial', color: '#fff', backgroundColor: '#FF6B35', padding: { x: 10, y: 6 }
+    }).setOrigin(0.5).setScrollFactor(0).setDepth(202).setInteractive({ useHandCursor: true });
+    upBtn.on('pointerdown', () => { close(); scene.scene.launch('ShopScene', { tab: 'upgrades' }); });
+    items.push(upBtn);
+  }
+
+  const moveBtn = scene.add.text(w / 2 + (canUpgrade ? 75 : 0), btnY, '🔄 Verschieben', {
+    font: 'bold 12px Arial', color: '#fff', backgroundColor: '#4C97FF', padding: { x: 10, y: 6 }
+  }).setOrigin(0.5).setScrollFactor(0).setDepth(202).setInteractive({ useHandCursor: true });
+  moveBtn.on('pointerdown', () => { close(); scene.buildingSystem.startDrag(row, col); });
+  items.push(moveBtn);
+
+  const closeBtn = scene.add.text(w / 2, top + ph - 24, '❌ Schließen', {
+    font: '13px Arial', color: '#E74C3C'
+  }).setOrigin(0.5).setScrollFactor(0).setDepth(202).setInteractive({ useHandCursor: true });
+  closeBtn.on('pointerdown', close);
+  items.push(closeBtn);
+
+  scene._servicePanel = items;
 }
 
 function showFarmhousePanel(scene) {
@@ -983,7 +1024,7 @@ function showFarmhousePanel(scene) {
     if (canAfford) {
       upgradeBtn.setInteractive({ useHandCursor: true });
       upgradeBtn.on('pointerdown', () => {
-        G.money -= next.cost;
+        scene.progressionSystem.spendMoney(next.cost);
         G.farmhouse.building = true;
         G.farmhouse.buildDaysLeft = next.buildDays;
         G.farmhouse.targetLevel = nextLevel;
@@ -1001,16 +1042,6 @@ function showFarmhousePanel(scene) {
     items.push(maxText);
   }
 
-  // Familie-Status
-  yPos = py + panelH - 100;
-  if (G.family) {
-    const familyEmoji = G.family.hunger > 60 ? '😊' : G.family.hunger > 30 ? '😐' : '😢';
-    const familyInfo = scene.add.text(w / 2, yPos, `Familie: ${familyEmoji} Satt ${G.family.hunger}%  |  Zufrieden ${G.family.satisfaction}%`, {
-      font: '13px Arial', color: '#555'
-    }).setOrigin(0.5).setScrollFactor(0).setDepth(302);
-    items.push(familyInfo);
-  }
-
   // Rename button
   yPos = py + panelH - 65;
   const renameBtn = scene.add.text(w / 2 - 80, yPos, '✏️ Umbenennen', {
@@ -1018,7 +1049,7 @@ function showFarmhousePanel(scene) {
     backgroundColor: '#4C97FF', padding: { x: 10, y: 6 }
   }).setOrigin(0.5).setScrollFactor(0).setDepth(302).setInteractive({ useHandCursor: true });
   renameBtn.on('pointerdown', () => {
-    const newName = window.prompt('Neuer Farm-Name:', G._farmName || 'Meine Farm');
+    const newName = askText('Neuer Farm-Name:', G._farmName || 'Meine Farm');
     if (newName !== null && newName.trim()) {
       G._farmName = newName.trim();
       closeFarmhousePanel(scene);
@@ -1606,6 +1637,14 @@ class FarmScene extends Phaser.Scene {
     this.GRID_ROWS = 8;
     this.TILE_WIDTH = 128;
     this.TILE_HEIGHT = 128;
+    this.resetSceneState();
+  }
+
+  // Alles, was nur für einen Durchlauf der Szene gilt. Phaser benutzt
+  // dasselbe Szenen-Objekt wieder, wenn man aus dem Menü zurückkommt —
+  // ohne diesen Reset blieben z. B. ein gesperrter „Nächster Tag"-Knopf
+  // oder Verweise auf längst gelöschte Fenster hängen.
+  resetSceneState() {
     this.grid = [];
     this._didPan = false;
     this._lastPinchDist = null;
@@ -1618,9 +1657,21 @@ class FarmScene extends Phaser.Scene {
     this.shopMenu = null;
     this.longPressTimer = null;
     this._farmhousePanel = null;
+    this._servicePanel = null;
+    this._researchPanel = null;
+    this._ridingMenu = null;
+    this._ridingInfoPanel = null;
+    this._sellMenu = null;
+    this._landMenu = null;
+    this._landTooltip = null;
+    this._foodShopItems = null;
+    this._lastHeartCheck = 0;
   }
 
   create(data) {
+    this.resetSceneState();
+    applyEmojiFallbacks();
+    this.daySystem = new DaySystem(this);
     this.buildingSystem = new BuildingSystem(this);
     this.animalSystem = new AnimalSystem(this);
     this.economySystem = new EconomySystem(this);
@@ -1628,7 +1679,6 @@ class FarmScene extends Phaser.Scene {
     this.progressionSystem = new ProgressionSystem(this);
     this.orderSystem = new OrderSystem(this);
     this.researchSystem = new ResearchSystem(this);
-    this.familySystem = new FamilySystem(this);
 
     let isLoaded = false;
 
@@ -1658,6 +1708,9 @@ class FarmScene extends Phaser.Scene {
       this.initGrid();
     }
 
+    // Altlasten aus älteren Spielständen aufräumen (nur Daten, vor dem Zeichnen)
+    if (isLoaded) this.buildingSystem.repairAnimalHomes();
+
     // Generate initial orders
     this.orderSystem.generateOrders();
 
@@ -1683,6 +1736,11 @@ class FarmScene extends Phaser.Scene {
 
     if (isLoaded) {
       this.showToast('💾 Spiel geladen!');
+      // Läden, die es bisher nur im Menü gab, auf den Hof stellen
+      this.buildingSystem.syncServiceBuildings();
+    } else {
+      // Neue Farm sofort sichern, damit sie im Menü erscheint
+      SaveManager.autoSave(this.grid);
     }
   }
 
@@ -1692,7 +1750,7 @@ class FarmScene extends Phaser.Scene {
     G.xp = 0;
     G.level = 1;
     G.food = { heu: 20, getreide: 80, schrot: 25 };
-    G.products = { ei: 0, milch: 0, wolle: 0, ziegenmilch: 0, lamawolle: 0, alpakawolle: 0 };
+    G.products = defaultProducts();
     G.animals = [];
     G.nextAnimalId = 1;
     G.totalBreeds = 0;
@@ -1702,7 +1760,6 @@ class FarmScene extends Phaser.Scene {
     G.cafe = { level: 0, building: false, buildDaysLeft: 0, targetLevel: 0 };
     G.shop = { level: 0, building: false, buildDaysLeft: 0, targetLevel: 0 };
     G.research = { active: null, completed: [] };
-    G.family = { hunger: 100, satisfaction: 100 };
     G.farmhouse = { level: 1, building: false, buildDaysLeft: 0, targetLevel: 0 };
     G.availableOrders = [];
     G.activeOrder = null;
@@ -1766,9 +1823,6 @@ class FarmScene extends Phaser.Scene {
     const offsetX = 50;
     const offsetY = 50;
 
-    // Tile color palette for subtle variety
-    const grassColors = [0x7BC67E, 0x72BD75, 0x84CF87, 0x6FB86F, 0x7EC87E];
-
     for (let row = 0; row < this.GRID_ROWS; row++) {
       for (let col = 0; col < this.GRID_COLS; col++) {
         const x = offsetX + col * this.TILE_WIDTH;
@@ -1783,22 +1837,20 @@ class FarmScene extends Phaser.Scene {
             this.TILE_WIDTH - 4, this.TILE_HEIGHT - 4,
             0x4A6741, 0.4
           );
-          lockedTile.setStrokeStyle(2, 0x3D5636, 0.6);
           lockedTile.setInteractive({ useHandCursor: true });
           const capturedRow = row, capturedCol = col;
           lockedTile.on('pointerdown', () => {
-            if (this._didPan) return;
+            if (this._didPan || this.isPointerOnHud(this.input.activePointer)) return;
             this.showLandBuyMenu(capturedRow, capturedCol);
           });
           lockedTile.on('pointerover', () => {
-            lockedTile.setAlpha(1.2);
             lockedTile.setFillStyle(0x5A8751, 0.6);
           });
           lockedTile.on('pointerout', () => {
-            lockedTile.setAlpha(1.0);
-            lockedTile.setFillStyle(0x4A6741, 0.4);
+            this.applyBaseTileStyle(capturedRow, capturedCol);
           });
           cell.baseTile = lockedTile;
+          this.applyBaseTileStyle(row, col);
 
           // "+" icon instead of lock — invites expansion
           cell.sprites.lock = this.add.text(cx, cy - 8, '➕', {
@@ -1813,22 +1865,11 @@ class FarmScene extends Phaser.Scene {
           continue;
         }
 
-        // ─── Base tile — color by landType ───
-        const landType = cell.landType || 'gras';
-        const landCfg = LAND_CONFIG[landType];
-        let tileColor;
-        if (landCfg && landType !== 'gras') {
-          tileColor = landCfg.color;
-        } else {
-          const colorIdx = (row * 3 + col * 7) % grassColors.length;
-          tileColor = grassColors[colorIdx];
-        }
-
+        // ─── Base tile — Farbe kommt aus applyBaseTileStyle ───
         const tile = this.add.rectangle(cx, cy,
           this.TILE_WIDTH - 4, this.TILE_HEIGHT - 4,
-          tileColor
+          0x7BC67E
         );
-        tile.setStrokeStyle(2, landCfg && landType !== 'gras' ? 0x444444 : 0x5AA55D);
         tile.setInteractive({ useHandCursor: true });
 
         tile.on('pointerdown', () => this.onTileClick(row, col));
@@ -1847,6 +1888,7 @@ class FarmScene extends Phaser.Scene {
         });
 
         cell.baseTile = tile;
+        this.applyBaseTileStyle(row, col);
 
         // ─── Render tile content ───
         this.renderTileContent(row, col);
@@ -1857,6 +1899,54 @@ class FarmScene extends Phaser.Scene {
     const worldWidth = offsetX * 2 + this.GRID_COLS * this.TILE_WIDTH;
     const worldHeight = offsetY * 2 + this.GRID_ROWS * this.TILE_HEIGHT;
     this.cameras.main.setBounds(-100, -100, worldWidth + 200, worldHeight + 200);
+  }
+
+  // ─── Farbe und Rand eines Feldes — eine Stelle für alle Fälle ───
+  // Gesperrt: dunkel und durchscheinend. Besonderes Land (Wald, Bach …):
+  // eigene Farbe. Wiese: Farbe der Jahreszeit, leicht variiert.
+  getBaseTileStyle(row, col) {
+    const cell = this.grid[row][col];
+    if (cell.type === 'locked') {
+      return { fill: 0x4A6741, alpha: 0.4, stroke: 0x3D5636, strokeAlpha: 0.6 };
+    }
+    const landType = cell.landType || 'gras';
+    const landCfg = LAND_CONFIG[landType];
+    if (landCfg && landType !== 'gras') {
+      return { fill: landCfg.color, alpha: 1, stroke: 0x444444, strokeAlpha: 1 };
+    }
+    const season = this.weatherSystem.getSeasonConfig();
+    const shades = [1.0, 0.95, 1.05, 0.92, 1.02];
+    const shade = shades[(row * 3 + col * 7) % shades.length];
+    const fill = this.shadeColor(season.grassColor, shade);
+    return { fill, alpha: 1, stroke: this.shadeColor(fill, 0.8), strokeAlpha: 1 };
+  }
+
+  shadeColor(color, factor) {
+    const ch = shift => clamp(Math.round(((color >> shift) & 0xff) * factor), 0, 255);
+    return (ch(16) << 16) | (ch(8) << 8) | ch(0);
+  }
+
+  applyBaseTileStyle(row, col) {
+    const tile = this.grid[row][col].baseTile;
+    if (!tile) return;
+    const st = this.getBaseTileStyle(row, col);
+    tile.setFillStyle(st.fill, st.alpha);
+    tile.setStrokeStyle(2, st.stroke, st.strokeAlpha);
+    tile.setAlpha(1.0);
+  }
+
+  applyAllTileStyles() {
+    for (let r = 0; r < this.GRID_ROWS; r++) {
+      for (let c = 0; c < this.GRID_COLS; c++) {
+        this.applyBaseTileStyle(r, c);
+      }
+    }
+  }
+
+  // Liegt der Zeiger auf der oberen oder unteren Leiste der Bedienung?
+  isPointerOnHud(pointer) {
+    if (!pointer) return false;
+    return pointer.y < 60 || pointer.y > this.cameras.main.height - 55;
   }
 
   // Render (or re-render) the sprites/labels on a single tile
@@ -1889,8 +1979,11 @@ class FarmScene extends Phaser.Scene {
     const cell = this.grid[row][col];
     if (cell.sprites) {
       Object.values(cell.sprites).forEach(s => {
-        if (s && s._animalId) delete this._animalSprites[s._animalId];
-        if (s && s.destroy) s.destroy();
+        if (!s) return;
+        if (s._animalId) delete this._animalSprites[s._animalId];
+        // Endlos-Animationen laufen sonst unsichtbar weiter und bremsen das Spiel
+        this.tweens.killTweensOf(s);
+        if (s.destroy) s.destroy();
       });
     }
     cell.sprites = {};
@@ -2108,68 +2201,11 @@ class FarmScene extends Phaser.Scene {
     this._dayTransitioning = true;
 
     playDayTransition(this, () => {
-      G.day++;
+      // Spielregeln für den neuen Tag (ohne Anzeige)
+      this.daySystem.advanceDay();
 
-      // Wetter
-      this.weatherSystem.processNewDay();
+      // Jahreszeit sichtbar machen
       this.weatherSystem.applySeasonVisuals();
-
-      // Tiere (Produktion mit Wetter-Multiplikator)
-      this.animalSystem.processDailyUpdate();
-
-      // Überbelegte Ställe ausgleichen (nach Geburten)
-      this.buildingSystem.balanceAllStalls();
-
-      // Familie deaktiviert
-      // this.familySystem.processDaily();
-
-      // Forschung
-      this.researchSystem.processDaily();
-
-      // Reitstunden-Einkommen
-      this.processRidingIncome();
-
-      // Hofladen & Café & Forschungs- & Land-Einnahmen
-      this.economySystem.processHofladen();
-      this.economySystem.processCafe();
-      this.economySystem.processResearchIncome();
-      this.processLandIncome();
-
-      // Aufträge nachfüllen
-      this.orderSystem.generateOrders();
-
-      // Baustellen-Fortschritt: Farmhaus
-      if (G.farmhouse.building) {
-        G.farmhouse.buildDaysLeft--;
-        if (G.farmhouse.buildDaysLeft <= 0) {
-          G.farmhouse.level = G.farmhouse.targetLevel;
-          G.farmhouse.building = false;
-          const fh = FARMHOUSE_LEVELS[G.farmhouse.level];
-          this.showToast(`🏠 ${fh.name} fertig!`);
-        }
-      }
-
-      // Baustellen-Fortschritt: Hofladen
-      if (G.hofladen.building) {
-        G.hofladen.buildDaysLeft--;
-        if (G.hofladen.buildDaysLeft <= 0) {
-          G.hofladen.level = G.hofladen.targetLevel;
-          G.hofladen.building = false;
-          const hl = HOFLADEN_LEVELS[G.hofladen.level];
-          this.showToast(`🏪 ${hl.name} fertig!`);
-        }
-      }
-
-      // Baustellen-Fortschritt: Café
-      if (G.cafe.building) {
-        G.cafe.buildDaysLeft--;
-        if (G.cafe.buildDaysLeft <= 0) {
-          G.cafe.level = G.cafe.targetLevel;
-          G.cafe.building = false;
-          const cf = CAFE_LEVELS[G.cafe.level];
-          this.showToast(`☕ ${cf.name} fertig!`);
-        }
-      }
 
       // Auto-Save
       SaveManager.autoSave(this.grid);
@@ -2215,9 +2251,10 @@ class FarmScene extends Phaser.Scene {
 
     const items = [overlay, panel, title];
 
-    ['slot_1', 'slot_2', 'slot_3'].forEach((slotId, i) => {
-      const existing = SaveManager.load(slotId);
-      const label = existing ? `Slot ${i + 1}: Überschreiben` : `Slot ${i + 1}: Leer`;
+    SaveManager.getFarmSlots().forEach((slot, i) => {
+      const slotId = slot.slotId;
+      const existing = slot.exists;
+      const label = existing ? `Platz ${i + 1}: „${slot.latest.farmName}" überschreiben` : `Platz ${i + 1}: Leer`;
       const color = existing ? '#FF6B35' : '#24a56a';
 
       const btn = this.add.text(w / 2, h / 2 - 30 + i * 40, label, {
@@ -2226,10 +2263,12 @@ class FarmScene extends Phaser.Scene {
       }).setOrigin(0.5).setScrollFactor(0).setDepth(402).setInteractive({ useHandCursor: true });
 
       btn.on('pointerdown', () => {
+        // Die alte Farm auf diesem Platz wandert in den Papierkorb
+        if (existing) SaveManager.clearFarmSlot(slotId);
         G._activeSlot = slotId;
         const name = G._farmName ? `${G._farmName} — Tag ${G.day}` : SaveManager.generateSlotName();
-        SaveManager.save(slotId, this.grid, name);
-        this.showToast('💾 Gespeichert!');
+        const ok = SaveManager.save(slotId, this.grid, name);
+        this.showToast(ok ? '💾 Gespeichert!' : '⚠️ Speichern fehlgeschlagen!');
         items.forEach(it => it.destroy());
       });
       items.push(btn);
@@ -2357,11 +2396,14 @@ class FarmScene extends Phaser.Scene {
     });
 
     // ─── Long Press for drag & drop ───
-    this.input.on('pointerdown', (pointer) => {
+    this.input.on('pointerdown', (pointer, currentlyOver) => {
       this._didPan = false;
 
       // Don't start long press if menus are open
       if (this.buildMenu || this.shopMenu) return;
+      // Nicht auf den Leisten und nicht, wenn ein Fenster oder Knopf getroffen wurde
+      if (this.isPointerOnHud(pointer)) return;
+      if (currentlyOver && currentlyOver.some(o => o.scrollFactorX === 0)) return;
       // Don't start long press if in build/drag mode
       if (this.buildingSystem.buildMode || this.buildingSystem.dragBuilding) return;
 
@@ -2404,6 +2446,7 @@ class FarmScene extends Phaser.Scene {
 
   onTileClick(row, col) {
     if (this._didPan) return;
+    if (this.isPointerOnHud(this.input.activePointer)) return;
     if (this._detailPanel) closeBuildingDetail(this);
 
     // Build-Modus aktiv → Platzieren
@@ -2479,13 +2522,19 @@ class FarmScene extends Phaser.Scene {
       font: 'bold 18px Arial', color: '#333333'
     }).setOrigin(0.5).setScrollFactor(0).setDepth(202);
 
+    // Hinweis, was das Feld selbst bringt (ersetzt den Maus-Hinweis auf dem iPad)
+    const landInfo = this.describeLand(this.grid[row][col].landType);
+    const subtitle = landInfo ? this.add.text(screenX, screenY - panelH / 2 + 40, `${landInfo} — bleibt beim Bauen erhalten`, {
+      font: '11px Arial', color: '#2E7D32'
+    }).setOrigin(0.5).setScrollFactor(0).setDepth(202) : null;
+
     // Sort buildings by level, then by price
     const buildingEntries = Object.entries(BUILDING_CONFIG)
-      .filter(([k, c]) => k !== 'farmhouse' && !c.isResearch)
+      .filter(([k, c]) => k !== 'farmhouse' && !c.isResearch && !c.isService)
       .sort((a, b) => a[1].minLevel - b[1].minLevel || a[1].price - b[1].price);
 
     // Scrollable list
-    const listTop = screenY - panelH / 2 + 48;
+    const listTop = screenY - panelH / 2 + (subtitle ? 58 : 48);
     const listBottom = screenY + panelH / 2 - 45;
     const listH = listBottom - listTop;
     const itemH = 38;
@@ -2586,15 +2635,16 @@ class FarmScene extends Phaser.Scene {
     }).setOrigin(0.5).setScrollFactor(0).setDepth(202).setInteractive({ useHandCursor: true });
     cancelBtn.on('pointerdown', () => this.closeBuildMenu());
 
-    this.buildMenu = { overlay, panel, title, items, cancelBtn };
+    this.buildMenu = { overlay, panel, title, subtitle, items, cancelBtn };
   }
 
   closeBuildMenu() {
     if (!this.buildMenu) return;
-    const { overlay, panel, title, items, cancelBtn } = this.buildMenu;
+    const { overlay, panel, title, subtitle, items, cancelBtn } = this.buildMenu;
     overlay.destroy();
     panel.destroy();
     title.destroy();
+    if (subtitle) subtitle.destroy();
     items.forEach(o => o.destroy());
     cancelBtn.destroy();
     this.buildMenu = null;
@@ -2647,7 +2697,7 @@ class FarmScene extends Phaser.Scene {
         if (yPos + itemH < listTop || yPos > listBottom) { yPos += itemH; continue; }
 
         const locked = G.level < land.minLevel;
-        const hasPrereq = !land.requires || this.gridHasBuilding(land.requires);
+        const hasPrereq = this.economySystem.hasLandRequirement(land.requires);
         const canAfford = G.money >= land.price;
 
         if (locked) {
@@ -2697,7 +2747,7 @@ class FarmScene extends Phaser.Scene {
             return;
           }
           G.money -= LAND_CONFIG[capturedKey].price;
-          G.xp += LAND_CONFIG[capturedKey].price;
+          this.progressionSystem.earnXP(LAND_CONFIG[capturedKey].price);
           this.grid[row][col].type = 'empty';
           this.grid[row][col].landType = capturedKey;
           fixedItems.forEach(it => it.destroy());
@@ -2760,21 +2810,12 @@ class FarmScene extends Phaser.Scene {
     const cell = this.grid[row][col];
 
     // Destroy old sprites (lock icon etc.)
-    if (cell.sprites) {
-      Object.values(cell.sprites).forEach(s => { if (s && s.destroy) s.destroy(); });
-    }
-    cell.sprites = {};
-
-    const landType = cell.landType || 'gras';
-    const landCfg = LAND_CONFIG[landType];
-    const tileColor = (landCfg && landType !== 'gras') ? landCfg.color : 0x7BC67E;
-    const strokeColor = (landCfg && landType !== 'gras') ? 0x444444 : 0x5AA55D;
+    this.clearTileSprites(row, col);
 
     const tile = this.add.rectangle(cx, cy,
       this.TILE_WIDTH - 4, this.TILE_HEIGHT - 4,
-      tileColor
+      0x7BC67E
     );
-    tile.setStrokeStyle(2, strokeColor);
     tile.setInteractive({ useHandCursor: true });
     tile.on('pointerdown', () => this.onTileClick(row, col));
 
@@ -2790,77 +2831,8 @@ class FarmScene extends Phaser.Scene {
     });
 
     cell.baseTile = tile;
+    this.applyBaseTileStyle(row, col);
     this.renderTileContent(row, col);
-  }
-
-  gridHasBuilding(key) {
-    for (let r = 0; r < this.GRID_ROWS; r++) {
-      for (let c = 0; c < this.GRID_COLS; c++) {
-        if (this.grid[r][c].building && this.grid[r][c].building.key === key) return true;
-      }
-    }
-    return false;
-  }
-
-  processRidingIncome() {
-    let totalIncome = 0;
-    let riders = 0;
-
-    for (const animal of G.animals) {
-      if (animal._ridingToday && animal._ridingIncome) {
-        if (animal.happy >= 50) {
-          totalIncome += animal._ridingIncome;
-          riders++;
-        }
-        // Reset — horse returns to stable next day
-        animal._ridingToday = false;
-        animal._ridingAt = null;
-        animal._ridingIncome = 0;
-      }
-    }
-
-    if (totalIncome > 0) {
-      G.money += totalIncome;
-      G.xp += totalIncome;
-      this.showToast(`🏇 Reitstunden: ${riders} Pferde → +${totalIncome}€!`);
-    }
-  }
-
-  processLandIncome() {
-    let totalIncome = 0;
-    let foodProduced = {};
-
-    for (let r = 0; r < this.GRID_ROWS; r++) {
-      for (let c = 0; c < this.GRID_COLS; c++) {
-        const cell = this.grid[r][c];
-        const lt = cell.landType;
-        if (!lt || lt === 'gras') continue;
-        const cfg = LAND_CONFIG[lt];
-        if (!cfg) continue;
-
-        if (cfg.income > 0) {
-          totalIncome += cfg.income;
-        }
-
-        if (cfg.produces) {
-          for (const [food, amount] of Object.entries(cfg.produces)) {
-            G.food[food] = (G.food[food] || 0) + amount;
-            foodProduced[food] = (foodProduced[food] || 0) + amount;
-          }
-        }
-      }
-    }
-
-    if (totalIncome > 0) {
-      G.money += totalIncome;
-      G.xp += Math.round(totalIncome / 2);
-      this.showToast(`🗺️ Landschaft: +${totalIncome}€`);
-    }
-
-    if (Object.keys(foodProduced).length > 0) {
-      const foodStr = Object.entries(foodProduced).map(([k, v]) => `+${v} ${FOOD_CONFIG[k]?.emoji || ''}`).join(' ');
-      this.showToast(`🌾 Ernte: ${foodStr}`);
-    }
   }
 
   // ─────────── LAND TOOLTIP ───────────
@@ -2881,22 +2853,29 @@ class FarmScene extends Phaser.Scene {
     const x = offsetX + col * this.TILE_WIDTH + this.TILE_WIDTH / 2;
     const y = offsetY + row * this.TILE_HEIGHT - 8;
 
-    let info = `${landCfg.emoji} ${landCfg.name}`;
-    if (landCfg.income > 0) {
-      info += `\n+${landCfg.income}€ pro Tag`;
-    }
-    if (landCfg.produces) {
-      for (const [food, amount] of Object.entries(landCfg.produces)) {
-        const fc = FOOD_CONFIG[food];
-        info += `\n+${amount} ${fc?.emoji || ''} ${fc?.name || food} pro Tag`;
-      }
-    }
+    const info = this.describeLand(landType, '\n');
 
     this._landTooltip = this.add.text(x, y, info, {
       font: 'bold 11px Arial', color: '#fff',
       backgroundColor: '#333333dd', padding: { x: 8, y: 5 },
       align: 'center', lineSpacing: 2
     }).setOrigin(0.5, 1).setDepth(300);
+  }
+
+  // Kurzer Text, was ein Feld pro Tag bringt (leer bei normaler Wiese)
+  describeLand(landType, sep = ': ') {
+    const cfg = LAND_CONFIG[landType];
+    if (!cfg || !landType || landType === 'gras') return '';
+    const parts = [];
+    if (cfg.income > 0) parts.push(`+${cfg.income}€ pro Tag`);
+    if (cfg.produces) {
+      for (const [food, amount] of Object.entries(cfg.produces)) {
+        const fc = FOOD_CONFIG[food];
+        parts.push(`+${amount} ${fc?.emoji || ''} ${fc?.name || food} pro Tag`);
+      }
+    }
+    const joiner = sep === '\n' ? '\n' : ', ';
+    return `${cfg.emoji} ${cfg.name}${parts.length ? sep + parts.join(joiner) : ''}`;
   }
 
   hideLandTooltip() {
@@ -3098,14 +3077,7 @@ class FarmScene extends Phaser.Scene {
   }
 
   clearHighlights() {
-    for (let r = 0; r < this.GRID_ROWS; r++) {
-      for (let c = 0; c < this.GRID_COLS; c++) {
-        if (this.grid[r][c].baseTile) {
-          this.grid[r][c].baseTile.setStrokeStyle(2, 0x5AA55D);
-          this.grid[r][c].baseTile.setAlpha(1.0);
-        }
-      }
-    }
+    this.applyAllTileStyles();
   }
 
   // ─────────── TOAST (stacking, max 3) ───────────
@@ -3148,7 +3120,10 @@ class FarmScene extends Phaser.Scene {
     // Max 3 Toasts
     if (this._toasts.length > 3) {
       const old = this._toasts.shift();
-      if (old && old.destroy) old.destroy();
+      if (old) {
+        this.tweens.killTweensOf(old);
+        if (old.destroy) old.destroy();
+      }
     }
   }
 

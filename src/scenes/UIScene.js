@@ -23,7 +23,7 @@ class UIScene extends Phaser.Scene {
       font: 'bold 19px Arial', color: '#FFD700'
     }).setInteractive({ useHandCursor: true });
     this.farmNameText.on('pointerdown', () => {
-      const newName = window.prompt('Farm umbenennen:', G._farmName || 'Meine Farm');
+      const newName = askText('Farm umbenennen:', G._farmName || 'Meine Farm');
       if (newName !== null && newName.trim()) {
         G._farmName = newName.trim();
         this.updateAll();
@@ -53,8 +53,6 @@ class UIScene extends Phaser.Scene {
     this.animalText = this.add.text(310, 6, '', {
       font: '15px Arial', color: '#FFE0B2'
     });
-
-    // familyText removed — family system deaktiviert
 
     this.resourceText = this.add.text(520, 32, '', {
       font: '15px Arial', color: '#FFE0B2'
@@ -238,11 +236,29 @@ class UIScene extends Phaser.Scene {
     // Tiere
     this.animalText.setText(`🐾 ${G.animals.length} Tiere`);
 
-    // Familie deaktiviert
-
     // Ressourcen
-    const food = Object.entries(G.food).map(([k, v]) => `${FOOD_CONFIG[k]?.emoji || ''} ${v}`).join('  ');
+    const food = Object.entries(G.food).map(([k, v]) => `${FOOD_CONFIG[k]?.emoji || ''} ${Math.floor(v)}`).join('  ');
     const prods = Object.entries(G.products).filter(([k, v]) => v > 0).map(([k, v]) => `${PRODUCT_CONFIG[k]?.emoji || ''} ${v}`).join('  ');
     this.resourceText.setText(`${food}  │  ${prods || 'keine Produkte'}`);
+
+    this.layoutTopBar();
+  }
+
+  // Texte der Kopfzeile nebeneinander anordnen, damit lange Texte
+  // (z. B. der XP-Stand in hohen Leveln) nichts überdecken.
+  layoutTopBar() {
+    const gap = 24;
+    const place = (items, startX) => {
+      let x = startX;
+      for (const t of items) {
+        t.setX(x);
+        x += t.width + gap;
+      }
+      return x;
+    };
+    const leftEdge = Math.max(this.farmNameText.width, this.moneyText.width) + 15 + gap;
+    const startX = Math.max(200, leftEdge);
+    place([this.levelText, this.animalText, this.weatherText], startX);
+    place([this.dayText, this.seasonText, this.resourceText], startX);
   }
 }

@@ -42,14 +42,83 @@ class AnimalSystem {
     };
   }
 
-  // ─── Alters-Stufe ───
+  // ─── Lebensdauer & Alters-Stufen ───
+  // Die Tierarzt-Forschung hängt zusätzliche Tage an das Erwachsenen-Alter an.
+  // Baby- und Jungtier-Zeit bleiben gleich lang.
+  getLifespan(type) {
+    const base = ANIMAL_CONFIG[type].maxAge;
+    const extra = hasResearch('tierarzt') ? Math.round(base * RESEARCH_EFFECTS.lifespanBonus) : 0;
+    return base + extra;
+  }
+
+  getStageThresholds(type) {
+    const base = ANIMAL_CONFIG[type].maxAge;
+    const extra = this.getLifespan(type) - base;
+    return {
+      baby: base * 0.03,
+      young: base * 0.08,
+      adult: base * 0.80 + extra,
+      senior: base * 0.92 + extra,
+    };
+  }
+
   getAgeStage(animal) {
-    const ratio = animal.age / ANIMAL_CONFIG[animal.type].maxAge;
-    if (ratio < 0.03) return 'baby';
-    if (ratio < 0.08) return 'young';
-    if (ratio < 0.80) return 'adult';
-    if (ratio < 0.92) return 'senior';
+    const t = this.getStageThresholds(animal.type);
+    if (animal.age < t.baby) return 'baby';
+    if (animal.age < t.young) return 'young';
+    if (animal.age < t.adult) return 'adult';
+    if (animal.age < t.senior) return 'senior';
     return 'old';
+  }
+
+  // Tage bis zur nächsten Alters-Stufe (0 = letzte Stufe)
+  getDaysToNextStage(animal) {
+    const t = this.getStageThresholds(animal.type);
+    const stage = this.getAgeStage(animal);
+    if (stage === 'old') return 0;
+    return Math.max(1, Math.ceil(t[stage]) - animal.age);
+  }
+
+  // Tragezeit in Tagen (Brutkasten-Forschung verkürzt sie)
+  getBreedDays(type) {
+    const base = ANIMAL_CONFIG[type].breedDays;
+    if (!hasResearch('brutkasten')) return base;
+    return Math.max(1, Math.round(base * RESEARCH_EFFECTS.breedDaysMult));
+  }
+
+  // ─── Verkaufspreis: eine Regel für Einzel- und Sammelverkauf ───
+  getSellPrice(animal) {
+    const cfg = ANIMAL_CONFIG[animal.type];
+    const base = cfg.sellBase || cfg.buyCost || 10;
+    const share = SELL_PRICE_BY_STAGE[this.getAgeStage(animal)] ?? 1;
+    return Math.max(1, Math.round(base * share));
+  }
+
+  sellAnimal(animal) {
+    const price = this.getSellPrice(animal);
+    this.removeFromBuilding(animal);
+    G.animals = G.animals.filter(a => a.id !== animal.id);
+    this.scene.progressionSystem.earn(price);
+    return price;
+  }
+
+  sellAnimals(list, emptyMsg, label) {
+    if (list.length === 0) {
+      this.scene.showToast(emptyMsg);
+      return 0;
+    }
+    let total = 0;
+    for (const a of list) {
+      total += this.getSellPrice(a);
+      this.removeFromBuilding(a);
+    }
+    const ids = new Set(list.map(a => a.id));
+    G.animals = G.animals.filter(a => !ids.has(a.id));
+    this.scene.progressionSystem.earn(total);
+    this.scene.showToast(`💰 ${list.length} ${label} für ${total}€ verkauft!`);
+    this.scene.renderAllTiles();
+    this.scene.updateHUD();
+    return total;
   }
 
   // ─── Tier kaufen ───
@@ -96,7 +165,7 @@ class AnimalSystem {
         if (cell.type !== 'building' || !cell.building) continue;
         if (cell.building.constructing) continue;
         const bc = BUILDING_CONFIG[cell.building.key];
-        if (!bc || !bc.types.includes(animalType)) continue;
+        if (!bc || bc.isRiding || !bc.types.includes(animalType)) continue;
         if (cell.building.animals.length < bc.cap) {
           stalls.push(cell.building);
         }
@@ -117,61 +186,43 @@ class AnimalSystem {
 
   removeFromBuilding(animal) {
     if (!animal.buildingId) return;
-    const grid = this.scene.grid;
-    for (let r = 0; r < grid.length; r++) {
-      for (let c = 0; c < grid[r].length; c++) {
-        if (grid[r][c].building && grid[r][c].building.id === animal.buildingId) {
-          grid[r][c].building.animals = grid[r][c].building.animals.filter(id => id !== animal.id);
-          break;
-        }
-      }
-    }
+    const building = this.findBuildingById(animal.buildingId);
+    if (building) building.animals = building.animals.filter(id => id !== animal.id);
     animal.buildingId = null;
+  }
+
+  // ─── Füttern: eine Regel für alle Wege ───
+  // Rückgabe: 'fed' | 'full' | 'nofood'
+  feedOne(animal) {
+    if (animal.hunger >= 95) return 'full';
+    const cfg = ANIMAL_CONFIG[animal.type];
+    if (!cfg) return 'full';
+    const foodKey = cfg.food;
+    if (!G.food[foodKey]) G.food[foodKey] = 0;
+    if (G.food[foodKey] < 1) return 'nofood';
+    const give = Math.min(G.food[foodKey], cfg.foodAmt || 2);
+    G.food[foodKey] -= give;
+    animal.hunger = Math.min(100, animal.hunger + give * 12);
+    return 'fed';
+  }
+
+  feedList(animals) {
+    const result = { fed: 0, full: 0, nofood: 0 };
+    for (const a of animals) result[this.feedOne(a)]++;
+    return result;
   }
 
   // ─── Alle füttern ───
   feedAll() {
-    let fed = 0;
-    let skippedSatt = 0;
-    let skippedNoFood = 0;
+    const r = this.feedList(G.animals);
 
-    for (const animal of G.animals) {
-      if (animal.hunger >= 95) {
-        skippedSatt++;
-        continue;
-      }
-
-      const cfg = ANIMAL_CONFIG[animal.type];
-      if (!cfg) continue;
-
-      const foodKey = cfg.food;
-
-      if (G.food[foodKey] === undefined || G.food[foodKey] === null) {
-        G.food[foodKey] = 0;
-        skippedNoFood++;
-        continue;
-      }
-
-      if (G.food[foodKey] < 1) {
-        skippedNoFood++;
-        continue;
-      }
-
-      const needed = cfg.foodAmt || 2;
-      const give = Math.min(G.food[foodKey], needed);
-      G.food[foodKey] -= give;
-      animal.hunger = Math.min(100, animal.hunger + give * 12);
-      fed++;
-    }
-
-    if (fed > 0) this.scene.showToast(`🌿 ${fed} Tiere gefüttert!`);
-    else if (skippedSatt > 0) this.scene.showToast('✅ Alle Tiere sind satt!');
-    else if (skippedNoFood > 0) this.scene.showToast('⚠️ Nicht genug Futter! Kaufe nach.');
+    if (r.fed > 0) this.scene.showToast(`🌿 ${r.fed} Tiere gefüttert!`);
+    else if (r.full > 0 && r.nofood === 0) this.scene.showToast('✅ Alle Tiere sind satt!');
+    else if (r.nofood > 0) this.scene.showToast('⚠️ Nicht genug Futter! Kaufe nach.');
     else this.scene.showToast('❌ Keine Tiere zum Füttern.');
 
     this.scene.renderAllTiles();
-    const uiScene = this.scene.scene.get('UIScene');
-    if (uiScene) uiScene.updateAll();
+    this.scene.updateHUD();
   }
 
   // ─── Einzelnes Tier füttern ───
@@ -182,35 +233,21 @@ class AnimalSystem {
       return;
     }
 
-    if (animal.hunger >= 95) {
+    const result = this.feedOne(animal);
+    if (result === 'full') {
       this.scene.showToast(`✅ ${animal.name} ist schon satt!`);
       return;
     }
-
-    const cfg = ANIMAL_CONFIG[animal.type];
-    if (!cfg) return;
-
-    const foodKey = cfg.food;
-
-    if (G.food[foodKey] === undefined || G.food[foodKey] === null) {
-      G.food[foodKey] = 0;
-    }
-
-    if (G.food[foodKey] < 1) {
+    if (result === 'nofood') {
+      const foodKey = ANIMAL_CONFIG[animal.type].food;
       const foodName = FOOD_CONFIG[foodKey]?.name || foodKey;
       this.scene.showToast(`⚠️ Kein ${foodName} mehr! Kaufe nach.`);
       return;
     }
 
-    const needed = cfg.foodAmt || 2;
-    const give = Math.min(G.food[foodKey], needed);
-    G.food[foodKey] -= give;
-    animal.hunger = Math.min(100, animal.hunger + give * 12);
-
     this.scene.showToast(`🌿 ${animal.name} gefüttert! (${animal.hunger}%)`);
     this.scene.renderAllTiles();
-    const uiScene = this.scene.scene.get('UIScene');
-    if (uiScene) uiScene.updateAll();
+    this.scene.updateHUD();
   }
 
   // ─── Alle züchten ───
@@ -239,21 +276,7 @@ class AnimalSystem {
       const stage = this.getAgeStage(a);
       return stage === 'baby' || stage === 'young';
     });
-    if (babies.length === 0) {
-      this.scene.showToast('Keine Jungtiere.');
-      return;
-    }
-    let total = 0;
-    for (const b of babies) {
-      total += ANIMAL_CONFIG[b.type].sellBase;
-      this.removeFromBuilding(b);
-    }
-    G.animals = G.animals.filter(a => !babies.includes(a));
-    G.money += total;
-    G.xp += total;
-    this.scene.showToast(`💰 ${babies.length} Jungtiere für ${total}€ verkauft!`);
-    this.scene.renderAllTiles();
-    this.scene.updateHUD();
+    return this.sellAnimals(babies, 'Keine Jungtiere.', 'Jungtiere');
   }
 
   // ─── Alte Tiere verkaufen ───
@@ -262,51 +285,53 @@ class AnimalSystem {
       const stage = this.getAgeStage(a);
       return stage === 'old' || stage === 'senior';
     });
-    if (old.length === 0) {
-      this.scene.showToast('Keine alten Tiere.');
-      return;
-    }
-    let total = 0;
-    for (const a of old) {
-      total += ANIMAL_CONFIG[a.type].sellBase;
-      this.removeFromBuilding(a);
-    }
-    G.animals = G.animals.filter(a => !old.includes(a));
-    G.money += total;
-    G.xp += total;
-    this.scene.showToast(`💰 ${old.length} Tiere für ${total}€ verkauft!`);
-    this.scene.renderAllTiles();
-    this.scene.updateHUD();
+    return this.sellAnimals(old, 'Keine alten Tiere.', 'alte Tiere');
   }
 
-  // ─── Alle Produkte verkaufen ───
+  // ─── Produkte verkaufen ───
+  // key = ein Produkt, amount = Stückzahl (ohne Angabe: alles davon)
+  sellProduct(key, amount) {
+    const pc = PRODUCT_CONFIG[key];
+    const have = G.products[key] || 0;
+    if (!pc || have <= 0) return 0;
+    const qty = Math.min(have, amount === undefined ? have : amount);
+    G.products[key] = have - qty;
+    const total = pc.sellPrice * qty;
+    this.scene.progressionSystem.earn(total);
+    return total;
+  }
+
   sellAllProducts() {
     let total = 0;
-    for (const [key, amount] of Object.entries(G.products)) {
-      if (amount > 0 && PRODUCT_CONFIG[key]) {
-        total += PRODUCT_CONFIG[key].sellPrice * amount;
-        G.products[key] = 0;
-      }
+    for (const key of Object.keys(G.products)) {
+      const pc = PRODUCT_CONFIG[key];
+      const have = G.products[key] || 0;
+      if (!pc || have <= 0) continue;
+      total += pc.sellPrice * have;
+      G.products[key] = 0;
     }
     if (total > 0) {
-      G.money += total;
-      G.xp += total;
+      this.scene.progressionSystem.earn(total);
       this.scene.showToast(`📦 Produkte für ${total}€ verkauft!`);
     } else {
       this.scene.showToast('📦 Keine Produkte.');
     }
+    return total;
   }
 
   // ─── Tages-Verarbeitung ───
   processDailyUpdate() {
+    const prog = this.scene.progressionSystem;
+
     // 1. Alter
     for (const a of G.animals) {
       a.age++;
     }
 
-    // 2. Hunger sinkt
+    // 2. Hunger sinkt (Auto-Fütterung: langsamer)
+    const hungerDrop = hasResearch('auto_fuetterung') ? RESEARCH_EFFECTS.hungerPerDay : HUNGER_PER_DAY;
     for (const a of G.animals) {
-      a.hunger = Math.max(0, a.hunger - 15);
+      a.hunger = Math.max(0, a.hunger - hungerDrop);
     }
 
     // 3. Glück
@@ -318,19 +343,25 @@ class AnimalSystem {
 
     // 4. Produktion
     const produced = {};
+    const weatherMult = this.scene.weatherSystem ? this.scene.weatherSystem.getProductionMultiplier() : 1.0;
+    const premium = hasResearch('premium_futter');
     for (const a of G.animals) {
       const stage = this.getAgeStage(a);
       const cfg = ANIMAL_CONFIG[a.type];
       if ((stage === 'adult' || stage === 'senior') && a.hunger >= 30 && cfg.produces) {
+        const isMilk = cfg.produces === 'milch' || cfg.produces === 'ziegenmilch';
         // Milch nur von Weibchen
-        if ((cfg.produces === 'milch' || cfg.produces === 'ziegenmilch') && a.gender !== 'f') continue;
+        if (isMilk && a.gender !== 'f') continue;
         if (stage === 'senior' && Math.random() > 0.5) continue;
         const lo = cfg.produceAmt[0];
         const hi = cfg.produceAmt[cfg.produceAmt.length - 1];
-        let qty = randInt(lo, hi);
-        // Wetter-Multiplikator anwenden
-        const weatherMult = this.scene.weatherSystem ? this.scene.weatherSystem.getProductionMultiplier() : 1.0;
-        qty = Math.max(1, Math.round(qty * weatherMult));
+        let mult = weatherMult;
+        if (premium && isMilk) mult *= RESEARCH_EFFECTS.premiumMilk;
+        if (premium && cfg.produces === 'ei') mult *= RESEARCH_EFFECTS.premiumEggs;
+        // Zufällig auf- oder abrunden, damit +25 % im Schnitt auch +25 % sind
+        // (festes Runden macht aus 2,5 immer 3 und verfälscht kleine Mengen)
+        const exact = randInt(lo, hi) * mult;
+        const qty = Math.max(1, Math.floor(exact) + (Math.random() < exact % 1 ? 1 : 0));
         G.products[cfg.produces] = (G.products[cfg.produces] || 0) + qty;
         produced[cfg.produces] = (produced[cfg.produces] || 0) + qty;
       }
@@ -345,20 +376,22 @@ class AnimalSystem {
     for (const a of G.animals) {
       if (a.pregnant) {
         a.pregDays++;
-        const cfg = ANIMAL_CONFIG[a.type];
-        if (a.pregDays >= cfg.breedDays) {
+        if (a.pregDays >= this.getBreedDays(a.type)) {
           a.pregnant = false;
           a.pregDays = 0;
-          const babyGender = Math.random() < 0.5 ? 'm' : 'f';
-          const baby = this.createAnimal(a.type, babyGender, 0);
-          baby.hunger = 60;
-          babies.push({ baby, motherId: a.id, motherBuildingId: a.buildingId });
+          // Genetik-Forschung: Chance auf Zwillinge
+          const count = hasResearch('genetik') && Math.random() < RESEARCH_EFFECTS.twinChance ? 2 : 1;
+          for (let i = 0; i < count; i++) {
+            babies.push({ type: a.type, motherBuildingId: a.buildingId });
+          }
           G.totalBreeds++;
           delete a._mateId;
         }
       }
     }
-    for (const { baby, motherBuildingId } of babies) {
+    for (const { type, motherBuildingId } of babies) {
+      const baby = this.createAnimal(type, Math.random() < 0.5 ? 'm' : 'f', 0);
+      baby.hunger = 60;
       G.animals.push(baby);
       // Baby IMMER in den Stall der Mutter (auch bei Überbelegung)
       if (motherBuildingId) {
@@ -368,9 +401,6 @@ class AnimalSystem {
         }
       }
       this.scene.showToast(`🍼 ${baby.name} geboren!`);
-    }
-    if (babies.length > 0) {
-      this.scene.renderAllTiles();
     }
 
     // 6. Baustellen voranschreiten
@@ -395,34 +425,20 @@ class AnimalSystem {
     }
 
     // 7. Tod (Alter)
-    const dead = G.animals.filter(a => a.age >= ANIMAL_CONFIG[a.type].maxAge);
+    const dead = G.animals.filter(a => a.age >= this.getLifespan(a.type));
     for (const d of dead) {
       this.removeFromBuilding(d);
       this.scene.showToast(`💀 ${d.name} ist gestorben.`);
     }
-    G.animals = G.animals.filter(a => a.age < ANIMAL_CONFIG[a.type].maxAge);
-
-    // 8. Pinguin-Einkommen
-    const penguins = G.animals.filter(a => a.type === 'pinguin');
-    if (penguins.length > 0) {
-      const income = penguins.length * 25;
-      G.money += income;
-      G.xp += income;
+    if (dead.length > 0) {
+      const deadIds = new Set(dead.map(d => d.id));
+      G.animals = G.animals.filter(a => !deadIds.has(a.id));
     }
 
-    // 9. Level-Up Check
-    this.checkLevelUp();
-  }
-
-  checkLevelUp() {
-    const thresholds = [0, 50, 150, 350, 700, 1200, 2000, 3500, 5500, 8000, 12000];
-    let newLevel = 1;
-    for (let i = 1; i < thresholds.length; i++) {
-      if (G.xp >= thresholds[i]) newLevel = i + 1;
-    }
-    if (newLevel > G.level) {
-      G.level = newLevel;
-      this.scene.showToast(`⭐ Level ${G.level} erreicht!`);
+    // 8. Pinguin-Einkommen (Besucher)
+    const penguins = G.animals.filter(a => a.type === 'pinguin').length;
+    if (penguins > 0) {
+      prog.earn(penguins * 25, { float: false });
     }
   }
 

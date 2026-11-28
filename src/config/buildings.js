@@ -20,8 +20,11 @@ const BUILDING_CONFIG = {
   eselstall:     { name: 'Eselstall',      emoji: '🫏', cap: 3,  types: ['esel'],    price: 200,  minLevel: 4,  buildDays: 0, asset: 'woodWallEmpty' },
   lamastall:     { name: 'Lamastall',      emoji: '🦙', cap: 4,  types: ['lama'],    price: 300,  minLevel: 6,  buildDays: 0, asset: null },
   alpakastall:   { name: 'Alpakastall',    emoji: '🦙', cap: 4,  types: ['alpaka'],  price: 400,  minLevel: 7,  buildDays: 1, asset: null },
-  cafe:          { name: 'Bauernhofcafé',  emoji: '☕', cap: 0,  types: [],          price: 3000, minLevel: 8,  buildDays: 4, asset: 'roofSingleWall' },
-  bauernladen:   { name: 'Bauernladen',    emoji: '🏪', cap: 0,  types: [],          price: 5000, minLevel: 10, buildDays: 5, asset: 'woodWallWindowGlass' },
+
+  // ─── Läden (werden im Menü „Upgrades" gebaut und erscheinen dann automatisch) ───
+  hofladen:      { name: 'Hofladen',       emoji: '🏪', cap: 0,  types: [],          price: 0,    minLevel: 1,  buildDays: 0, asset: null, isService: true, service: 'hofladen' },
+  cafe:          { name: 'Bauernhofcafé',  emoji: '☕', cap: 0,  types: [],          price: 0,    minLevel: 8,  buildDays: 0, asset: 'roofSingleWall', isService: true, service: 'cafe' },
+  bauernladen:   { name: 'Bauernladen',    emoji: '🛍️', cap: 0,  types: [],          price: 0,    minLevel: 10, buildDays: 0, asset: 'woodWallWindowGlass', isService: true, service: 'shop' },
 
   // ─── Forschungs-Gebäude (automatisch platziert) ───
   tierarzt:       { name: 'Tierarzt-Station', emoji: '🏥', cap: 0, types: [], price: 0, minLevel: 1, buildDays: 0, asset: null, isResearch: true },

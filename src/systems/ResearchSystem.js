@@ -12,6 +12,16 @@ const RESEARCH_BUILDING_MAP = {
   premium_futter: 'premium_kueche',
 };
 
+// Ist eine Forschung abgeschlossen? Überall im Spiel nutzbar.
+function hasResearch(id) {
+  return !!(G.research && G.research.completed && G.research.completed.includes(id));
+}
+
+// Gebäude-Key → Forschungs-ID
+function researchIdForBuilding(buildingKey) {
+  return Object.keys(RESEARCH_BUILDING_MAP).find(id => RESEARCH_BUILDING_MAP[id] === buildingKey) || null;
+}
+
 class ResearchSystem {
   constructor(scene) {
     this.scene = scene;
@@ -51,33 +61,10 @@ class ResearchSystem {
   placeResearchBuilding(researchId) {
     const buildingKey = RESEARCH_BUILDING_MAP[researchId];
     if (!buildingKey) return;
-    const config = BUILDING_CONFIG[buildingKey];
-    if (!config) return;
-
-    // Freies Feld finden
-    const grid = this.scene.grid;
-    for (let r = 0; r < grid.length; r++) {
-      for (let c = 0; c < grid[r].length; c++) {
-        if (grid[r][c].type === 'empty') {
-          grid[r][c].type = 'building';
-          grid[r][c].building = {
-            key: buildingKey,
-            id: 'research_' + buildingKey + '_' + Date.now(),
-            animals: [],
-            constructing: false,
-            buildDaysLeft: 0,
-          };
-          this.scene.renderTile(r, c);
-          this.scene.showToast(`🏗️ ${config.emoji} ${config.name} gebaut!`);
-          return;
-        }
-      }
-    }
-    // Kein Platz — Toast
-    this.scene.showToast(`⚠️ Kein Platz für ${config.name}!`);
+    this.scene.buildingSystem.placeAutoBuilding(buildingKey, 'research_' + buildingKey);
   }
 
   hasResearch(id) {
-    return G.research.completed.includes(id);
+    return hasResearch(id);
   }
 }
