@@ -55,11 +55,8 @@ class WeatherSystem {
     const season = this.getSeasonConfig();
     const seasonKey = this.getSeason();
 
-    // Hintergrundfarbe ändern
-    this.scene.cameras.main.setBackgroundColor(season.bgColor);
-
-    // Wiesen in der Farbe der Jahreszeit. Wald, Bach, Felder und gesperrte
-    // Felder behalten ihre eigene Farbe (siehe FarmScene.getBaseTileStyle).
+    // Wiese, wildes Land und Hintergrund in der Farbe der Jahreszeit
+    // (siehe GridRenderer.getBaseTileStyle)
     this.scene.applyAllTileStyles();
 
     // Jahreszeitwechsel-Toast

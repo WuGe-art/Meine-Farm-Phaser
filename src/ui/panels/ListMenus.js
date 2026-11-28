@@ -136,14 +136,15 @@ function openAnimalShop(farm) {
       const owned = G.animals.filter(a => a.type === type).length;
       const hasStall = farm.animalSystem.hasStallFor(type);
 
-      p.text(15, y + 2, `${cfg.emoji} ${cfg.name}`, {
+      p.image(15, y, animalTextureKey(type, 'f'), 30);
+      p.text(48, y + 3, cfg.name, {
         size: 12, bold: true, color: canAfford ? UI.css.text : '#996600', bg: '#f5f5f5', padX: 6, padY: 2,
       });
 
       let info = `${cfg.buyCost}€`;
       if (owned > 0) info += ` · ${owned} vorhanden`;
       if (!hasStall) info += ' · ⚠️ kein Stall!';
-      p.text(100, y + 4, info, { size: 10, color: hasStall ? UI.css.soft : '#CC6600' });
+      p.text(132, y + 6, info, { size: 10, color: hasStall ? UI.css.soft : '#CC6600' });
 
       // Nach dem Kauf bleibt die Liste an ihrer Stelle stehen
       const buy = gender => () => {

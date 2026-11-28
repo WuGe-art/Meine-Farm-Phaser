@@ -1,6 +1,7 @@
 /* ══════════════════════════════════════
    Gebäude-Zeichnungen
-   Jedes Gebäude wird aus einfachen Formen gezeichnet (kein Bild nötig).
+   Jedes Gebäude wird aus einfachen Formen gezeichnet (kein Bild nötig),
+   einmal als Bild gespeichert und dann nur noch angezeigt.
    ══════════════════════════════════════ */
 
 function getBuildingSize(key) {
@@ -34,9 +35,8 @@ function getBuildingSize(key) {
   return sizes[key] || { w: 0.38, h: 0.32 };
 }
 
-function drawBuildingGraphic(scene, key, cx, cy, tileW, tileH) {
-  const g = scene.add.graphics();
-  g.setPosition(cx, cy);
+// Zeichnet ein Gebäude um den Punkt (0, 0) in die Zeichenfläche g
+function paintBuilding(g, key, tileW, tileH) {
   const size = getBuildingSize(key);
   const hw = tileW * size.w;
   const hh = tileH * size.h;
@@ -292,13 +292,10 @@ function drawBuildingGraphic(scene, key, cx, cy, tileW, tileH) {
       g.strokeRect(hw * 0.3, -hh * 0.05, hw * 0.25, hh * 0.25);
     }
   }
-  g.setDepth(5);
-  return g;
 }
 
-function drawFarmhouseGraphic(scene, level, cx, cy, w, h) {
-  const g = scene.add.graphics();
-  g.setPosition(cx, cy);
+// Zeichnet das Farmhaus (Stufe 1–4) um den Punkt (0, 0)
+function paintFarmhouse(g, level, w, h) {
   const hw = w * 0.42;
   const hh = h * 0.38;
 
@@ -407,6 +404,23 @@ function drawFarmhouseGraphic(scene, level, cx, cy, w, h) {
     g.fillRect(-hw * 0.4, -hh * 0.95, hw * 0.12, hh * 0.35);
   }
 
-  g.setDepth(5);
-  return g;
+}
+
+/* ─── Als Bild auf die Farm stellen ─── */
+
+// Gebäude-Bild mit Mittelpunkt (cx, cy)
+function buildingImage(scene, key, cx, cy, tileW, tileH) {
+  const tex = bakeTexture(scene, 'bld_' + key, tileW, tileH, g => {
+    g.translateCanvas(tileW / 2, tileH / 2);
+    paintBuilding(g, key, tileW, tileH);
+  });
+  return scene.add.image(cx, cy, tex).setDisplaySize(tileW, tileH).setDepth(5);
+}
+
+function farmhouseImage(scene, level, cx, cy, tileW, tileH) {
+  const tex = bakeTexture(scene, 'bld_farmhouse_' + level, tileW, tileH, g => {
+    g.translateCanvas(tileW / 2, tileH / 2);
+    paintFarmhouse(g, level, tileW * 0.9, tileH * 0.8);
+  });
+  return scene.add.image(cx, cy, tex).setDisplaySize(tileW, tileH).setDepth(5);
 }

@@ -106,8 +106,12 @@ class FarmScene extends Phaser.Scene {
 
   showToast(message) {
     const ui = this.ui();
-    if (ui) ui.toasts.show(message);
-    else this._pendingToasts.push(message);
+    if (ui) {
+      ui.toasts.show(message);
+      playToastSound(message);
+    } else {
+      this._pendingToasts.push(message);
+    }
   }
 
   // Meldungen zeigen, die anfielen, bevor die Bedienung bereit war
@@ -119,7 +123,11 @@ class FarmScene extends Phaser.Scene {
 
   // ─────────── Zeichnen (an den GridRenderer weitergereicht) ───────────
 
-  renderTile(row, col) { this.gridRenderer.renderTile(row, col); }
+  renderTile(row, col) {
+    this.gridRenderer.renderTile(row, col);
+    // Nachbarn (z. B. Wasser, das sich verbindet), Zaun und Tiere mitziehen
+    this.gridRenderer.renderAll();
+  }
   renderAllTiles() { this.gridRenderer.renderAll(); }
   applyAllTileStyles() { this.gridRenderer.applyAllTileStyles(); }
   highlightAvailableTiles() { this.gridRenderer.highlightAvailableTiles(); }
@@ -168,12 +176,9 @@ class FarmScene extends Phaser.Scene {
 
   setupCamera() {
     const cam = this.cameras.main;
-    const world = this.gridRenderer.worldSize();
-    cam.setBounds(-100, -100, world.width + 200, world.height + 200);
 
-    // Start: ganze Farm sichtbar
-    cam.setZoom(Math.min(this.scale.width / world.width, this.scale.height / world.height, 1.0));
-    cam.centerOn(world.centerX, world.centerY);
+    // Start: ganze Farm sichtbar, in der Fläche zwischen den Leisten
+    this.fitCamera(1.0);
 
     // Mausrad / Trackpad: mit Strg zoomen, sonst schieben
     this.input.on('wheel', (pointer, gameObjects, deltaX, deltaY) => {
@@ -194,13 +199,36 @@ class FarmScene extends Phaser.Scene {
   zoomBy(delta) {
     const cam = this.cameras.main;
     cam.zoom = Phaser.Math.Clamp(cam.zoom + delta, ZOOM_MIN, ZOOM_MAX);
+    this.updateCameraBounds();
+  }
+
+  // Wie weit man schieben darf: Die Farm kann höchstens bis kurz vor die
+  // Bildmitte wandern, also nie ganz aus dem Bild. Die Grenze hängt vom Zoom
+  // ab (weit herausgezoomt sieht man mehr Umland).
+  updateCameraBounds() {
+    const cam = this.cameras.main;
+    const world = this.gridRenderer.worldSize();
+    const mx = (this.scale.width / cam.zoom) * 0.45;
+    const my = (this.scale.height / cam.zoom) * 0.45;
+    cam.setBounds(-mx, -my, world.width + 2 * mx, world.height + 2 * my);
   }
 
   resetCamera() {
+    this.fitCamera(1.0);
+  }
+
+  // Kamera so einstellen, dass die ganze Farm zwischen Kopfzeile und
+  // Aktionsleiste Platz hat (höchstens maxZoom).
+  fitCamera(maxZoom) {
     const cam = this.cameras.main;
     const world = this.gridRenderer.worldSize();
-    cam.zoom = 1.0;
-    cam.centerOn(world.centerX, world.centerY);
+    const s = UI.computeScale(this);
+    const top = 90 * s, bottom = 56 * s;                      // Höhe der Leisten in Bildschirm-Pixeln
+    const freeH = Math.max(100, this.scale.height - top - bottom);
+    cam.setZoom(Math.min(this.scale.width / world.width, freeH / world.height, maxZoom));
+    this.updateCameraBounds();
+    // Mitte der Farm in die Mitte der freien Fläche
+    cam.centerOn(world.centerX, world.centerY - (top - bottom) / 2 / cam.zoom);
   }
 
   // ─────────── Eingabe ───────────
@@ -221,6 +249,7 @@ class FarmScene extends Phaser.Scene {
       // Ist ein Fenster offen, gehört die Eingabe dem Fenster
       const ui = this.ui();
       if (ui && ui.hasModalPanel()) { this._press = null; return; }
+      Sound.unlock();
       const tile = this.tileAt(pointer);
       this._press = { tile, panned: false, longPress: false };
       this.cancelLongPress();
@@ -297,7 +326,8 @@ class FarmScene extends Phaser.Scene {
 
   // Liegt der Zeiger auf der oberen oder unteren Leiste der Bedienung?
   isPointerOnHud(pointer) {
-    return pointer.y < 60 || pointer.y > this.cameras.main.height - 55;
+    const ui = this.ui();
+    return ui ? ui.isOverHud(pointer) : false;
   }
 
   // Feld unter dem Zeiger (oder null: Leiste, Rand)
@@ -360,7 +390,7 @@ class FarmScene extends Phaser.Scene {
     // Herzchen für glückliche/trächtige Tiere (gedrosselt)
     if (time - this._lastHeartCheck > 200) {
       this._lastHeartCheck = time;
-      spawnAnimalHearts(this, this.gridRenderer.animalSprites);
+      spawnAnimalHearts(this, this.gridRenderer.actors);
     }
   }
 }

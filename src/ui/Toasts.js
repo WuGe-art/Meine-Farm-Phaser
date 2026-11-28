@@ -12,7 +12,7 @@ class UIToasts {
 
   show(message) {
     const { w } = UI.size(this.scene);
-    const y = 70 + this.items.length * 30;
+    const y = 96 + this.items.length * 30;
     const toast = this.scene.add.text(w / 2, y, message, {
       font: UI.font(14, true),
       color: '#ffffff',

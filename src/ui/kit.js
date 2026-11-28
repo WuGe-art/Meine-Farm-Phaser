@@ -20,6 +20,46 @@ const UI = {
   size(scene) {
     return { w: scene.W || scene.cameras.main.width, h: scene.H || scene.cameras.main.height };
   },
+
+  // ─── Größe der Bedienung ───
+  // Das Spiel rechnet intern mit 1920×1080 und wird auf den Bildschirm
+  // verkleinert: auf einem Laptop auf etwa 70 %, auf einem iPad auf etwa
+  // die Hälfte. Damit Schrift und Knöpfe lesbar bleiben, vergrößern wir
+  // die Bedienung um genau so viel, wie der Bildschirm verkleinert.
+  computeScale(scene) {
+    const sm = scene.scale;
+    const factor = sm.displaySize.width / sm.gameSize.width;
+    if (!factor || !isFinite(factor)) return 1;
+    return clamp(Math.round((1.05 / factor) * 20) / 20, 1, 2);
+  },
+
+  // Für eine Bedien-Szene einmal in create() aufrufen. Setzt scene.W / scene.H
+  // (Größe der Bedien-Fläche) und baut die Szene neu auf, wenn sich die
+  // Fenstergröße so ändert, dass eine andere Vergrößerung passt.
+  applyScale(scene, restartData) {
+    const s = UI.computeScale(scene);
+    const cam = scene.cameras.main;
+    cam.setOrigin(0, 0);
+    cam.setZoom(s);
+    scene.uiScale = s;
+    scene.W = cam.width / s;
+    scene.H = cam.height / s;
+
+    const onResize = () => {
+      if (UI.computeScale(scene) !== scene.uiScale) {
+        scene.scene.restart(restartData ? restartData() : undefined);
+      }
+    };
+    scene.scale.on('resize', onResize);
+    scene.events.once('shutdown', () => scene.scale.off('resize', onResize));
+    return { w: scene.W, h: scene.H };
+  },
+
+  // Zeiger-Position in Bedien-Koordinaten
+  point(scene, pointer) {
+    const s = scene.uiScale || 1;
+    return { x: pointer.x / s, y: pointer.y / s };
+  },
 };
 
 // Klick = drücken und loslassen auf demselben Objekt, ohne zu wischen.
@@ -34,6 +74,7 @@ function uiOnClick(obj, handler) {
     if (!armed) return;
     armed = false;
     if (pointer && pointer.getDistance && pointer.getDistance() > 12) return;
+    if (typeof Sound !== 'undefined') { Sound.unlock(); Sound.play('click'); }
     handler(pointer);
   });
   obj.click = handler; // direkter Aufruf, z. B. für Tests
@@ -143,6 +184,12 @@ class UIPanel {
     return this.add(btn, 3);
   }
 
+  // Bild (z. B. ein Tier) mit linker oberer Ecke bei (x, y)
+  image(x, y, key, size) {
+    const img = this.scene.add.image(this.left + x, this.top + y, key).setOrigin(0, 0).setDisplaySize(size, size);
+    return this.add(img);
+  }
+
   // Fortschritts-Balken: ratio 0..1
   bar(x, y, w, h, ratio, color) {
     const g = this.scene.add.graphics();
@@ -229,16 +276,16 @@ class UIScrollList {
       this.thumb = panel.add(scene.add.rectangle(0, 0, 4, 10, 0x999999, 0.8), 3);
 
       const inside = p => {
-        const px = p.x, py = p.y;
+        const { x: px, y: py } = UI.point(scene, p);
         const l = panel.left + this.x, t = panel.top + this.y;
         return px >= l && px <= l + this.width && py >= t && py <= t + this.height;
       };
       let dragStartY = null, dragStartFirst = 0;
       const onWheel = (pointer, over, dx, dy) => { if (inside(pointer)) this.scrollBy(dy > 0 ? 1 : -1); };
-      const onDown = (pointer) => { if (inside(pointer)) { dragStartY = pointer.y; dragStartFirst = this.first; } };
+      const onDown = (pointer) => { if (inside(pointer)) { dragStartY = UI.point(scene, pointer).y; dragStartFirst = this.first; } };
       const onMove = (pointer) => {
         if (dragStartY === null || !pointer.isDown) return;
-        this.scrollTo(dragStartFirst + Math.round((dragStartY - pointer.y) / this.rowHeight));
+        this.scrollTo(dragStartFirst + Math.round((dragStartY - UI.point(scene, pointer).y) / this.rowHeight));
       };
       const onUp = () => { dragStartY = null; };
       scene.input.on('wheel', onWheel);

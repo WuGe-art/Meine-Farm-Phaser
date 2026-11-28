@@ -14,6 +14,22 @@ function getUiScene(scene) {
   return ui && ui.ready ? ui : null;
 }
 
+// Ton spielen (siehe src/audio/Sound.js)
+function playSound(name) {
+  if (typeof Sound !== 'undefined') Sound.play(name);
+}
+
+// Welcher Ton zu einer Meldung passt, erkennt man am ersten Zeichen
+const TOAST_SOUNDS = [
+  ['💸', 'error'], ['⚠️', 'error'], ['❌', 'error'], ['🔒', 'error'],
+  ['🍼', 'born'], ['🌿', 'feed'], ['💕', 'love'], ['💾', 'save'],
+  ['🏗️', 'build'], ['🛒', 'spend'], ['🗺️', 'spend'],
+];
+function playToastSound(message) {
+  const hit = TOAST_SOUNDS.find(([prefix]) => message.startsWith(prefix));
+  if (hit) playSound(hit[1]);
+}
+
 /* ─── Welt ─── */
 
 function animateAnimal(scene, sprite, baseX, baseY) {
@@ -125,25 +141,22 @@ function addSeasonalDecoration(scene) {
   }
 }
 
-// Herzchen über glücklichen und trächtigen Tieren
-function spawnAnimalHearts(scene, animalSprites) {
-  for (const [id, sprite] of Object.entries(animalSprites)) {
-    if (!sprite || !sprite.active) { delete animalSprites[id]; continue; }
-    const animal = G.animals.find(a => a.id == id);
-    if (!animal) { delete animalSprites[id]; continue; }
+// Herzchen über glücklichen und trächtigen Tieren (actors: Tier-ID → AnimalActor)
+function spawnAnimalHearts(scene, actors) {
+  const byId = new Map(G.animals.map(a => [a.id, a]));
+  for (const actor of Object.values(actors)) {
+    const animal = byId.get(actor.id);
+    if (!animal) continue;
+    const top = actor.y - actor.size * 0.8;
     if (animal.happy > 80 && Math.random() < 0.015) {
-      const heart = scene.add.text(sprite.x + randInt(-10, 10), sprite.y - 10, '❤️', {
-        font: '10px Arial'
-      }).setDepth(200);
+      const heart = scene.add.text(actor.x + randInt(-8, 8), top, '❤️', { font: '10px Arial' }).setDepth(200);
       scene.tweens.add({
         targets: heart, y: heart.y - 25, alpha: 0, scale: 0.5,
         duration: 1500, onComplete: () => heart.destroy()
       });
     }
     if (animal.pregnant && Math.random() < 0.02) {
-      const heart = scene.add.text(sprite.x, sprite.y - 15, '💕', {
-        font: '12px Arial'
-      }).setDepth(200);
+      const heart = scene.add.text(actor.x, top - 4, '💕', { font: '12px Arial' }).setDepth(200);
       scene.tweens.add({
         targets: heart, y: heart.y - 20, alpha: 0,
         duration: 1200, onComplete: () => heart.destroy()
@@ -158,6 +171,7 @@ function spawnAnimalHearts(scene, animalSprites) {
 function playDayTransition(scene, callback) {
   const ui = getUiScene(scene);
   if (!ui) { if (callback) callback(); return; }
+  playSound('night');
   const { w, h } = UI.size(ui);
   const overlay = ui.add.rectangle(w / 2, h / 2, w, h, 0x000033, 0)
     .setDepth(UI.depth.transition).setInteractive();
@@ -177,6 +191,7 @@ function playDayTransition(scene, callback) {
     targets: dayText, alpha: 0, duration: 200, delay: 1500,
     onComplete: () => {
       overlay.destroy(); nightText.destroy(); dayText.destroy();
+      playSound('morning');
       if (callback) callback();
     }
   });
@@ -186,9 +201,10 @@ function playDayTransition(scene, callback) {
 function showMoneyFloat(scene, amount) {
   const ui = getUiScene(scene);
   if (!ui) return;
+  playSound(amount > 0 ? 'coin' : 'spend');
   const { w } = UI.size(ui);
   const isPositive = amount > 0;
-  const text = ui.add.text(w / 2, 50, `${isPositive ? '+' : ''}${Math.round(amount)}€`, {
+  const text = ui.add.text(w / 2, 120, `${isPositive ? '+' : ''}${formatNumber(amount)}€`, {
     font: 'bold 18px Arial',
     color: isPositive ? '#24a56a' : '#E74C3C',
     stroke: '#000000', strokeThickness: 2,
@@ -204,6 +220,7 @@ function showMoneyFloat(scene, amount) {
 function spawnConfetti(scene) {
   const ui = getUiScene(scene);
   if (!ui) return;
+  playSound('levelup');
   const { w, h } = UI.size(ui);
   const colors = [0xFF6B35, 0xFFD700, 0x24a56a, 0x9B59B6, 0x4C97FF, 0xE74C3C];
   for (let i = 0; i < 40; i++) {

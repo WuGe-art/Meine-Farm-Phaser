@@ -5,6 +5,11 @@
 function randInt(min, max) { return min + Math.floor(Math.random() * (max - min + 1)); }
 function clamp(v, lo, hi) { return Math.max(lo, Math.min(hi, v)); }
 
+// Ganze Zahl mit Tausenderpunkt: 76271 → „76.271"
+function formatNumber(n) {
+  return String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+}
+
 // Prüft, ob das Gerät ein Emoji wirklich zeichnen kann.
 // Unbekannte Emoji erscheinen als leeres Kästchen — das sieht genauso aus
 // wie ein garantiert nicht belegtes Zeichen, also vergleichen wir beide Bilder.

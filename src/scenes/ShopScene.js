@@ -9,10 +9,9 @@ class ShopScene extends Phaser.Scene {
   }
 
   create(data) {
-    const w = this.cameras.main.width;
-    const h = this.cameras.main.height;
-    this.farmScene = this.scene.get('FarmScene');
     const tab = data?.tab || 'overview';
+    const { w, h } = UI.applyScale(this, () => ({ tab }));
+    this.farmScene = this.scene.get('FarmScene');
 
     // Overlay-Hintergrund
     this.overlay = this.add.rectangle(w / 2, h / 2, w, h, 0x000000, 0.6).setInteractive();

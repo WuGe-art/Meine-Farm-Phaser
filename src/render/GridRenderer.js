@@ -1,21 +1,30 @@
 /* ══════════════════════════════════════
-   GridRenderer — zeichnet die Felder der Farm
+   GridRenderer — zeichnet die Farm
 
-   Jedes Feld hat ein Grund-Rechteck (cell.baseTile) und darauf seinen
-   Inhalt (cell.sprites): Gebäude, Tiere, Schilder.
+   Schichten von unten nach oben:
+     0    Boden: ein Rechteck je Feld (cell.baseTile), Farbe der Jahreszeit
+     0.2  Boden-Struktur: Grasbüschel über die ganze Farm
+     1    Land-Zeichnungen (Wald, Bach …) und wildes Land
+     4    Zaun um das eigene Land
+     5    Gebäude
+     8    Tiere (AnimalActor) — laufen in ihrem Auslauf
+     10   Schilder
 
-   Neu gezeichnet wird ein Feld nur, wenn sich sein Inhalt geändert hat
-   (siehe tileSignature). So laufen die Tier-Animationen ruhig weiter und
-   das Spiel bleibt auch auf großen Farmen flott.
+   Der Inhalt eines Feldes (cell.sprites) wird nur neu gezeichnet, wenn er
+   sich geändert hat (siehe tileSignature). Die Tiere werden getrennt davon
+   aufgefrischt und laufen dabei ungestört weiter.
    ══════════════════════════════════════ */
 
 const GRID_OFFSET = 50; // Rand links/oben in Welt-Pixeln
+const WATER_LANDS = { bach: true, teich: true };
 
 class GridRenderer {
   constructor(scene) {
     this.scene = scene;
-    this.animalSprites = {};   // Tier-ID → Bild (für Herzchen)
+    this.actors = {};          // Tier-ID → AnimalActor
     this.tooltip = null;
+    this.fence = null;
+    this.fenceDirty = true;
     this.minLandPrice = Math.min(...Object.values(LAND_CONFIG).map(l => l.price));
   }
 
@@ -49,19 +58,42 @@ class GridRenderer {
     };
   }
 
+  cellAt(row, col) {
+    if (row < 0 || row >= this.rows || col < 0 || col >= this.cols) return null;
+    return this.grid[row][col];
+  }
+
+  // Gehört das Feld schon zur Farm?
+  isOwned(row, col) {
+    const cell = this.cellAt(row, col);
+    return !!cell && cell.type !== 'locked';
+  }
+
+  forEachCell(fn) {
+    for (let r = 0; r < this.rows; r++) {
+      for (let c = 0; c < this.cols; c++) fn(this.grid[r][c], r, c);
+    }
+  }
+
   // ─────────── Aufbau ───────────
 
-  // Einmal beim Start: alle Grund-Rechtecke, dann alle Inhalte
+  // Einmal beim Start: Boden, Struktur, Zaun, dann alle Inhalte
   createGrid() {
-    this.animalSprites = {};
-    for (let row = 0; row < this.rows; row++) {
-      for (let col = 0; col < this.cols; col++) {
-        const cell = this.grid[row][col];
-        cell.sprites = {};
-        cell._sig = null;
-        cell.baseTile = this.createBaseTile(row, col);
-      }
-    }
+    const scene = this.scene;
+    this.actors = {};
+    this.forEachCell((cell, row, col) => {
+      cell.sprites = {};
+      cell._sig = null;
+      cell.baseTile = this.createBaseTile(row, col);
+    });
+
+    this.groundDetail = scene.add.tileSprite(
+      GRID_OFFSET, GRID_OFFSET, this.cols * this.tw, this.rows * this.th, groundDetailTexture(scene)
+    ).setOrigin(0, 0).setDepth(0.2);
+
+    this.fence = scene.add.graphics().setDepth(4);
+    this.fenceDirty = true;
+
     this.applyAllTileStyles();
     this.renderAll();
   }
@@ -69,15 +101,15 @@ class GridRenderer {
   createBaseTile(row, col) {
     const { cx, cy } = this.tileRect(row, col);
     const scene = this.scene;
-    const tile = scene.add.rectangle(cx, cy, this.tw - 4, this.th - 4, 0x7BC67E);
+    const tile = scene.add.rectangle(cx, cy, this.tw, this.th, 0x7BC67E);
     // Klicks wertet die FarmScene aus (Tippen ≠ Schieben); hier nur der Maus-Hinweis
     tile.setInteractive({ useHandCursor: true });
     tile.on('pointerover', () => {
       const cell = this.grid[row][col];
       if (cell.type === 'locked') {
-        tile.setFillStyle(0x5A8751, 0.6);
+        tile.setFillStyle(shadeColor(this.grassColor(), 0.84), 1);
       } else if (!scene.buildingSystem.buildMode && !scene.buildingSystem.dragBuilding) {
-        tile.setAlpha(0.85);
+        tile.setAlpha(0.88);
         this.showLandTooltip(row, col);
       }
     });
@@ -93,38 +125,38 @@ class GridRenderer {
     return tile;
   }
 
-  // ─────────── Farbe und Rand ───────────
-  // Gesperrt: dunkel und durchscheinend. Besonderes Land (Wald, Bach …):
-  // eigene Farbe. Wiese: Farbe der Jahreszeit, leicht variiert.
+  // ─────────── Boden ───────────
+
+  grassColor() {
+    return this.scene.weatherSystem.getSeasonConfig().grassColor;
+  }
+
+  // Farbe des wilden Landes rund um die Farm (auch der Bildhintergrund)
+  wildColor() {
+    return shadeColor(this.grassColor(), 0.72);
+  }
+
+  // Eigene Felder: Wiese in der Farbe der Jahreszeit, mit einer hauchdünnen
+  // hellen Linie als Raster. Wildes Land: dunkler, ohne Linie.
   getBaseTileStyle(row, col) {
-    const cell = this.grid[row][col];
-    if (cell.type === 'locked') {
-      return { fill: 0x4A6741, alpha: 0.4, stroke: 0x3D5636, strokeAlpha: 0.6 };
+    if (this.grid[row][col].type === 'locked') {
+      return { fill: this.wildColor(), stroke: 0x000000, strokeAlpha: 0.05 };
     }
-    const landType = cell.landType || 'gras';
-    const landCfg = LAND_CONFIG[landType];
-    if (landCfg && landType !== 'gras') {
-      return { fill: landCfg.color, alpha: 1, stroke: 0x444444, strokeAlpha: 1 };
-    }
-    const season = this.scene.weatherSystem.getSeasonConfig();
-    const shades = [1.0, 0.95, 1.05, 0.92, 1.02];
-    const fill = shadeColor(season.grassColor, shades[(row * 3 + col * 7) % shades.length]);
-    return { fill, alpha: 1, stroke: shadeColor(fill, 0.8), strokeAlpha: 1 };
+    return { fill: this.grassColor(), stroke: 0xffffff, strokeAlpha: 0.12 };
   }
 
   applyBaseTileStyle(row, col) {
     const tile = this.grid[row][col].baseTile;
     if (!tile) return;
     const st = this.getBaseTileStyle(row, col);
-    tile.setFillStyle(st.fill, st.alpha);
-    tile.setStrokeStyle(2, st.stroke, st.strokeAlpha);
+    tile.setFillStyle(st.fill, 1);
+    tile.setStrokeStyle(1, st.stroke, st.strokeAlpha);
     tile.setAlpha(1.0);
   }
 
   applyAllTileStyles() {
-    for (let r = 0; r < this.rows; r++) {
-      for (let c = 0; c < this.cols; c++) this.applyBaseTileStyle(r, c);
-    }
+    this.forEachCell((cell, r, c) => this.applyBaseTileStyle(r, c));
+    this.scene.cameras.main.setBackgroundColor(shadeColor(this.grassColor(), 0.64));
   }
 
   // ─────────── Markierungen (Bauen, Verschieben) ───────────
@@ -132,7 +164,7 @@ class GridRenderer {
   highlightAvailableTiles() {
     this.forEachCell((cell) => {
       if (cell.type === 'empty' && cell.baseTile) {
-        cell.baseTile.setStrokeStyle(3, 0x24a56a);
+        cell.baseTile.setStrokeStyle(3, 0x24a56a, 1);
         cell.baseTile.setAlpha(0.8);
       }
     });
@@ -141,9 +173,9 @@ class GridRenderer {
   highlightMoveTargets(srcRow, srcCol) {
     this.forEachCell((cell, r, c) => {
       if (!cell.baseTile || cell.type === 'locked') return;
-      if (r === srcRow && c === srcCol) cell.baseTile.setStrokeStyle(3, 0x4C97FF);      // Quelle = blau
-      else if (cell.type === 'empty') cell.baseTile.setStrokeStyle(3, 0x24a56a);        // frei = grün
-      else cell.baseTile.setStrokeStyle(3, 0xFF6B35);                                   // belegt = orange (Tausch)
+      if (r === srcRow && c === srcCol) cell.baseTile.setStrokeStyle(4, 0x4C97FF, 1);      // Quelle = blau
+      else if (cell.type === 'empty') cell.baseTile.setStrokeStyle(3, 0x24a56a, 1);        // frei = grün
+      else cell.baseTile.setStrokeStyle(3, 0xFF6B35, 1);                                   // belegt = orange (Tausch)
     });
   }
 
@@ -151,47 +183,53 @@ class GridRenderer {
     this.applyAllTileStyles();
   }
 
-  forEachCell(fn) {
-    for (let r = 0; r < this.rows; r++) {
-      for (let c = 0; c < this.cols; c++) fn(this.grid[r][c], r, c);
-    }
-  }
-
   // ─────────── Inhalt eines Feldes ───────────
 
-  // Alles, was man auf einem Feld sieht, als kurzer Text. Ändert sich der
-  // Text nicht, muss das Feld nicht neu gezeichnet werden.
+  // Welche Nachbarn sind Wasser? Bit 1 = oben, 2 = rechts, 4 = unten, 8 = links
+  waterMask(row, col) {
+    const isWater = (r, c) => {
+      const cell = this.cellAt(r, c);
+      return !!cell && cell.type === 'empty' && WATER_LANDS[cell.landType];
+    };
+    return (isWater(row - 1, col) ? 1 : 0) | (isWater(row, col + 1) ? 2 : 0) |
+           (isWater(row + 1, col) ? 4 : 0) | (isWater(row, col - 1) ? 8 : 0);
+  }
+
+  // Alles Feste, was man auf einem Feld sieht, als kurzer Text. Ändert sich
+  // der Text nicht, muss das Feld nicht neu gezeichnet werden.
   tileSignature(row, col) {
     const cell = this.grid[row][col];
     if (cell.type === 'locked') return 'L';
-    if (cell.type === 'empty') return 'E:' + (cell.landType || 'gras');
+    const land = cell.landType || 'gras';
+    if (cell.type === 'empty') return `E:${land}${WATER_LANDS[land] ? ':' + this.waterMask(row, col) : ''}`;
     const b = cell.building;
-    if (!b) return cell.type + ':' + (G.farmhouse?.level || 1);
+    if (!b) return `${cell.type}:${G.farmhouse?.level || 1}`;
     const config = BUILDING_CONFIG[b.key];
-    const parts = [b.key, b.constructing ? 'c' + b.buildDaysLeft : ''];
+    const parts = [b.key, land, b.constructing ? 'c' + b.buildDaysLeft : ''];
     if (b.key === 'farmhouse') parts.push('fh' + (G.farmhouse?.level || 1));
-    if (config && config.isRiding) {
-      parts.push('r' + G.animals.filter(a => a._ridingAt === b.id).length);
-    } else if (config && config.cap > 0) {
-      const sys = this.scene.animalSystem;
-      for (const a of G.animals) {
-        if (a.buildingId !== b.id) continue;
-        parts.push(`${a.id}${a.type[0]}${sys.getAgeStage(a)[0]}${Math.round(a.hunger / 5)}${a.pregnant ? 'p' : ''}`);
-      }
-    }
+    if (config && config.cap > 0) parts.push('n' + this.countInBuilding(b, config));
     return parts.join('|');
+  }
+
+  // Zahl für das Schild am Stall: Bewohner bzw. heutige Reiter
+  countInBuilding(building, config) {
+    if (config.isRiding) return G.animals.filter(a => a._ridingAt === building.id).length;
+    return G.animals.filter(a => a.buildingId === building.id).length;
   }
 
   // Ein Feld neu zeichnen (immer)
   renderTile(row, col) {
     const cell = this.grid[row][col];
+    const wasLocked = cell._sig === 'L' || cell._sig === null;
     this.clearTileSprites(row, col);
     this.applyBaseTileStyle(row, col);
     this.renderTileContent(row, col);
     cell._sig = this.tileSignature(row, col);
+    if (wasLocked !== (cell._sig === 'L')) this.fenceDirty = true;
   }
 
-  // Alle Felder prüfen und nur die geänderten neu zeichnen
+  // Alle Felder prüfen und nur die geänderten neu zeichnen; Tiere auffrischen.
+  // Rückgabe: Zahl der neu gezeichneten Felder.
   renderAll() {
     let redrawn = 0;
     for (let row = 0; row < this.rows; row++) {
@@ -202,17 +240,17 @@ class GridRenderer {
         }
       }
     }
+    if (this.fenceDirty) this.drawFence();
+    this.syncActors();
     return redrawn;
   }
 
   clearTileSprites(row, col) {
     const cell = this.grid[row][col];
-    const scene = this.scene;
     for (const s of Object.values(cell.sprites || {})) {
       if (!s) continue;
-      if (s._animalId) delete this.animalSprites[s._animalId];
       // Endlos-Animationen laufen sonst unsichtbar weiter und bremsen das Spiel
-      scene.tweens.killTweensOf(s);
+      this.scene.tweens.killTweensOf(s);
       if (s.destroy) s.destroy();
     }
     cell.sprites = {};
@@ -226,16 +264,32 @@ class GridRenderer {
     else if (cell.type === 'building' && cell.building) this.renderBuilding(cell, row, col);
   }
 
+  // Wildes Land: Büsche und Bäume, dazu ein „+" zum Kaufen
   renderLocked(cell, row, col) {
     const { cx, cy } = this.tileRect(row, col);
-    // „+" lädt zum Erweitern ein
-    cell.sprites.lock = this.scene.add.text(cx, cy - 8, '➕', {
-      font: '22px Arial'
-    }).setOrigin(0.5).setAlpha(0.4);
-    cell.sprites.buyHint = this.scene.add.text(cx, cy + 18, `ab ${this.minLandPrice}€`, {
-      font: '9px Arial', color: '#aaccaa',
-      backgroundColor: '#00000033', padding: { x: 3, y: 1 }
-    }).setOrigin(0.5).setAlpha(0.5);
+    const scene = this.scene;
+    const variant = (row * 5 + col * 3) % 4;
+    cell.sprites.wild = scene.add.image(cx, cy, wildTexture(scene, variant))
+      .setDisplaySize(this.tw, this.th).setDepth(1).setFlipX((row + col) % 2 === 0);
+    cell.sprites.plusBg = scene.add.circle(cx, cy - 6, 13, 0xffffff, 0.7).setDepth(2);
+    cell.sprites.plus = scene.add.text(cx, cy - 7, '+', {
+      font: 'bold 22px Arial', color: '#2e7d32'
+    }).setOrigin(0.5).setDepth(2);
+    cell.sprites.buyHint = scene.add.text(cx, cy + 20, `ab ${this.minLandPrice}€`, {
+      font: 'bold 11px Arial', color: '#ffffff',
+      backgroundColor: '#00000055', padding: { x: 4, y: 1 }
+    }).setOrigin(0.5).setDepth(2);
+  }
+
+  // Zeichnung eines besonderen Feldes (Wald, Bach …) — nichts bei Wiese
+  addLandArt(cell, row, col) {
+    const landType = cell.landType || 'gras';
+    if (landType === 'gras' || !LAND_CONFIG[landType]) return null;
+    const { cx, cy } = this.tileRect(row, col);
+    const tex = landTexture(this.scene, landType, WATER_LANDS[landType] ? this.waterMask(row, col) : 0);
+    if (!tex) return null;
+    cell.sprites.landArt = this.scene.add.image(cx, cy, tex).setDisplaySize(this.tw, this.th).setDepth(1);
+    return cell.sprites.landArt;
   }
 
   renderLand(cell, row, col) {
@@ -243,53 +297,54 @@ class GridRenderer {
     const scene = this.scene;
     const landType = cell.landType || 'gras';
     const landCfg = LAND_CONFIG[landType];
+    if (!this.addLandArt(cell, row, col)) return;
 
-    if (landType !== 'gras' && landCfg) {
-      cell.sprites.landDeco = scene.add.text(cx, cy - 12, landCfg.emoji, {
-        font: '44px Arial'
-      }).setOrigin(0.5).setAlpha(0.85);
-
-      cell.sprites.landLabel = scene.add.text(cx, y + this.th - 26, landCfg.name, {
-        font: 'bold 11px Arial', color: '#fff',
-        backgroundColor: '#000000aa', padding: { x: 5, y: 2 }
-      }).setOrigin(0.5);
-
-      let badge = '';
-      if (landCfg.income > 0) {
-        badge = `+${landCfg.income}€/Tag`;
-      } else if (landCfg.produces) {
-        badge = Object.entries(landCfg.produces).map(([k, v]) => `+${v} ${FOOD_CONFIG[k]?.emoji || k}`).join(' ') + '/Tag';
-      }
-      if (badge) {
-        cell.sprites.landBadge = scene.add.text(cx, y + this.th - 10, badge, {
-          font: 'bold 10px Arial', color: '#FFD700',
-          backgroundColor: '#000000aa', padding: { x: 4, y: 1 }
-        }).setOrigin(0.5);
-      }
-    } else {
-      // Etwas Grün auf manchen Wiesen
-      const seed = (row * 13 + col * 7) % 10;
-      if (seed < 4) {
-        const decorEmojis = ['🌿', '🌱', '🍀'];
-        cell.sprites.decor = scene.add.text(cx, cy, decorEmojis[seed % decorEmojis.length], {
-          font: '20px Arial'
-        }).setOrigin(0.5).setAlpha(0.3);
-      }
+    // Wasser glitzert
+    if (WATER_LANDS[landType]) {
+      [[-14, 6], [12, -4]].forEach(([dx, dy], i) => {
+        const glint = scene.add.rectangle(cx + dx, cy + dy, 10, 2, 0xffffff, 0.8).setDepth(1.1);
+        scene.tweens.add({
+          targets: glint, x: glint.x + 8, alpha: 0.1,
+          duration: 1600 + i * 500, yoyo: true, repeat: -1, ease: 'Sine.easeInOut', delay: i * 400,
+        });
+        cell.sprites['glint_' + i] = glint;
+      });
     }
+
+    // Was das Feld pro Tag bringt
+    let badge = '';
+    if (landCfg.income > 0) badge = `+${landCfg.income}€`;
+    else if (landCfg.produces) badge = Object.entries(landCfg.produces).map(([k, v]) => `+${v} ${FOOD_CONFIG[k]?.emoji || k}`).join(' ');
+    if (badge) {
+      cell.sprites.landBadge = scene.add.text(cx, y + this.th - 12, badge, {
+        font: 'bold 12px Arial', color: '#FFE082',
+        backgroundColor: '#00000088', padding: { x: 5, y: 1 }
+      }).setOrigin(0.5).setDepth(3);
+    }
+  }
+
+  // Boden unter einem Gebäude: besonderes Land scheint blass durch
+  renderGroundUnderBuilding(cell, row, col) {
+    const art = this.addLandArt(cell, row, col);
+    if (art) art.setAlpha(LAND_HAS_OWN_GROUND[cell.landType] ? 0.55 : 0.4);
+  }
+
+  addLabel(cell, cx, y, text, size) {
+    cell.sprites.label = this.scene.add.text(cx, y + this.th - 12, text, {
+      font: `bold ${size}px Arial`,
+      color: '#333333',
+      backgroundColor: '#ffffffcc',
+      padding: { x: 5, y: 2 }
+    }).setOrigin(0.5).setDepth(10);
   }
 
   renderFarmhouse(cell, row, col) {
     const { y, cx, cy } = this.tileRect(row, col);
-    const scene = this.scene;
     const fhLevel = G.farmhouse?.level || 1;
-    cell.sprites.building = drawFarmhouseGraphic(scene, fhLevel, cx, cy - 10, this.tw * 0.9, this.th * 0.8);
-    addChimneySmoke(scene, cell.sprites.building);
-    cell.sprites.label = scene.add.text(cx, y + this.th - 12, FARMHOUSE_LEVELS[fhLevel]?.name || 'Farmhaus', {
-      font: 'bold 14px Arial',
-      color: '#333333',
-      backgroundColor: '#ffffffcc',
-      padding: { x: 6, y: 3 }
-    }).setOrigin(0.5).setDepth(10);
+    this.renderGroundUnderBuilding(cell, row, col);
+    cell.sprites.building = farmhouseImage(this.scene, fhLevel, cx, cy - 10, this.tw, this.th);
+    addChimneySmoke(this.scene, cell.sprites.building);
+    this.addLabel(cell, cx, y, FARMHOUSE_LEVELS[fhLevel]?.name || 'Farmhaus', 15);
   }
 
   renderBuilding(cell, row, col) {
@@ -299,26 +354,17 @@ class GridRenderer {
     const { x, y, cx, cy } = this.tileRect(row, col);
     const scene = this.scene;
 
-    cell.sprites.building = drawBuildingGraphic(scene, bldg.key, cx, cy - 10, this.tw, this.th);
+    this.renderGroundUnderBuilding(cell, row, col);
+    cell.sprites.building = buildingImage(scene, bldg.key, cx, cy - 10, this.tw, this.th);
+    this.addLabel(cell, cx, y, config.name, 14);
 
-    cell.sprites.label = scene.add.text(cx, y + this.th - 12, config.name, {
-      font: 'bold 13px Arial',
-      color: '#333333',
-      backgroundColor: '#ffffffcc',
-      padding: { x: 5, y: 2 }
-    }).setOrigin(0.5).setDepth(10);
-
-    const animals = config.cap > 0 && !config.isRiding
-      ? G.animals.filter(a => a.buildingId === bldg.id)
-      : [];
-
-    // Belegung (nur bei Ställen)
+    // Belegung (nur bei Ställen und Reitplätzen)
     if (config.cap > 0) {
-      const count = config.isRiding ? G.animals.filter(a => a._ridingAt === bldg.id).length : animals.length;
+      const count = this.countInBuilding(bldg, config);
       const isOver = count > config.cap;
       const isFull = count >= config.cap;
-      cell.sprites.badge = scene.add.text(x + this.tw - 8, y + 8, isOver ? `⚠️${count}/${config.cap}` : `${count}/${config.cap}`, {
-        font: 'bold 12px Arial',
+      cell.sprites.badge = scene.add.text(x + this.tw - 6, y + 6, isOver ? `⚠️${count}/${config.cap}` : `${count}/${config.cap}`, {
+        font: 'bold 13px Arial',
         color: '#ffffff',
         backgroundColor: isOver ? '#C0392B' : isFull ? '#E74C3C' : '#4C97FF',
         padding: { x: 5, y: 2 }
@@ -328,70 +374,78 @@ class GridRenderer {
     // Baustelle
     if (bldg.constructing) {
       cell.sprites.constructLabel = scene.add.text(cx, cy + 20, `🏗️ ${bldg.buildDaysLeft}T`, {
-        font: 'bold 14px Arial',
+        font: 'bold 15px Arial',
         color: '#6B4A00',
         backgroundColor: '#FFD700cc',
         padding: { x: 6, y: 3 }
       }).setOrigin(0.5).setDepth(10);
       animateConstruction(scene, cell.sprites.building);
     }
+  }
 
-    // Pferde, die heute auf dem Reitplatz sind
+  // ─────────── Zaun ───────────
+  // Ein Zaun steht überall dort, wo eigenes Land an wildes Land oder an den
+  // Rand der Karte grenzt.
+  drawFence() {
+    this.fenceDirty = false;
+    if (!this.fence) return;
+    const edges = [];
+    this.forEachCell((cell, r, c) => {
+      if (cell.type === 'locked') return;
+      const { x, y } = this.tileRect(r, c);
+      const x2 = x + this.tw, y2 = y + this.th;
+      if (!this.isOwned(r - 1, c)) edges.push({ x1: x, y1: y, x2, y2: y });
+      if (!this.isOwned(r + 1, c)) edges.push({ x1: x, y1: y2, x2, y2 });
+      if (!this.isOwned(r, c - 1)) edges.push({ x1: x, y1: y, x2: x, y2 });
+      if (!this.isOwned(r, c + 1)) edges.push({ x1: x2, y1: y, x2, y2 });
+    });
+    paintFence(this.fence, edges);
+  }
+
+  // ─────────── Tiere ───────────
+
+  // Auslauf eines Stalls bzw. Reitplatzes in Welt-Pixeln
+  homeRect(row, col, config) {
+    const { x, y } = this.tileRect(row, col);
     if (config.isRiding) {
-      const riders = G.animals.filter(a => a._ridingAt === bldg.id);
-      const spacing = riders.length > 1 ? Math.min(24, (this.tw - 30) / (riders.length - 1)) : 0;
-      riders.forEach((a, i) => {
-        const sprite = scene.add.text(
-          cx - (riders.length - 1) * spacing / 2 + i * spacing, y + this.th - 34, '🐴', { font: '18px Arial' }
-        ).setOrigin(0.5).setDepth(8);
-        animateAnimal(scene, sprite, sprite.x, sprite.y);
-        cell.sprites['rider_' + i] = sprite;
-      });
+      return { x1: x + 26, x2: x + this.tw - 26, y1: y + 58, y2: y + this.th - 28 };
+    }
+    return { x1: x + 20, x2: x + this.tw - 20, y1: y + this.th * 0.7, y2: y + this.th - 24 };
+  }
+
+  // Für jedes Tier mit Stall gibt es genau einen Actor. Ein Pferd, das heute
+  // Reitstunden gibt, ist auf dem Reitplatz statt im Stall.
+  syncActors() {
+    const homes = {};
+    this.forEachCell((cell, row, col) => {
+      const b = cell.building;
+      const config = b && BUILDING_CONFIG[b.key];
+      if (!config || config.cap <= 0 || b.constructing) return;
+      homes[b.id] = { key: `${b.id}@${row},${col}`, riding: !!config.isRiding, count: 0, ...this.homeRect(row, col, config) };
+    });
+
+    const homeOf = new Map();
+    for (const a of G.animals) {
+      const home = (a._ridingAt && homes[a._ridingAt]) || homes[a.buildingId];
+      if (!home) continue;
+      home.count++;
+      homeOf.set(a, home);
     }
 
-    // Tiere im Stall — alle, bei vielen enger und kleiner
-    if (animals.length > 0) {
-      const spacing = animals.length > 1 ? Math.min(20, (this.tw - 30) / (animals.length - 1)) : 0;
-      const startX = cx - (animals.length - 1) * spacing / 2;
-      const fontSize = animals.length > 8 ? 14 : animals.length > 5 ? 16 : 20;
-      const crowded = animals.length > 8;
+    const seen = new Set();
+    const sys = this.scene.animalSystem;
+    for (const [a, home] of homeOf) {
+      seen.add(String(a.id));
+      const actor = this.actors[a.id] || (this.actors[a.id] = new AnimalActor(this.scene, a));
+      const size = home.count <= 4 ? 44 : home.count <= 8 ? 38 : 30;
+      actor.sync(a, sys.getAgeStage(a), home, { size, showBar: home.count <= 8 && !home.riding });
+    }
 
-      animals.forEach((a, i) => {
-        const ax = startX + i * spacing;
-        const ay = y + this.th - 34;
-        const sprite = scene.add.text(ax, ay, ANIMAL_CONFIG[a.type]?.emoji || '🐾', {
-          font: `${fontSize}px Arial`
-        }).setOrigin(0.5).setDepth(8);
-
-        // Größe nach Alter
-        const stage = scene.animalSystem.getAgeStage(a);
-        if (stage === 'baby') sprite.setScale(0.6);
-        else if (stage === 'young') sprite.setScale(0.8);
-        else if (stage === 'old') sprite.setScale(0.9);
-
-        animateAnimal(scene, sprite, ax, ay);
-
-        sprite._animalId = a.id;
-        this.animalSprites[a.id] = sprite;
-        cell.sprites['animal_' + i] = sprite;
-
-        if (crowded) return;
-
-        if (a.pregnant) {
-          cell.sprites['preg_' + i] = scene.add.text(ax + 10, ay - 14, '💕', {
-            font: '11px Arial'
-          }).setOrigin(0.5).setDepth(9).setAlpha(0.8);
-        }
-
-        // Hunger-Balken unter dem Tier
-        const bar = scene.add.graphics();
-        bar.fillStyle(0x333333, 0.3);
-        bar.fillRect(ax - 9, ay + 12, 18, 3);
-        bar.fillStyle(hungerColor(a.hunger));
-        bar.fillRect(ax - 9, ay + 12, 18 * (a.hunger / 100), 3);
-        bar.setDepth(9);
-        cell.sprites['hunger_' + i] = bar;
-      });
+    for (const id of Object.keys(this.actors)) {
+      if (!seen.has(id)) {
+        this.actors[id].destroy();
+        delete this.actors[id];
+      }
     }
   }
 
@@ -404,8 +458,8 @@ class GridRenderer {
     const info = describeLand(cell.landType, '\n');
     if (!info) return;
     const { cx, y } = this.tileRect(row, col);
-    this.tooltip = this.scene.add.text(cx, y - 8, info, {
-      font: 'bold 11px Arial', color: '#fff',
+    this.tooltip = this.scene.add.text(cx, y + 6, info, {
+      font: 'bold 13px Arial', color: '#fff',
       backgroundColor: '#333333dd', padding: { x: 8, y: 5 },
       align: 'center', lineSpacing: 2
     }).setOrigin(0.5, 1).setDepth(300);

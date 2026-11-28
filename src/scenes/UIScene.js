@@ -15,58 +15,45 @@ class UIScene extends Phaser.Scene {
   }
 
   create() {
-    const w = this.cameras.main.width;
-    const h = this.cameras.main.height;
-    // Größe der Bedien-Fläche — alle Fenster rechnen hiermit
-    this.W = w;
-    this.H = h;
+    // Bedienung so vergrößern, dass sie auf diesem Bildschirm gut lesbar ist.
+    // this.W / this.H ist die Größe der Bedien-Fläche — alle Fenster rechnen damit.
+    const { w, h } = UI.applyScale(this);
     this.farmScene = this.scene.get('FarmScene');
     this.panels = [];
     this.toasts = new UIToasts(this);
+    this.weatherFx = new WeatherFx(this);
 
     // ─── OBERE STATUSLEISTE ───
     const topBarH = 60;
     // Interaktiv, damit Klicks auf die Leiste nicht die Farm darunter treffen
     this.topBar = this.add.rectangle(w / 2, 0, w, topBarH, 0xFF6B35, 0.92).setOrigin(0.5, 0).setInteractive();
 
-    // LINKS: Farm-Name (clickable)
-    this.farmNameText = this.add.text(15, 6, '', {
-      font: 'bold 19px Arial', color: '#FFD700'
-    });
+    // LINKS: Farm-Name (anklickbar) und Geld
+    this.farmNameText = this.add.text(15, 6, '', { font: 'bold 19px Arial', color: '#FFD700' });
     uiOnClick(this.farmNameText, () => this.renameFarm());
+    this.moneyText = this.add.text(15, 32, '', { font: 'bold 21px Arial', color: '#ffffff' });
 
-    this.moneyText = this.add.text(15, 32, '', {
-      font: 'bold 21px Arial', color: '#ffffff'
-    });
+    // MITTE, Zeile 1: Level mit XP-Balken, Zahl der Tiere
+    this.levelText = this.add.text(0, 6, '', { font: 'bold 15px Arial', color: '#FFE0B2' });
+    this.xpBarBg = this.add.rectangle(0, 15, 110, 10, 0x000000, 0.28).setOrigin(0, 0.5);
+    this.xpBarFill = this.add.rectangle(0, 15, 0, 10, 0xFFD700, 1).setOrigin(0, 0.5);
+    this.xpText = this.add.text(0, 8, '', { font: '12px Arial', color: '#FFE0B2' });
+    this.animalText = this.add.text(0, 6, '', { font: '15px Arial', color: '#FFE0B2' });
 
-    this.dayText = this.add.text(200, 32, '', {
-      font: 'bold 16px Arial', color: '#ffffff'
-    });
+    // MITTE, Zeile 2: Tag, Jahreszeit, Wetter mit Vorhersage
+    this.dayText = this.add.text(0, 32, '', { font: 'bold 16px Arial', color: '#ffffff' });
+    this.seasonText = this.add.text(0, 33, '', { font: '15px Arial', color: '#FFE0B2' });
+    this.weatherText = this.add.text(0, 33, '', { font: '15px Arial', color: '#ffffff' });
 
-    this.seasonText = this.add.text(340, 32, '', {
-      font: '15px Arial', color: '#FFE0B2'
-    });
-
-    this.weatherText = this.add.text(520, 6, '', {
-      font: '15px Arial', color: '#ffffff'
-    });
-
-    this.levelText = this.add.text(200, 6, '', {
-      font: 'bold 15px Arial', color: '#FFE0B2'
-    });
-
-    this.animalText = this.add.text(310, 6, '', {
-      font: '15px Arial', color: '#FFE0B2'
-    });
-
-    this.resourceText = this.add.text(520, 32, '', {
-      font: '15px Arial', color: '#FFE0B2'
-    });
+    // Vorräte: eigener Streifen unter der Kopfzeile
+    this.resourceText = this.add.text(w / 2, topBarH + 4, '', {
+      font: '14px Arial', color: '#ffffff', backgroundColor: '#00000077', padding: { x: 10, y: 3 }
+    }).setOrigin(0.5, 0);
 
     // RECHTS: Buttons — von rechts nach links mit festem Abstand
     const btnY = 22;
 
-    this.nextDayBtn = this.add.text(w - 15, btnY, '🌅 Nächster Tag', {
+    this.nextDayBtn = this.add.text(w - 12, btnY, '🌅 Nächster Tag', {
       font: 'bold 16px Arial', color: '#fff',
       backgroundColor: '#C04010', padding: { x: 14, y: 8 }
     }).setOrigin(1, 0.5);
@@ -75,7 +62,7 @@ class UIScene extends Phaser.Scene {
     this.nextDayBtn.on('pointerout', () => this.nextDayBtn.setAlpha(1));
 
     // Berechne Position links vom "Nächster Tag" Button
-    const nextDayRight = 15;
+    const nextDayRight = 12;
     const nextDayWidth = this.nextDayBtn.width + 10;
 
     this.menuBtn = this.add.text(w - nextDayRight - nextDayWidth, btnY, '🏠', {
@@ -91,6 +78,29 @@ class UIScene extends Phaser.Scene {
       backgroundColor: '#00000044', padding: { x: 6, y: 4 }
     }).setOrigin(1, 0.5);
     uiOnClick(this.saveBtn, () => this.farmScene.manualSave());
+    // Links davon endet der Platz für die Texte der Mitte
+    this.topBarRightEdge = w - nextDayRight - nextDayWidth - menuWidth - this.saveBtn.width - 16;
+
+    // Ton und Musik: rechts unter der Kopfzeile
+    const toggleStyle = { font: '18px Arial', color: '#333', backgroundColor: '#ffffffcc', padding: { x: 8, y: 4 } };
+    this.soundBtn = this.add.text(w - 12, topBarH + 8, '', toggleStyle).setOrigin(1, 0);
+    this.musicBtn = this.add.text(w - 58, topBarH + 8, '🎵', toggleStyle).setOrigin(1, 0);
+    const refreshToggles = () => {
+      this.soundBtn.setText(Sound.isEnabled() ? '🔊' : '🔇');
+      this.musicBtn.setAlpha(Sound.isMusicOn() && Sound.isEnabled() ? 1 : 0.45);
+    };
+    uiOnClick(this.soundBtn, () => {
+      Sound.setEnabled(!Sound.isEnabled());
+      refreshToggles();
+      this.toasts.show(Sound.isEnabled() ? '🔊 Ton an' : '🔇 Ton aus');
+    });
+    uiOnClick(this.musicBtn, () => {
+      if (!Sound.isEnabled()) Sound.setEnabled(true);
+      Sound.setMusic(!Sound.isMusicOn());
+      refreshToggles();
+      this.toasts.show(Sound.isMusicOn() ? '🎵 Musik an' : '🎵 Musik aus');
+    });
+    refreshToggles();
 
     // ─── UNTERE AKTIONSLEISTE (iPad-safe) ───
     const bottomY = h - 30;
@@ -229,10 +239,11 @@ class UIScene extends Phaser.Scene {
     if (!this.ready) return;
 
     // Farm-Name
-    this.farmNameText.setText(`🌾 ${G._farmName || 'Meine Farm'}`);
+    const name = G._farmName || 'Meine Farm';
+    this.farmNameText.setText(`🌾 ${name.length > 22 ? name.slice(0, 21) + '…' : name}`);
 
     // Geld
-    this.moneyText.setText(`💰 ${Math.round(G.money)}€`);
+    this.moneyText.setText(`💰 ${formatNumber(G.money)}€`);
 
     // Tag
     this.dayText.setText(`📅 Tag ${G.day}`);
@@ -241,7 +252,7 @@ class UIScene extends Phaser.Scene {
     const ws = this.farmScene.weatherSystem;
     if (ws) {
       const sc = ws.getSeasonConfig();
-      this.seasonText.setText(`${sc.emoji} ${sc.name} (${ws.getSeasonDay()}/${DAYS_PER_SEASON})`);
+      this.seasonText.setText(`${sc.emoji} ${sc.name} ${ws.getSeasonDay()}/${DAYS_PER_SEASON}`);
 
       const wt = WEATHER_TYPES[G.weather] || WEATHER_TYPES.sonnig;
       let weatherStr = `${wt.emoji} ${wt.name}`;
@@ -250,47 +261,71 @@ class UIScene extends Phaser.Scene {
         weatherStr += `  ▸${forecastIcons}`;
       }
       this.weatherText.setText(weatherStr);
+
+      // Wetter auch zeigen (Regen, Schnee, Sonne …)
+      this.weatherFx.set(G.weather, ws.getSeason());
     }
 
-    // Level-Badge + XP Progress
+    // Level mit XP-Balken
     const prog = this.farmScene.progressionSystem;
     if (prog) {
       const lvl = prog.getLevelInfo();
       const next = prog.getNextLevel();
+      this.levelText.setText(lvl.badge);
       if (next) {
-        const xpNeeded = next.xp - G.xp;
-        this.levelText.setText(`${lvl.badge} · ${G.xp}/${next.xp} XP (${xpNeeded} fehlen)`);
+        const span = Math.max(1, next.xp - lvl.xp);
+        this.xpRatio = clamp((G.xp - lvl.xp) / span, 0, 1);
+        this.xpText.setText(`noch ${formatNumber(Math.max(0, next.xp - G.xp))} XP`);
       } else {
-        this.levelText.setText(`${lvl.badge} · ${G.xp} XP (MAX)`);
+        this.xpRatio = 1;
+        this.xpText.setText('höchstes Level');
       }
     }
 
     // Tiere
-    this.animalText.setText(`🐾 ${G.animals.length} Tiere`);
+    this.animalText.setText(`🐾 ${G.animals.length}`);
 
-    // Ressourcen
-    const food = Object.entries(G.food).map(([k, v]) => `${FOOD_CONFIG[k]?.emoji || ''} ${Math.floor(v)}`).join('  ');
-    const prods = Object.entries(G.products).filter(([k, v]) => v > 0).map(([k, v]) => `${PRODUCT_CONFIG[k]?.emoji || ''} ${v}`).join('  ');
-    this.resourceText.setText(`${food}  │  ${prods || 'keine Produkte'}`);
+    // Vorräte
+    const food = Object.entries(G.food).map(([k, v]) => `${FOOD_CONFIG[k]?.emoji || ''} ${Math.floor(v)}`).join('   ');
+    const prods = Object.entries(G.products).filter(([k, v]) => v > 0).map(([k, v]) => `${PRODUCT_CONFIG[k]?.emoji || ''} ${v}`).join('   ');
+    this.resourceText.setText(prods ? `${food}   │   ${prods}` : food);
 
     this.layoutTopBar();
   }
 
-  // Texte der Kopfzeile nebeneinander anordnen, damit lange Texte
-  // (z. B. der XP-Stand in hohen Leveln) nichts überdecken.
+  // Texte der Kopfzeile nebeneinander anordnen. Wird der Platz knapp
+  // (kleiner Bildschirm, langer Farm-Name), fällt zuerst die XP-Zahl weg.
   layoutTopBar() {
-    const gap = 24;
-    const place = (items, startX) => {
-      let x = startX;
-      for (const t of items) {
-        t.setX(x);
-        x += t.width + gap;
-      }
-      return x;
-    };
-    const leftEdge = Math.max(this.farmNameText.width, this.moneyText.width) + 15 + gap;
-    const startX = Math.max(200, leftEdge);
-    place([this.levelText, this.animalText, this.weatherText], startX);
-    place([this.dayText, this.seasonText, this.resourceText], startX);
+    const gap = 18;
+    const startX = Math.max(190, Math.max(this.farmNameText.width, this.moneyText.width) + 15 + gap);
+    const rightEdge = this.topBarRightEdge;
+
+    // Zeile 1
+    let x = startX;
+    this.levelText.setX(x);
+    x += this.levelText.width + 8;
+    this.xpBarBg.setX(x);
+    this.xpBarFill.setX(x);
+    this.xpBarFill.width = this.xpBarBg.width * (this.xpRatio || 0);
+    x += this.xpBarBg.width + 8;
+    const showXpText = x + this.xpText.width + gap + this.animalText.width <= rightEdge;
+    this.xpText.setVisible(showXpText).setX(x);
+    if (showXpText) x += this.xpText.width;
+    this.animalText.setX(x + gap);
+    this.animalText.setVisible(this.animalText.x + this.animalText.width <= rightEdge);
+
+    // Zeile 2
+    x = startX;
+    for (const t of [this.dayText, this.seasonText, this.weatherText]) {
+      t.setX(x);
+      t.setVisible(x + t.width <= rightEdge);
+      x += t.width + gap;
+    }
+  }
+
+  // Liegt der Zeiger auf der oberen oder unteren Leiste?
+  isOverHud(pointer) {
+    const p = UI.point(this, pointer);
+    return p.y < 60 || p.y > this.H - 55;
   }
 }

@@ -14,24 +14,24 @@ class MenuScene extends Phaser.Scene {
     SaveManager.migrateOldSaves();
     SaveManager.adoptLegacyAutosave();
 
-    const w = this.cameras.main.width;
-    const h = this.cameras.main.height;
+    const { w, h } = UI.applyScale(this);
 
     // ─── Hintergrund ───
     this.add.rectangle(w / 2, h / 2, w, h, 0x4C97FF);
 
-    // Dekorative Elemente
-    applyEmojiFallbacks();
-    const emojis = ['🐔', '🐄', '🐴', '🐑', '🐷', '🐰', '🐱', '🐧', '🦙', ANIMAL_CONFIG.esel.emoji, '🐐', '🐕'];
-    for (let i = 0; i < 15; i++) {
-      const emoji = emojis[randInt(0, emojis.length - 1)];
-      const ex = randInt(30, w - 30);
-      const ey = randInt(h * 0.72, h - 20);
-      const e = this.add.text(ex, ey, emoji, { font: `${randInt(20, 36)}px Arial` })
-        .setOrigin(0.5).setAlpha(0.4);
+    // Tiere als Schmuck am unteren Rand
+    this.input.once('pointerdown', () => Sound.unlock());
+    const keys = animalTextureList().map(t => t.key);
+    const count = 12;
+    for (let i = 0; i < count; i++) {
+      const size = randInt(52, 78);
+      const ex = (w / count) * (i + 0.5) + randInt(-14, 14);
+      const ey = h - randInt(34, 70);
+      const e = this.add.image(ex, ey, keys[(i * 5 + 3) % keys.length])
+        .setOrigin(0.5, ANIMAL_ORIGIN_Y).setDisplaySize(size, size).setFlipX(i % 2 === 0);
       this.tweens.add({
-        targets: e, y: ey - randInt(5, 12),
-        duration: 1200 + randInt(0, 600),
+        targets: e, y: ey - randInt(4, 9),
+        duration: 900 + randInt(0, 700),
         yoyo: true, repeat: -1, ease: 'Sine.easeInOut',
         delay: randInt(0, 1000),
       });

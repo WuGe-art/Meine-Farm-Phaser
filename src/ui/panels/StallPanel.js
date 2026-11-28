@@ -75,8 +75,9 @@ function openStallPanel(farm, row, col) {
     y += 2;
 
     // Zeile 1: Name, Geschlecht, umbenennen
-    const nameText = panel.text(10, y, `${cfg.emoji} ${animal.name}`, { size: 13, bold: true });
-    panel.text(10 + nameText.width + 5, y, animal.gender === 'f' ? '♀' : '♂', {
+    panel.image(6, y - 5, animalTextureKey(animal.type, animal.gender), 26);
+    const nameText = panel.text(34, y, animal.name, { size: 13, bold: true });
+    panel.text(34 + nameText.width + 5, y, animal.gender === 'f' ? '♀' : '♂', {
       size: 13, bold: true, color: animal.gender === 'f' ? '#E91E63' : '#1565C0',
     });
     panel.button(pw - 35, y, '✏️', {
@@ -99,7 +100,7 @@ function openStallPanel(farm, row, col) {
       senior: '👴 Senior',
       old: '⚠️ Alt',
     }[stage];
-    panel.text(10, y + 16, stageText, { size: 10, color: UI.css.muted });
+    panel.text(34, y + 16, stageText, { size: 10, color: UI.css.muted });
 
     y += compact ? 24 : 30;
 
