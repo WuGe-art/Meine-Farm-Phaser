@@ -37,11 +37,12 @@ class ShopScene extends Phaser.Scene {
       { key: 'research', label: '🔬 Forschung' },
       { key: 'upgrades', label: '⬆️ Upgrades' },
       { key: 'projects', label: '🏛️ Projekte' },
+      { key: 'extras', label: '⚙️ Extras' },
     ];
 
     const tabY = h / 2 - ph / 2 + 15;
     tabs.forEach((t, i) => {
-      const btn = this.add.text(w / 2 - pw / 2 + 20 + i * 108, tabY, t.label, {
+      const btn = this.add.text(w / 2 - pw / 2 + 16 + i * 93, tabY, t.label, {
         font: `${tab === t.key ? 'bold ' : ''}12px Arial`,
         color: tab === t.key ? '#24a56a' : '#666',
         backgroundColor: tab === t.key ? '#e8f5e9' : '#f5f5f5',
@@ -63,6 +64,7 @@ class ShopScene extends Phaser.Scene {
       case 'research': this.renderResearch(contentX, contentY, contentW); break;
       case 'upgrades': this.renderUpgrades(contentX, contentY, contentW); break;
       case 'projects': this.renderProjects(contentX, contentY, contentW); break;
+      case 'extras': this.renderExtras(contentX, contentY, contentW); break;
     }
   }
 
@@ -131,19 +133,49 @@ class ShopScene extends Phaser.Scene {
     const beauty = this.farmScene.jobSystem.beauty();
     if (beauty > 0) text += `🌷 Schönheit ${beauty}: Besucher zahlen ${Math.min(BEAUTY_MAX, beauty)} % mehr\n`;
 
-    const body = this.add.text(x, y, text, {
+    this.add.text(x, y, text, {
       font: '13px Arial', color: '#333', lineSpacing: 4, wordWrap: { width: w }
     });
+  }
 
-    // Tagesbericht an/aus
-    const on = DayReportSetting.isOn();
-    const toggle = this.add.text(x, body.y + body.height + 10, `📰 Tagesbericht am Morgen: ${on ? 'an' : 'aus'}`, {
-      font: 'bold 12px Arial', color: '#fff', backgroundColor: on ? '#24a56a' : '#999999', padding: { x: 10, y: 5 }
-    }).setInteractive({ useHandCursor: true });
-    toggle.on('pointerdown', () => {
-      DayReportSetting.set(!on);
-      this.scene.restart({ tab: 'overview' });
-    });
+  // Einstellungen und kleine Extras: Tagesbericht, einfacher Modus,
+  // Rechenaufgaben, englische Wörter, Statistik, Foto
+  renderExtras(x, y, w) {
+    const farm = this.farmScene;
+    let yPos = y;
+    const row = (label, value, on, hint, onClick) => {
+      this.add.text(x, yPos, label, { font: 'bold 14px Arial', color: '#333' });
+      const btn = this.add.text(x + w, yPos - 4, value, {
+        font: 'bold 12px Arial', color: '#fff', backgroundColor: on ? '#24a56a' : '#999999', padding: { x: 12, y: 6 }
+      }).setOrigin(1, 0).setInteractive({ useHandCursor: true });
+      btn.on('pointerdown', () => { onClick(); this.scene.restart({ tab: 'extras' }); });
+      this.add.text(x, yPos + 21, hint, { font: '11px Arial', color: '#666', wordWrap: { width: w - 20 } });
+      yPos += 62;
+    };
+
+    const report = DayReportSetting.isOn();
+    row('📰 Tagesbericht am Morgen', report ? 'an' : 'aus', report,
+      'Eine Karte zeigt jeden Morgen, was über Nacht passiert ist.',
+      () => DayReportSetting.set(!report));
+    row('🧸 Einfacher Modus', G.easy ? 'an' : 'aus', G.easy,
+      'Für die Kleinen: Tiere werden nicht hungrig, und es passiert nichts, was etwas kostet.',
+      () => { G.easy = !G.easy; });
+    row('🧮 Rechenaufgaben', MATH_LEVELS[G.learn.math].name, G.learn.math !== 'off',
+      'Im Verkaufs-Fenster: Wer richtig rechnet, bekommt an dem Tag 10 % mehr.',
+      () => farm.learnSystem.cycleMath());
+    row('🔤 Englische Wörter', G.learn.english ? 'an' : 'aus', G.learn.english,
+      'Tiere und Waren zeigen auch ihr englisches Wort, zum Beispiel „Kuh (cow)".',
+      () => { G.learn.english = !G.learn.english; });
+
+    yPos += 8;
+    const action = (bx, label, bg, run) => {
+      const btn = this.add.text(bx, yPos, label, {
+        font: 'bold 13px Arial', color: '#fff', backgroundColor: bg, padding: { x: 14, y: 8 }
+      }).setInteractive({ useHandCursor: true });
+      btn.on('pointerdown', () => { this.closeShop(); run(); });
+    };
+    action(x, '📈 Statistik', '#4C97FF', () => openStatsPanel(farm));
+    action(x + 140, '📷 Foto der Farm', '#9B59B6', () => takeFarmPhoto(farm));
   }
 
   renderProjects(x, y, w) {

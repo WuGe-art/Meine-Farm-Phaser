@@ -566,12 +566,18 @@ function millBladesImage(scene, x, y) {
 
 /* ─── Als Bild auf die Farm stellen ─── */
 
-// Gebäude-Bild mit Mittelpunkt (cx, cy); level nur bei Bauprojekten
-function buildingImage(scene, key, cx, cy, tileW, tileH, level) {
-  const tex = bakeTexture(scene, `bld_${key}_${level || 0}`, tileW, tileH, g => {
+// Bild eines Gebäudes erzeugen (einmal) und seinen Namen liefern — für die
+// Farm und für Listen wie das Bau-Menü
+function buildingTexture(scene, key, tileW = 128, tileH = 128, level = 0) {
+  return bakeTexture(scene, `bld_${key}_${level || 0}`, tileW, tileH, g => {
     g.translateCanvas(tileW / 2, tileH / 2);
     paintBuilding(g, key, tileW, tileH, level);
   });
+}
+
+// Gebäude-Bild mit Mittelpunkt (cx, cy); level nur bei Bauprojekten
+function buildingImage(scene, key, cx, cy, tileW, tileH, level) {
+  const tex = buildingTexture(scene, key, tileW, tileH, level);
   return scene.add.image(cx, cy, tex).setDisplaySize(tileW, tileH).setDepth(5);
 }
 

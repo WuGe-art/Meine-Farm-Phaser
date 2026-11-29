@@ -16,8 +16,8 @@ class MenuScene extends Phaser.Scene {
 
     const { w, h } = UI.applyScale(this);
 
-    // ─── Hintergrund ───
-    this.add.rectangle(w / 2, h / 2, w, h, 0x4C97FF);
+    // ─── Hintergrund: ein lebendiger Hof (src/render/menuArt.js) ───
+    paintMenuBackdrop(this, w, h);
 
     // Tiere als Schmuck am unteren Rand
     this.input.once('pointerdown', () => Sound.unlock());
@@ -35,6 +35,15 @@ class MenuScene extends Phaser.Scene {
         yoyo: true, repeat: -1, ease: 'Sine.easeInOut',
         delay: randInt(0, 1000),
       });
+      // Jedes zweite Tier spaziert gemächlich hin und her
+      if (i % 2 === 1) {
+        const stroll = randInt(30, 70) * (e.flipX ? 1 : -1);
+        this.tweens.add({
+          targets: e, x: ex + stroll, duration: 5000 + randInt(0, 4000),
+          yoyo: true, repeat: -1, ease: 'Sine.easeInOut', delay: randInt(0, 2000),
+          onYoyo: () => e.setFlipX(!e.flipX), onRepeat: () => e.setFlipX(!e.flipX),
+        });
+      }
     }
 
     // ─── Titel ───
@@ -207,27 +216,45 @@ class MenuScene extends Phaser.Scene {
   startNewGame(presetSlotId) {
     uiAskText(this, {
       title: '🌾 Wie soll deine Farm heißen?', value: 'Meine Farm', okLabel: '✅ Los geht\'s',
-      onDone: (name) => {
+      onDone: (name) => this.pickMode(name, (easy) => {
         if (presetSlotId) {
-          this.beginNewGame(presetSlotId, name);
+          this.beginNewGame(presetSlotId, name, easy);
           return;
         }
         this.showSlotPicker(`💾 Platz für „${name}" wählen:`, (slot) => {
           if (slot.exists) {
             this.confirm('⚠️ Farm überschreiben?',
               `„${slot.latest.farmName}" (Tag ${slot.latest.meta.day}) wird ersetzt.`,
-              '🗑️ Ja, ersetzen', () => this.beginNewGame(slot.slotId, name));
+              '🗑️ Ja, ersetzen', () => this.beginNewGame(slot.slotId, name, easy));
           } else {
-            this.beginNewGame(slot.slotId, name);
+            this.beginNewGame(slot.slotId, name, easy);
           }
         });
-      },
+      }),
     });
   }
 
-  beginNewGame(slotId, farmName) {
+  // Spielart wählen: normal oder einfach (für die Kleinen)
+  pickMode(name, onPick) {
+    const width = 480, height = 250;
+    const panel = new UIPanel(this, { width, height, dim: 0.6, closeOnOverlay: false, title: 'Wie möchtest du spielen?' });
+    const choice = (y, label, hint, bg, easy) => {
+      panel.button(width / 2, y, label, {
+        bg, size: 16, padX: 14, padY: 9, fixedWidth: 400, align: 'center', origin: [0.5, 0.5],
+        onClick: () => { panel.close(); onPick(easy); },
+      });
+      panel.text(width / 2, y + 30, hint, { size: 11, color: UI.css.soft, origin: [0.5, 0.5] });
+    };
+    choice(72, '🌾 Normal', 'Tiere brauchen jeden Tag Futter. Manchmal passiert etwas Unerwartetes.', UI.css.green, false);
+    choice(148, '🧸 Einfach', 'Für die Kleinen: Tiere werden nie hungrig, und nichts kostet überraschend Geld.', UI.css.blue, true);
+    panel.button(width / 2, height - 24, '❌ Abbrechen', {
+      bg: null, color: UI.css.red, size: 13, bold: false, origin: [0.5, 0.5], onClick: () => panel.close(),
+    });
+  }
+
+  beginNewGame(slotId, farmName, easy) {
     SaveManager.clearFarmSlot(slotId);
-    this.scene.start('FarmScene', { newGame: true, slotId, farmName });
+    this.scene.start('FarmScene', { newGame: true, slotId, farmName, easy: !!easy });
   }
 
   // ─── Fenster (aus dem UI-Baukasten) ───

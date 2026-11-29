@@ -179,6 +179,17 @@ class GridRenderer {
     });
   }
 
+  // Bestimmte Gebäude grün umranden (Ziele beim Umsetzen eines Tiers)
+  highlightBuildings(buildingIds) {
+    const ids = new Set(buildingIds);
+    this.forEachCell((cell) => {
+      if (cell.baseTile && cell.building && ids.has(cell.building.id)) {
+        cell.baseTile.setStrokeStyle(5, 0x24a56a, 1);
+        cell.baseTile.setAlpha(0.85);
+      }
+    });
+  }
+
   clearHighlights() {
     this.applyAllTileStyles();
   }

@@ -188,30 +188,66 @@ function petHearts(farm, animalIds) {
 
 /* ─── Über der ganzen Anzeige (UIScene) ─── */
 
-// Nacht-Blende beim Tageswechsel. callback läuft, wenn der neue Tag beginnt.
+// Tageswechsel: Abendrot, Nacht mit Mond, Sternen und Licht in den Fenstern,
+// dann Morgensonne. callback läuft, wenn der neue Tag beginnt.
 function playDayTransition(scene, callback) {
   const ui = getUiScene(scene);
   if (!ui) { if (callback) callback(); return; }
   playSound('night');
   const { w, h } = UI.size(ui);
-  const overlay = ui.add.rectangle(w / 2, h / 2, w, h, 0x000033, 0)
-    .setDepth(UI.depth.transition).setInteractive();
-  const nightText = ui.add.text(w / 2, h / 2, '🌙 Nacht...', {
-    font: 'bold 24px Arial', color: '#FFD700'
-  }).setOrigin(0.5).setDepth(UI.depth.transition + 1).setAlpha(0);
-  const dayText = ui.add.text(w / 2, h / 2, `☀️ Tag ${G.day + 1}`, {
-    font: 'bold 24px Arial', color: '#ffffff'
-  }).setOrigin(0.5).setDepth(UI.depth.transition + 1).setAlpha(0);
+  const depth = UI.depth.transition;
+  const parts = [];
+  const keep = obj => { parts.push(obj); return obj; };
 
-  ui.tweens.add({ targets: overlay, alpha: 0.7, duration: 400 });
-  ui.tweens.add({ targets: nightText, alpha: 1, duration: 300, delay: 300 });
-  ui.tweens.add({ targets: nightText, alpha: 0, duration: 300, delay: 800 });
-  ui.tweens.add({ targets: dayText, alpha: 1, duration: 300, delay: 1000 });
-  ui.tweens.add({ targets: overlay, alpha: 0, duration: 400, delay: 1300 });
-  ui.tweens.add({
-    targets: dayText, alpha: 0, duration: 200, delay: 1500,
+  // Abendrot, darüber die Nacht (fängt Klicks ab, solange der Wechsel läuft)
+  // (Die Flächen sind deckend angelegt und über ihre Sichtbarkeit ein- und ausgeblendet.)
+  const dusk = keep(ui.add.rectangle(w / 2, h / 2, w, h, 0xff7b39).setAlpha(0).setDepth(depth).setInteractive());
+  const night = keep(ui.add.rectangle(w / 2, h / 2, w, h, 0x0b1033).setAlpha(0).setDepth(depth + 1));
+  const dawn = keep(ui.add.rectangle(w / 2, h / 2, w, h, 0xffd98a).setAlpha(0).setDepth(depth + 4));
+
+  // Sterne und Mond
+  const sky = keep(ui.add.graphics().setDepth(depth + 2).setAlpha(0));
+  for (let i = 0; i < 46; i++) {
+    sky.fillStyle(0xffffff, 0.5 + Math.random() * 0.5);
+    sky.fillCircle(Math.random() * w, Math.random() * h * 0.6, 0.8 + Math.random() * 1.6);
+  }
+  sky.fillStyle(0xfff6c9); sky.fillCircle(w - 110, 110, 30);
+  sky.fillStyle(0x0b1033); sky.fillCircle(w - 98, 102, 26);          // Sichel
+
+  // Licht in den Fenstern: ein warmer Punkt über jedem fertigen Gebäude
+  const lights = keep(ui.add.graphics().setDepth(depth + 2).setAlpha(0));
+  if (scene.grid && scene.gridRenderer && scene.cameras) {
+    const cam = scene.cameras.main;
+    const k = cam.zoom / (ui.uiScale || 1);
+    scene.grid.forEach((row, r) => row.forEach((cell, c) => {
+      const config = cell.building && BUILDING_CONFIG[cell.building.key];
+      if (!config || cell.building.constructing || config.isDecor || config.isRiding) return;
+      const rect = scene.gridRenderer.tileRect(r, c);
+      const x = (rect.cx - cam.worldView.x) * k, y = (rect.cy - cam.worldView.y) * k;
+      if (x < 0 || x > w || y < 60 || y > h - 55) return;
+      lights.fillStyle(0xffe082, 0.28); lights.fillCircle(x, y, 16 * k);
+      lights.fillStyle(0xfff3b0, 0.95); lights.fillRoundedRect(x - 5 * k, y - 4 * k, 10 * k, 8 * k, 2);
+    }));
+  }
+
+  const style = { font: 'bold 26px Arial', color: '#FFE082', stroke: '#0b1033', strokeThickness: 4 };
+  const nightText = keep(ui.add.text(w / 2, h / 2, '🌙 Gute Nacht', style).setOrigin(0.5).setDepth(depth + 3).setAlpha(0));
+  const dayText = keep(ui.add.text(w / 2, h / 2, `☀️ Tag ${G.day + 1}`, { ...style, color: '#ffffff', stroke: '#b26a00' })
+    .setOrigin(0.5).setDepth(depth + 5).setAlpha(0));
+
+  const t = ui.tweens;
+  t.add({ targets: dusk, alpha: 0.5, duration: 450 });                                  // Abendrot
+  t.add({ targets: night, alpha: 0.86, duration: 500, delay: 350 });                    // es wird Nacht
+  t.add({ targets: [sky, lights, nightText], alpha: 1, duration: 350, delay: 650 });
+  t.add({ targets: [sky, lights, nightText], alpha: 0, duration: 300, delay: 1350 });
+  t.add({ targets: dawn, alpha: 0.55, duration: 350, delay: 1400 });                    // Morgensonne
+  t.add({ targets: [night, dusk], alpha: 0, duration: 400, delay: 1450 });
+  t.add({ targets: dayText, alpha: 1, duration: 250, delay: 1500 });
+  t.add({ targets: dawn, alpha: 0, duration: 400, delay: 1900 });
+  t.add({
+    targets: dayText, alpha: 0, duration: 250, delay: 2100,
     onComplete: () => {
-      overlay.destroy(); nightText.destroy(); dayText.destroy();
+      parts.forEach(obj => obj.destroy());
       playSound('morning');
       if (callback) callback();
     }
@@ -235,6 +271,79 @@ function showMoneyFloat(scene, amount) {
     duration: 1200, ease: 'Quad.easeOut',
     onComplete: () => text.destroy()
   });
+  if (isPositive) flyCoins(ui, amount);
+}
+
+// Münzen fliegen von der Mitte zur Geldanzeige, die kurz aufleuchtet
+function flyCoins(ui, amount) {
+  if (!ui.moneyText) return;
+  const { w } = UI.size(ui);
+  const key = bakeTexture(ui, 'fx_coin', 16, 16, g => {
+    g.fillStyle(0xb8860b); g.fillCircle(8, 8, 8);
+    g.fillStyle(0xffd54f); g.fillCircle(8, 8, 6.4);
+    g.fillStyle(0xfff3b0); g.fillCircle(6, 6, 2.4);
+  });
+  const count = clamp(Math.round(Math.log10(Math.max(10, amount)) * 2), 3, 9);
+  const target = { x: ui.moneyText.x + 14, y: ui.moneyText.y + 12 };
+  for (let i = 0; i < count; i++) {
+    const coin = ui.add.image(w / 2 + randInt(-40, 40), 150 + randInt(-12, 12), key)
+      .setDisplaySize(14, 14).setDepth(UI.depth.toast + 40);
+    ui.tweens.add({
+      targets: coin, x: target.x, y: target.y, duration: 520 + i * 60, delay: i * 45, ease: 'Cubic.easeIn',
+      onComplete: () => coin.destroy(),
+    });
+  }
+  ui.tweens.killTweensOf(ui.moneyText);
+  ui.moneyText.setScale(1);
+  ui.tweens.add({ targets: ui.moneyText, scaleX: 1.18, scaleY: 1.18, duration: 160, delay: 520, yoyo: true });
+}
+
+// Großes Banner beim Level-Aufstieg: Sterne fliegen auseinander
+function showLevelBanner(scene, level, title) {
+  const ui = getUiScene(scene);
+  if (!ui) return;
+  const { w, h } = UI.size(ui);
+  const depth = UI.depth.confetti;
+  const cx = w / 2, cy = h * 0.38;
+  const band = ui.add.rectangle(cx, cy, w, 96, 0x24a56a, 0.92).setDepth(depth).setScale(1, 0);
+  const head = ui.add.text(cx, cy - 16, `⭐ Level ${level} ⭐`, { font: 'bold 34px Arial', color: '#FFE082', stroke: '#14603d', strokeThickness: 4 })
+    .setOrigin(0.5).setDepth(depth + 1).setAlpha(0);
+  const sub = ui.add.text(cx, cy + 24, title, { font: 'bold 18px Arial', color: '#ffffff' })
+    .setOrigin(0.5).setDepth(depth + 1).setAlpha(0);
+  ui.tweens.add({ targets: band, scaleY: 1, duration: 220, ease: 'Back.easeOut' });
+  ui.tweens.add({ targets: [head, sub], alpha: 1, duration: 220, delay: 120 });
+  for (let i = 0; i < 16; i++) {
+    const a = (i / 16) * Math.PI * 2;
+    const star = ui.add.text(cx, cy, '⭐', { font: '18px Arial' }).setOrigin(0.5).setDepth(depth + 1);
+    ui.tweens.add({
+      targets: star, x: cx + Math.cos(a) * (180 + randInt(0, 120)), y: cy + Math.sin(a) * (90 + randInt(0, 60)),
+      alpha: 0, angle: randInt(-180, 180), duration: 1100, delay: 150, ease: 'Cubic.easeOut', onComplete: () => star.destroy(),
+    });
+  }
+  ui.tweens.add({
+    targets: [band, head, sub], alpha: 0, duration: 400, delay: 2300,
+    onComplete: () => { band.destroy(); head.destroy(); sub.destroy(); },
+  });
+}
+
+// Funkeln über einem neugeborenen Tier (mehrmals, damit man es nach dem
+// Tagesbericht noch sieht)
+function birthSparkle(farm, animalIds) {
+  const actors = (farm.gridRenderer && farm.gridRenderer.actors) || {};
+  for (const id of animalIds) {
+    const actor = actors[id];
+    if (!actor) continue;
+    for (let round = 0; round < 5; round++) {
+      for (let i = 0; i < 5; i++) {
+        const a = (i / 5) * Math.PI * 2;
+        const star = farm.add.text(actor.x, actor.y - actor.size * 0.5, '✨', { font: '12px Arial' }).setOrigin(0.5).setDepth(200).setAlpha(0);
+        farm.tweens.add({
+          targets: star, x: actor.x + Math.cos(a) * 22, y: actor.y - actor.size * 0.5 + Math.sin(a) * 18,
+          alpha: { from: 1, to: 0 }, duration: 900, delay: round * 1300, onComplete: () => star.destroy(),
+        });
+      }
+    }
+  }
 }
 
 // Konfetti beim Level-Aufstieg

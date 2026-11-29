@@ -6,9 +6,25 @@
    selbst, danach über den Knopf unten links.
    ══════════════════════════════════════ */
 
-const GAME_VERSION = '6.1';
+const GAME_VERSION = '7';
 
 const CHANGELOG = [
+  {
+    version: '7', date: 'November 2026', title: 'Feinschliff',
+    items: [
+      '🏗️ Das Bau-Menü zeigt Bilder und sagt, wozu jedes Gebäude gut ist.',
+      '↩️ Rückgängig: Verkauft oder abgerissen aus Versehen? Ein Knopf holt es zurück.',
+      '↔️ Tiere umsetzen: Im Stall-Fenster kann ein Tier in einen anderen Stall ziehen.',
+      '🌅 Abendrot, Sterne und Morgensonne beim Tageswechsel.',
+      '🪙 Münzen fliegen zur Geldanzeige, ein großes Banner beim Level-Aufstieg.',
+      '🚶 Auf dem Hof ist etwas los: Besucher kommen zum Laden und zum Reitplatz.',
+      '🐕 Bello zeigt neuen Farmen in fünf Schritten, wie alles geht.',
+      '🧸 Einfacher Modus für die Kleinen (Menü → Extras).',
+      '🧮 Rechenaufgaben, englische Wörter und Steckbriefe zu allen Tieren.',
+      '📈 Statistik und 📷 Foto der Farm (Menü → Extras).',
+      '✏️ Neue runde Schrift und ein lebendiger Startbildschirm.',
+    ],
+  },
   {
     version: '6.1', date: 'November 2026', title: 'Schärfer',
     items: [

@@ -124,9 +124,12 @@ class EventSystem {
       ANIMAL_CONFIG[type].minLevel <= G.level && this.scene.animalSystem.findAvailableStalls(type).length > 0);
   }
 
-  // IDs der Ereignisse, die heute möglich sind
+  // IDs der Ereignisse, die heute möglich sind.
+  // Im einfachen Modus nur solche, die nichts kosten.
   possible() {
-    return Object.entries(this.events).filter(([, e]) => e.when()).map(([id]) => id);
+    return Object.entries(this.events)
+      .filter(([id, e]) => !(G.easy && EVENT_INFO[id].harsh) && e.when())
+      .map(([id]) => id);
   }
 
   // Ein Ereignis auslösen. Rückgabe: { id, emoji, title, text, money } oder null

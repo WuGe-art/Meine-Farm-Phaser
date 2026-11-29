@@ -31,6 +31,11 @@ function resetGameState() {
   G.album = [];
   G.retired = [];
   G.event = null;
+  G.tutorial = defaultTutorial(false);   // neue Farm: mit Start-Hilfe
+  G.easy = false;
+  G.learn = defaultLearn();
+  G.history = [];
+  G.records = defaultRecords();
   G.goals = null;
   G.projects = defaultProjects();
   G.trophies = defaultTrophies();

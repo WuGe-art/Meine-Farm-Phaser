@@ -98,6 +98,12 @@ function openStallPanel(farm, row, col) {
     panel.text(34 + nameText.width + 5, y, animal.gender === 'f' ? '♀' : '♂', {
       size: 13, bold: true, color: animal.gender === 'f' ? '#E91E63' : '#1565C0',
     });
+    if (sys.moveTargets(animal).length > 0) {
+      panel.button(pw - 93, y - 2, '↔️', {
+        bg: '#e3f2fd', size: 13, padX: 3, padY: 1,
+        onClick: () => farm.startAnimalMove(animal),
+      });
+    }
     panel.button(pw - 64, y - 2, '🤚', {
       bg: sys.canPet(animal) ? '#fce4ec' : '#f5f5f5', size: 13, padX: 3, padY: 1,
       onClick: () => {
@@ -169,10 +175,12 @@ function openStallPanel(farm, row, col) {
             + (coat.rarity >= 2 ? `\nAchtung: ${animal.name} hat eine besondere Farbe (${coat.name} ${COAT_RARITY[coat.rarity].stars}).` : ''),
           yes: '💰 Ja, verkaufen', danger: true,
           onYes: () => {
-            sys.sellAnimal(animal);
-            farm.showToast(`💰 ${animal.name} für ${formatNumber(price)}€ verkauft!`);
-            farm.renderAllTiles();
-            farm.updateHUD();
+            farm.withUndo(`${animal.name} verkauft`, () => {
+              sys.sellAnimal(animal);
+              farm.showToast(`💰 ${animal.name} für ${formatNumber(price)}€ verkauft!`);
+              farm.renderAllTiles();
+              farm.updateHUD();
+            });
             reopen();
           },
         });
@@ -239,10 +247,12 @@ function openStallPanel(farm, row, col) {
       bg: UI.css.red, size: 14, padX: 6, padY: 4, origin: [1, 0],
       onClick: () => {
         panel.close();
-        const refund = farm.buildingSystem.demolish(row, col);
-        // Erstattung ist kein Verdienst: Geld zurück, aber keine XP
-        if (refund) farm.progressionSystem.earn(refund, { xpShare: 0 });
-        farm.updateHUD();
+        farm.withUndo(`${config.name} abgerissen`, () => {
+          const refund = farm.buildingSystem.demolish(row, col);
+          // Erstattung ist kein Verdienst: Geld zurück, aber keine XP
+          if (refund) farm.progressionSystem.earn(refund, { xpShare: 0 });
+          farm.updateHUD();
+        });
       },
     });
   }

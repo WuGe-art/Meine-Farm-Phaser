@@ -93,6 +93,23 @@ class DaySystem {
       ridersSent,
       tournamentToday: s.tournamentSystem.isTournamentDay(),
     };
+    this.recordDay(this.lastReport);
     return this.lastReport;
+  }
+
+  // Geldverlauf (letzte HISTORY_LENGTH Tage) und Rekorde für die Statistik
+  recordDay(report) {
+    const income = Object.values(report.income).reduce((sum, v) => sum + Math.max(0, v), 0);
+    if (!G.history) G.history = [];
+    G.history.push({ day: G.day, money: Math.round(G.money), income });
+    if (G.history.length > HISTORY_LENGTH) G.history = G.history.slice(-HISTORY_LENGTH);
+
+    if (!G.records) G.records = defaultRecords();
+    if (income > G.records.bestIncome) {
+      G.records.bestIncome = income;
+      G.records.bestIncomeDay = G.day;
+    }
+    G.records.maxAnimals = Math.max(G.records.maxAnimals, G.animals.length);
+    G.records.maxMoney = Math.max(G.records.maxMoney, Math.round(G.money));
   }
 }

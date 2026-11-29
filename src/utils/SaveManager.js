@@ -1,5 +1,5 @@
 /* ══════════════════════════════════════
-   SaveManager — Speichern & Laden (Format v8)
+   SaveManager — Speichern & Laden (Format v9)
 
    Jede Farm hat einen festen Platz (slot_1 bis slot_3) mit zwei Ständen:
    - 'slot_N'       — von Hand gespeichert (💾)
@@ -16,7 +16,7 @@
 
 const SAVE_PREFIX = 'meineFarm_v3_';
 const SAVE_PREFIX_OLD = 'meineFarm_';
-const SAVE_VERSION = 8;
+const SAVE_VERSION = 9;
 const HISTORY_DAYS = 5;
 const FARM_SLOTS = ['slot_1', 'slot_2', 'slot_3'];
 const LEGACY_AUTOSAVE = 'autosave';
@@ -36,7 +36,7 @@ function defaultProducts() {
 
 // Zähler für Ziele und Statistik
 function defaultStats() {
-  return { earned: 0, babies: 0, specialBorn: 0, processed: 0, tournaments: 0, tournamentsWon: 0, retired: 0, petted: 0, events: 0, truffles: 0 };
+  return { earned: 0, babies: 0, specialBorn: 0, processed: 0, tournaments: 0, tournamentsWon: 0, retired: 0, petted: 0, events: 0, truffles: 0, soldByHand: 0, mathSolved: 0 };
 }
 
 function defaultProjects() {
@@ -77,6 +77,11 @@ const G = {
   album: [],                      // entdeckte Fellfarben, z. B. 'kuh:braun'
   retired: [],                    // Tiere auf dem Gnadenhof
   event: null,                    // Ereignis des Tages: { id, day }
+  tutorial: defaultTutorial(true), // Start-Hilfe: { step, done }
+  easy: false,                    // einfacher Modus: Tiere werden nicht hungrig
+  learn: defaultLearn(),          // Lern-Extras
+  history: [],                    // Geldverlauf: [{ day, money, income }]
+  records: defaultRecords(),      // Rekorde
   goals: null,                    // wird beim Start einer Farm angelegt (GoalSystem.init)
   projects: defaultProjects(),
   trophies: defaultTrophies(),
@@ -150,6 +155,11 @@ class SaveManager {
         album: [...(G.album || [])],
         retired: (G.retired || []).map(r => ({ ...r })),
         event: G.event ? { id: G.event.id, day: G.event.day } : null,
+        tutorial: { ...defaultTutorial(true), ...G.tutorial },
+        easy: !!G.easy,
+        learn: { ...defaultLearn(), ...G.learn },
+        history: (G.history || []).map(h => ({ ...h })),
+        records: { ...defaultRecords(), ...G.records },
         goals: G.goals ? { done: [...G.goals.done], tiers: { ...G.goals.tiers } } : null,
         projects: JSON.parse(JSON.stringify(G.projects || defaultProjects())),
         trophies: JSON.parse(JSON.stringify(G.trophies || defaultTrophies())),
@@ -393,6 +403,29 @@ class SaveManager {
     // Ereignis des Tages
     s.event = src.event && EVENT_INFO[src.event.id] ? { id: src.event.id, day: Math.max(1, Math.floor(num(src.event.day, 1))) } : null;
 
+    // Start-Hilfe: Stände von früher brauchen sie nicht
+    const steps = TUTORIAL_STEPS.length;
+    s.tutorial = src.tutorial && typeof src.tutorial === 'object'
+      ? { step: clamp(Math.floor(num(src.tutorial.step, steps)), 0, steps), done: !!src.tutorial.done }
+      : defaultTutorial(true);
+
+    // Einfacher Modus und Lern-Extras
+    s.easy = !!src.easy;
+    s.learn = defaultLearn();
+    if (src.learn && typeof src.learn === 'object') {
+      if (MATH_LEVELS[src.learn.math]) s.learn.math = src.learn.math;
+      s.learn.english = !!src.learn.english;
+      for (const key of ['bonusDay', 'triesDay', 'tries']) s.learn[key] = Math.max(0, Math.floor(num(src.learn[key], 0)));
+    }
+
+    // Geldverlauf und Rekorde
+    s.history = (Array.isArray(src.history) ? src.history : [])
+      .filter(h => h && typeof h === 'object' && isFinite(h.day) && isFinite(h.money))
+      .slice(-HISTORY_LENGTH)
+      .map(h => ({ day: Math.floor(h.day), money: Math.round(h.money), income: Math.max(0, Math.round(num(h.income, 0))) }));
+    s.records = defaultRecords();
+    for (const key of Object.keys(s.records)) s.records[key] = Math.max(0, Math.round(num(src.records?.[key], 0)));
+
     // Raster: unbekannte Gebäude entfernen, Gebäude-IDs eindeutig machen
     const grid = SaveManager.migrateGrid(saveData.grid);
 
@@ -475,6 +508,11 @@ class SaveManager {
     G.album = s.album;
     G.retired = s.retired;
     G.event = s.event;
+    G.tutorial = s.tutorial;
+    G.easy = s.easy;
+    G.learn = s.learn;
+    G.history = s.history;
+    G.records = s.records;
     G.goals = s.goals;
     G.projects = s.projects;
     G.trophies = s.trophies;

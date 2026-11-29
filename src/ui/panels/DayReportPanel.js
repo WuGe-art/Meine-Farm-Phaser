@@ -3,7 +3,7 @@
 
    Zeigt, was über Nacht passiert ist: Einnahmen je Quelle, neue Ware,
    Geburten, Abschiede, fertige Gebäude. Wer den Bericht nicht mag,
-   schaltet ihn ab (Menü → Übersicht schaltet ihn wieder an).
+   schaltet ihn ab (Menü → Extras schaltet ihn wieder an).
    ══════════════════════════════════════ */
 
 const DayReportSetting = {
@@ -127,7 +127,7 @@ function openDayReport(farm, report, notes = []) {
     onClick: () => {
       DayReportSetting.set(false);
       panel.close();
-      farm.showToast('📰 Tagesbericht aus. Wieder an: Menü → Übersicht');
+      farm.showToast('📰 Tagesbericht aus. Wieder an: Menü → Extras');
     },
   });
   return panel;

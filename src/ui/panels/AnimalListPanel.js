@@ -122,7 +122,7 @@ function openAnimalListPanel(farm, filterKey = 'all') {
           title: `${list.length} ${word} verkaufen?`,
           text: `Du bekommst ${formatNumber(sys.saleValue(list))}€. Tiere mit besonderer Farbe (★) bleiben auf der Farm.`,
           yes: '💰 Ja, verkaufen', danger: true,
-          onYes: () => { sell(); reopen(); },
+          onYes: () => { farm.withUndo(`${list.length} ${word} verkauft`, sell); reopen(); },
         });
       },
     });

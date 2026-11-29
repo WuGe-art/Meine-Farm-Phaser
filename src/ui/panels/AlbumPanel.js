@@ -5,11 +5,12 @@
 
 const ALBUM_TABS = [
   { key: 'coats',   label: '🎨 Farben' },
+  { key: 'facts',   label: '📚 Steckbriefe' },
   { key: 'badges',  label: '🏅 Abzeichen' },
   { key: 'retired', label: '🌻 Gnadenhof' },
 ];
 
-function openAlbumPanel(farm, tab = 'coats') {
+function openAlbumPanel(farm, tab = 'coats', species = 'huhn') {
   const ui = farm.ui();
   if (!ui) return null;
   const album = farm.albumSystem;
@@ -26,7 +27,8 @@ function openAlbumPanel(farm, tab = 'coats') {
     tabX += btn.width + 6;
   }
 
-  if (tab === 'badges') albumBadges(panel, album, width, height);
+  if (tab === 'facts') albumFacts(farm, panel, width, height, species);
+  else if (tab === 'badges') albumBadges(panel, album, width, height);
   else if (tab === 'retired') albumRetired(panel, width, height);
   else albumCoats(panel, album, width, height);
   return panel;
@@ -80,6 +82,42 @@ function albumCoats(panel, album, width, height) {
       });
     });
   });
+}
+
+// Steckbriefe: links die Tierarten, rechts drei Sätze zur gewählten Art
+function albumFacts(farm, panel, width, height, species) {
+  const types = Object.keys(ANIMAL_FACTS);
+  const type = types.includes(species) ? species : types[0];
+  const cfg = ANIMAL_CONFIG[type];
+
+  // Auswahl: alle Tierarten als kleine Bilder
+  const top = 78, icon = 40, perRow = 7;
+  types.forEach((t, i) => {
+    const x = 20 + (i % perRow) * (icon + 8), y = top + Math.floor(i / perRow) * (icon + 8);
+    if (t === type) panel.rect(x - 3, y - 3, icon + 6, icon + 6, 0xe1bee7, 1);
+    const img = panel.image(x, y, animalTextureKey(t, 'f'), icon);
+    uiOnClick(img, () => openAlbumPanel(farm, 'facts', t));
+  });
+
+  // Karte der gewählten Art
+  const cardX = 20 + perRow * (icon + 8) + 10, cardW = width - cardX - 20;
+  panel.rect(cardX, top - 6, cardW, height - top - 8, 0xf7f2fa, 1);
+  panel.image(cardX + 12, top + 2, animalTextureKey(type, 'f'), 76);
+  panel.text(cardX + 100, top + 8, cfg.name, { size: 22, bold: true });
+  const english = ENGLISH_WORDS[type];
+  if (english) panel.text(cardX + 100, top + 38, `Englisch: ${english}`, { size: 13, color: UI.css.purple, bold: true });
+  const job = ANIMAL_JOBS[type];
+  const use = job ? `Auf der Farm: ${job.title}`
+    : cfg.produces ? `Auf der Farm: gibt ${PRODUCT_CONFIG[cfg.produces].emoji} ${PRODUCT_CONFIG[cfg.produces].name}`
+      : type === 'pferd' ? 'Auf der Farm: Reitstunden und Turniere' : 'Auf der Farm: lockt Besucher an';
+  panel.text(cardX + 100, top + 58, use, { size: 12, color: UI.css.soft });
+
+  let y = top + 96;
+  for (const fact of ANIMAL_FACTS[type]) {
+    panel.text(cardX + 14, y, '•', { size: 16, bold: true, color: UI.css.purple });
+    const line = panel.text(cardX + 30, y, fact, { size: 14, wrap: cardW - 46, lineSpacing: 2 });
+    y += line.height + 12;
+  }
 }
 
 // Abzeichen: zwei Spalten, geschaffte sind grün

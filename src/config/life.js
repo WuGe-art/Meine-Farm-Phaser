@@ -53,12 +53,13 @@ const EVENT_CHANCE = 0.25;           // an jedem vierten Tag passiert etwas
 const EVENT_FIRST_DAY = 4;           // in den ersten Tagen noch nichts
 const MARKET_PRICE_MULT = 1.5;       // Markttag: Verkauf von Hand bringt 50 % mehr
 
+// harsh: kann etwas kosten — kommt im einfachen Modus nicht vor
 const EVENT_INFO = {
-  fuchs:        { emoji: '🦊', title: 'Der Fuchs war da' },
+  fuchs:        { emoji: '🦊', title: 'Der Fuchs war da', harsh: true },
   schulklasse:  { emoji: '🚌', title: 'Eine Schulklasse kommt zu Besuch' },
   markt:        { emoji: '🎪', title: 'Heute ist Markttag' },
-  ausreisser:   { emoji: '🏃', title: 'Ein Tier ist ausgebüxt' },
-  zaun:         { emoji: '🔧', title: 'Der Sturm hat den Zaun beschädigt' },
+  ausreisser:   { emoji: '🏃', title: 'Ein Tier ist ausgebüxt', harsh: true },
+  zaun:         { emoji: '🔧', title: 'Der Sturm hat den Zaun beschädigt', harsh: true },
   nachbarin:    { emoji: '🎁', title: 'Besuch von der Nachbarin' },
   fund:         { emoji: '🏺', title: 'Ein Fund auf dem Feld' },
   findelkind:   { emoji: '🧺', title: 'Ein Findelkind' },

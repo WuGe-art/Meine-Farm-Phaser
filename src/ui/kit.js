@@ -8,6 +8,10 @@
    Koordinaten in einem Fenster zählen von dessen linker oberer Ecke.
    ══════════════════════════════════════ */
 
+// Schrift des Spiels: rund und gut lesbar. Fehlt die Datei, gilt Arial.
+// (Ohne Leerzeichen, weil Phaser die Angabe an Leerzeichen trennt.)
+const GAME_FONT = 'Nunito,Arial,sans-serif';
+
 const UI = {
   color: { green: 0x24a56a, orange: 0xFF6B35, blue: 0x4C97FF, red: 0xE74C3C, purple: 0x9B59B6, grey: 0xaaaaaa },
   css: {
@@ -83,7 +87,9 @@ const UI = {
    aber vergrößert (siehe computeScale), und ein vergrößertes Bild wird
    unscharf. Deshalb bekommt jeder Text gleich die Auflösung, in der er am
    Ende zu sehen ist: in der Bedienung deren Vergrößerung, in der Welt den
-   aktuellen Zoom der Farm. */
+   aktuellen Zoom der Farm.
+   An derselben Stelle bekommt jeder Text die Schrift des Spiels: Überall im
+   Code steht „Arial", hier wird daraus GAME_FONT. */
 (function sharpText() {
   if (typeof Phaser === 'undefined') return;
   const factory = Phaser.GameObjects.GameObjectFactory.prototype;
@@ -91,7 +97,10 @@ const UI = {
   factory.text = function (x, y, text, style) {
     const scene = this.scene;
     const resolution = scene.uiScale || scene.worldTextRes || UI.worldTextResolution(scene);
-    return original.call(this, x, y, text, Object.assign({ resolution }, style));
+    const styled = Object.assign({ resolution }, style);
+    if (typeof styled.font === 'string') styled.font = styled.font.replace('Arial', GAME_FONT);
+    if (typeof styled.fontFamily === 'string') styled.fontFamily = styled.fontFamily.replace('Arial', GAME_FONT);
+    return original.call(this, x, y, text, styled);
   };
 })();
 

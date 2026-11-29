@@ -13,14 +13,28 @@ function openSellPanel(farm) {
 
   // Am Markttag bringt der Verkauf von Hand mehr
   const market = farm.eventSystem.priceMult() > 1;
-  const width = 380;
-  const height = 110 + (market ? 24 : 0) + Math.max(1, products.length) * 35 + (products.length ? 50 : 0);
+  // Rechenaufgabe: richtig gelöst bringt heute 10 % mehr
+  const learn = farm.learnSystem;
+  const mathLine = learn.mathOn() && (learn.bonusActive() || learn.canAsk());
+  const width = 400;
+  const height = 110 + (market ? 24 : 0) + (mathLine ? 34 : 0) + Math.max(1, products.length) * 35 + (products.length ? 50 : 0);
   const panel = new UIPanel(ui, { name: 'sell', width, height, title: '📦 Produkte verkaufen' });
 
   let y = 50;
   if (market) {
     panel.text(width / 2, y + 4, '🎪 Markttag: Heute bekommst du 50 % mehr!', { size: 13, bold: true, color: UI.css.purple, origin: [0.5, 0.5] });
     y += 24;
+  }
+  if (mathLine) {
+    if (learn.bonusActive()) {
+      panel.text(width / 2, y + 8, '🧮 Rechen-Bonus: Heute bekommst du 10 % mehr!', { size: 13, bold: true, color: UI.css.blue, origin: [0.5, 0.5] });
+    } else {
+      panel.button(width / 2, y + 8, '🧮 Rechenaufgabe lösen: heute 10 % mehr', {
+        bg: UI.css.blue, size: 12, padX: 12, padY: 5, origin: [0.5, 0.5],
+        onClick: () => openMathPanel(farm, reopen),
+      });
+    }
+    y += 34;
   }
   let totalAll = 0;
   for (const [key, amount] of products) {
@@ -29,7 +43,7 @@ function openSellPanel(farm) {
     const total = price * amount;
     totalAll += total;
 
-    panel.text(15, y, `${pc.emoji} ${pc.name}: ${amount}x`, { size: 14 });
+    panel.text(15, y, `${pc.emoji} ${withEnglish(pc.name, key)}: ${amount}x`, { size: 14 });
     panel.button(width - 130, y, `1x (${price}€)`, {
       bg: UI.css.blue, size: 11, padX: 6, padY: 3,
       onClick: () => {
@@ -41,8 +55,10 @@ function openSellPanel(farm) {
     panel.button(width - 15, y, `Alle (${total}€)`, {
       size: 11, padX: 6, padY: 3, origin: [1, 0],
       onClick: () => {
-        farm.animalSystem.sellProduct(key);
-        farm.showToast(`💰 ${amount}x ${pc.emoji} für ${total}€ verkauft!`);
+        farm.withUndo(`${amount}x ${pc.name} verkauft`, () => {
+          farm.animalSystem.sellProduct(key);
+          farm.showToast(`💰 ${amount}x ${pc.emoji} für ${total}€ verkauft!`);
+        });
         reopen();
       },
     });
@@ -55,9 +71,11 @@ function openSellPanel(farm) {
     panel.button(width / 2, y + 20, `💰 ALLES verkaufen (${totalAll}€)`, {
       bg: UI.css.orange, size: 14, padX: 16, padY: 8, origin: [0.5, 0.5],
       onClick: () => {
-        farm.animalSystem.sellAllProducts();
-        farm.updateHUD();
         panel.close();
+        farm.withUndo('alle Produkte verkauft', () => {
+          farm.animalSystem.sellAllProducts();
+          farm.updateHUD();
+        });
       },
     });
   }

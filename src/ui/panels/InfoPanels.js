@@ -187,11 +187,11 @@ function openDecorPanel(farm, row, col) {
           title: `${config.name} abreißen?`,
           text: `Du bekommst die Hälfte zurück: ${formatNumber(Math.round(config.price * 0.5))}€.`,
           yes: '🗑️ Ja, abreißen', danger: true,
-          onYes: () => {
+          onYes: () => farm.withUndo(`${config.name} abgerissen`, () => {
             const refund = farm.buildingSystem.demolish(row, col);
             if (refund) farm.progressionSystem.earn(refund, { xpShare: 0 });
             farm.updateHUD();
-          },
+          }),
         }),
       },
     ],

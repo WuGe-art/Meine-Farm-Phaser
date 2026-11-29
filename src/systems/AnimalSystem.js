@@ -234,6 +234,19 @@ class AnimalSystem {
     animal.buildingId = null;
   }
 
+  // ─── Tier in einen anderen Stall umsetzen ───
+  // Ställe, in die das Tier umziehen kann: passende Art, Platz frei, nicht sein eigener
+  moveTargets(animal) {
+    return this.findAvailableStalls(animal.type).filter(b => b.id !== animal.buildingId);
+  }
+
+  moveAnimal(animal, building) {
+    if (!animal || !building || !this.moveTargets(animal).includes(building)) return false;
+    this.removeFromBuilding(animal);
+    this.assignToBuilding(animal, building);
+    return true;
+  }
+
   // ─── Füttern: eine Regel für alle Wege ───
   // Rückgabe: 'fed' | 'full' | 'nofood'
   feedOne(animal) {
@@ -390,12 +403,14 @@ class AnimalSystem {
   }
 
   // ─── Produkte verkaufen ───
-  // Preis je Stück beim Verkauf von Hand (am Markttag höher)
+  // Preis je Stück beim Verkauf von Hand (höher am Markttag und nach einer
+  // gelösten Rechenaufgabe)
   productPrice(key) {
     const pc = PRODUCT_CONFIG[key];
     if (!pc) return 0;
-    const mult = this.scene.eventSystem ? this.scene.eventSystem.priceMult() : 1;
-    return Math.round(pc.sellPrice * mult);
+    const market = this.scene.eventSystem ? this.scene.eventSystem.priceMult() : 1;
+    const math = this.scene.learnSystem ? this.scene.learnSystem.priceMult() : 1;
+    return Math.round(pc.sellPrice * market * math);
   }
 
   // key = ein Produkt, amount = Stückzahl (ohne Angabe: alles davon)
@@ -405,6 +420,7 @@ class AnimalSystem {
     if (!pc || have <= 0) return 0;
     const qty = Math.min(have, amount === undefined ? have : amount);
     G.products[key] = have - qty;
+    G.stats.soldByHand = (G.stats.soldByHand || 0) + qty;
     const total = this.productPrice(key) * qty;
     this.scene.progressionSystem.earn(total);
     return total;
@@ -417,6 +433,7 @@ class AnimalSystem {
       const have = G.products[key] || 0;
       if (!pc || have <= 0) continue;
       total += this.productPrice(key) * have;
+      G.stats.soldByHand = (G.stats.soldByHand || 0) + have;
       G.products[key] = 0;
     }
     if (total > 0) {
@@ -439,8 +456,8 @@ class AnimalSystem {
       a.age++;
     }
 
-    // 2. Hunger sinkt (Auto-Fütterung: langsamer)
-    const hungerDrop = hasResearch('auto_fuetterung') ? RESEARCH_EFFECTS.hungerPerDay : HUNGER_PER_DAY;
+    // 2. Hunger sinkt (Auto-Fütterung: langsamer; im einfachen Modus gar nicht)
+    const hungerDrop = G.easy ? 0 : hasResearch('auto_fuetterung') ? RESEARCH_EFFECTS.hungerPerDay : HUNGER_PER_DAY;
     for (const a of G.animals) {
       a.hunger = Math.max(0, a.hunger - hungerDrop);
     }

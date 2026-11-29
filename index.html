@@ -20,6 +20,13 @@
       -webkit-user-select: none;
       user-select: none;
     }
+    /* Runde Schrift für das ganze Spiel (Nunito, freie Lizenz: fonts/OFL.txt) */
+    @font-face {
+      font-family: 'Nunito';
+      src: url('fonts/Nunito.ttf') format('truetype');
+      font-weight: 200 1000;
+      font-display: block;
+    }
     #game-container {
       width: 100vw;
       height: 100vh;
@@ -37,6 +44,7 @@
   <script src="src/config/levels.js"></script>
   <script src="src/config/content.js"></script>
   <script src="src/config/life.js"></script>
+  <script src="src/config/learn.js"></script>
   <script src="src/config/version.js"></script>
   <script src="src/utils/SaveManager.js"></script>
   <script src="src/systems/FarmSetup.js"></script>
@@ -56,19 +64,25 @@
   <script src="src/systems/RoutineSystem.js"></script>
   <script src="src/systems/JobSystem.js"></script>
   <script src="src/systems/EventSystem.js"></script>
+  <script src="src/systems/LearnSystem.js"></script>
+  <script src="src/systems/TutorialSystem.js"></script>
+  <script src="src/systems/UndoSystem.js"></script>
   <script src="src/systems/DaySystem.js"></script>
   <script src="src/audio/Sound.js"></script>
   <script src="src/render/effects.js"></script>
   <script src="src/render/landArt.js"></script>
   <script src="src/render/buildingGraphics.js"></script>
   <script src="src/render/decorGraphics.js"></script>
+  <script src="src/render/menuArt.js"></script>
   <script src="src/render/animalArt.js"></script>
   <script src="src/render/AnimalActor.js"></script>
   <script src="src/render/GridRenderer.js"></script>
   <script src="src/render/WeatherFx.js"></script>
+  <script src="src/render/FarmLife.js"></script>
   <script src="src/ui/kit.js"></script>
   <script src="src/ui/Toasts.js"></script>
   <script src="src/ui/GoalChips.js"></script>
+  <script src="src/ui/TutorialBubble.js"></script>
   <script src="src/ui/panels/StallPanel.js"></script>
   <script src="src/ui/panels/InfoPanels.js"></script>
   <script src="src/ui/panels/TradePanels.js"></script>
@@ -78,6 +92,7 @@
   <script src="src/ui/panels/AnimalListPanel.js"></script>
   <script src="src/ui/panels/AlbumPanel.js"></script>
   <script src="src/ui/panels/NewsPanel.js"></script>
+  <script src="src/ui/panels/ExtrasPanels.js"></script>
   <script src="src/scenes/BootScene.js"></script>
   <script src="src/scenes/MenuScene.js"></script>
   <script src="src/scenes/FarmScene.js"></script>

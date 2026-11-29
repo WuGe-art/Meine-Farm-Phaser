@@ -23,6 +23,9 @@ class UIScene extends Phaser.Scene {
     this.toasts = new UIToasts(this);
     this.weatherFx = new WeatherFx(this);
     this.goalChips = new GoalChips(this, this.farmScene);
+    this.tutorial = new TutorialBubble(this, this.farmScene);
+    this.spots = {};            // Stellen, auf die die Start-Hilfe zeigen kann
+    this.undoChip = null;
 
     // ─── OBERE STATUSLEISTE ───
     const topBarH = 60;
@@ -111,12 +114,12 @@ class UIScene extends Phaser.Scene {
 
     const farm = this.farmScene;
     const actions = [
-      { emoji: '☀️', text: 'Morgen-Runde', cb: () => farm.routineSystem.morningRound() },
+      { emoji: '☀️', text: 'Morgen-Runde', key: 'round', cb: () => farm.routineSystem.morningRound() },
       { emoji: '🌿', text: 'Füttern',      cb: () => farm.animalSystem.feedAll() },
       { emoji: '💕', text: 'Züchten',      cb: () => farm.animalSystem.breedAll() },
-      { emoji: '📦', text: 'Verkauf',      cb: () => openSellPanel(farm) },
+      { emoji: '📦', text: 'Verkauf',      key: 'sell', cb: () => openSellPanel(farm) },
       { emoji: '🛒', text: 'Futter',       cb: () => openFoodShopPanel(farm) },
-      { emoji: '🐾', text: 'Neues Tier',   cb: () => openAnimalShop(farm) },
+      { emoji: '🐾', text: 'Neues Tier',   key: 'buy', cb: () => openAnimalShop(farm) },
       { emoji: '📋', text: 'Meine Tiere',  cb: () => openAnimalListPanel(farm) },
       { emoji: '📖', text: 'Album',        cb: () => openAlbumPanel(farm) },
       { emoji: '📊', text: 'Menü',         cb: () => this.scene.launch('ShopScene', { tab: 'overview' }) },
@@ -126,6 +129,7 @@ class UIScene extends Phaser.Scene {
 
     actions.forEach((a, i) => {
       const bx = spacing / 2 + i * spacing;
+      if (a.key) this.spots[a.key] = { x: bx, y: bottomY - 28 };
 
       // Emoji + Text als EIN Objekt
       this.add.text(bx, bottomY, `${a.emoji}\n${a.text}`, {
@@ -177,6 +181,8 @@ class UIScene extends Phaser.Scene {
     this.events.once('shutdown', () => {
       this.ready = false;
       this.panels = [];
+      this.undoChip = null;
+      this.undoTimer = null;
     });
 
     this.ready = true;
@@ -226,6 +232,35 @@ class UIScene extends Phaser.Scene {
     return this.panels.some(p => p.modal);
   }
 
+  // ─── Start-Hilfe: Wohin zeigt der Pfeil? ───
+  // Rückgabe: { x, y, below, right } oder null
+  //   below: Pfeil steht unter der Stelle · right: Pfeil steht rechts daneben
+  tutorialSpot(target) {
+    if (target === 'nextday') return { x: this.nextDayBtn.x - this.nextDayBtn.width / 2, y: 46, below: true };
+    if (target === 'goals') return { x: 372, y: 133, right: true };   // rechts neben der ersten Ziel-Karte
+    return this.spots[target] || null;
+  }
+
+  // ─── Rückgängig: Knopf unten in der Mitte, verschwindet nach 20 Sekunden ───
+  showUndo(label) {
+    this.hideUndo();
+    const short = label.length > 34 ? label.slice(0, 33) + '…' : label;
+    const chip = this.add.text(this.W / 2, this.H - 64, `↩️ Rückgängig: ${short}`, {
+      font: 'bold 14px Arial', color: '#ffffff', backgroundColor: '#37474f', padding: { x: 14, y: 8 },
+    }).setOrigin(0.5, 1).setDepth(UI.depth.toast - 10);
+    uiOnClick(chip, () => {
+      this.hideUndo();
+      this.farmScene.undoSystem.undo();
+    });
+    this.undoChip = chip;
+    this.undoTimer = this.time.delayedCall(20000, () => this.hideUndo());
+  }
+
+  hideUndo() {
+    if (this.undoTimer) { this.undoTimer.remove(); this.undoTimer = null; }
+    if (this.undoChip) { this.undoChip.destroy(); this.undoChip = null; }
+  }
+
   // ─── Aktionen der Kopfzeile ───
   renameFarm() {
     uiAskText(this, {
@@ -248,6 +283,9 @@ class UIScene extends Phaser.Scene {
 
   updateAll() {
     if (!this.ready) return;
+
+    // Start-Hilfe zuerst abhaken: Ihr Geschenk soll gleich in der Geldanzeige stehen
+    this.farmScene.tutorialSystem.update();
 
     // Farm-Name
     const name = G._farmName || 'Meine Farm';
@@ -303,6 +341,7 @@ class UIScene extends Phaser.Scene {
 
     this.layoutTopBar();
     this.goalChips.refresh();
+    this.tutorial.refresh();
   }
 
   // Texte der Kopfzeile nebeneinander anordnen. Wird der Platz knapp

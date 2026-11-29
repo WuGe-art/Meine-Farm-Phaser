@@ -97,7 +97,7 @@ test('Alter Stand (v4) wird auf das aktuelle Format gebracht, ohne dass etwas ve
   const before = FIXTURE[P + 'autosave'];
   const after = get(game, `SaveManager.migrate(SaveManager.load('autosave'))`);
   assert.strictEqual(before.version, 4);
-  assert.strictEqual(after.version, 8);
+  assert.strictEqual(after.version, 9);
   assert.strictEqual(after.farmName, 'Gretas und Cleos Farm');
   assert.strictEqual(after.state.day, 102);
   assert.strictEqual(after.state.money, 76271);
@@ -182,7 +182,7 @@ test('Alle drei alten Farmen: laden, 30 Tage spielen, speichern, wieder laden', 
     // Speichern und wieder laden ergibt denselben Zustand
     game.run(`G._activeSlot = 'slot_3'; SaveManager.autoSave(scene.grid);`);
     const saved = get(game, `SaveManager.load('auto_slot_3')`);
-    assert.strictEqual(saved.version, 8);
+    assert.strictEqual(saved.version, 9);
     const again = get(game, `SaveManager.migrate(SaveManager.load('auto_slot_3'))`);
     assert.deepStrictEqual(again.state, saved.state, `${storageId}: eigener Stand übersteht das Laden unverändert`);
     assert.deepStrictEqual(again.grid.flat().map(c => c.building), saved.grid.flat().map(c => c.building));
@@ -885,7 +885,7 @@ test('Neue Felder überstehen Speichern und Laden; alte Tiere bekommen eine Farb
     var back = SaveManager.migrate(SaveManager.load('auto_slot_1'));
   `);
   const back = get(game, 'back');
-  assert.strictEqual(back.version, 8);
+  assert.strictEqual(back.version, 9);
   assert.strictEqual(back.state.projects.windmuehle.level, 2);
   assert.deepStrictEqual(back.state.trophies.kreis, [2, 1, 0]);
   assert.strictEqual(back.state.stats.processed, 17);
@@ -1353,6 +1353,207 @@ test('Dekoration: kaufen, Schönheit, mehr Geld von Besuchern, abreißen', () =>
   assert.deepStrictEqual(get(game, 'back.grid[1].slice(0, 4).map(c => c.building && c.building.key)'), [null, 'goldkuh', 'goldkuh', 'goldkuh']);
 });
 
+/* ─────────── Feinschliff: Rückgängig, Start-Hilfe, einfacher Modus, Lernen, Statistik, Umzug ─────────── */
+
+test('Rückgängig: Verkauf und Abriss lassen sich zurücknehmen, nur am selben Tag', () => {
+  const game = freshFarm();
+  game.run(`build('scheune'); var a = addAnimal('kuh', 'f'), b = addAnimal('kuh', 'm'); a.bond = 30; G._activeSlot = 'slot_2'; G.money = 500; var cellObj = scene.grid[0][0];`);
+  const snapshot = () => get(game, '({ money: G.money, xp: G.xp, earned: G.stats.earned, ids: G.animals.map(x => x.id), inStall: scene.grid[0][0].building.animals.slice() })');
+  const before = snapshot();
+
+  assert.strictEqual(game.run('scene.undoSystem.undo()'), false, 'ohne gemerkten Schritt geht nichts');
+  game.run(`scene.undoSystem.remember('Kuh verkauft'); scene.animalSystem.sellAnimal(a);`);
+  assert.strictEqual(game.run('G.animals.length'), 1);
+  assert.ok(game.run('G.money') > 500);
+  assert.strictEqual(game.run('scene.undoSystem.available().label'), 'Kuh verkauft');
+
+  assert.strictEqual(game.run('scene.undoSystem.undo()'), true);
+  assert.deepStrictEqual(snapshot(), before, 'Geld, XP, Tiere und Stall wie vorher');
+  assert.strictEqual(game.run('G.animals.find(x => x.id === a.id).bond'), 30);
+  assert.strictEqual(game.run('G._activeSlot'), 'slot_2', 'die Farm bleibt dieselbe');
+  assert.strictEqual(game.run('scene.grid[0][0] === cellObj && !!scene.grid[0][0].sprites'), true, 'die Felder bleiben dieselben Objekte');
+  assert.strictEqual(game.run('scene.undoSystem.undo()'), false, 'nur einmal');
+  assertConsistent(game, 'nach dem Zurücknehmen');
+
+  // Abriss
+  game.run(`var hut = build('hundehuette'); var hutId = hut.id; var m0 = G.money; scene.undoSystem.remember('Hundehütte abgerissen'); var refund = scene.buildingSystem.demolish(0, 1); G.money += refund;`);
+  assert.strictEqual(game.run('scene.grid[0][1].building'), null);
+  assert.strictEqual(game.run('scene.undoSystem.undo()'), true);
+  assert.deepStrictEqual(get(game, '[scene.grid[0][1].building.key, scene.grid[0][1].building.id === hutId, scene.grid[0][1].type, G.money === m0]'), ['hundehuette', true, 'building', true]);
+
+  // Am nächsten Tag ist es zu spät
+  game.run(`scene.undoSystem.remember('alle Produkte verkauft'); G.day++;`);
+  assert.strictEqual(game.run('scene.undoSystem.available()'), null);
+  assert.strictEqual(game.run('scene.undoSystem.undo()'), false);
+});
+
+test('Start-Hilfe: fünf Schritte auf einer neuen Farm; alte Farmen bekommen sie nicht', () => {
+  const game = loadGame();
+  createScene(game);
+  game.run(`resetGameState(); scene.grid = createStartGrid(8, 12); scene.goalSystem.init();`);
+  const step = () => get(game, 'scene.tutorialSystem.current()');
+  assert.deepStrictEqual([step().id, step().number, step().total], ['huhn', 1, 5]);
+  assert.strictEqual(game.run('scene.tutorialSystem.update()'), false, 'noch nichts geschafft');
+
+  game.run(`scene.animalSystem.buyAnimal('huhn', 'm'); scene.tutorialSystem.update();`);
+  assert.strictEqual(step().id, 'huhn', 'ein Hahn reicht nicht: es soll eine Henne sein');
+  game.run(`scene.animalSystem.buyAnimal('huhn', 'f');`);
+  assert.strictEqual(game.run('scene.tutorialSystem.update()'), true);
+  assert.strictEqual(step().id, 'ziel');
+
+  assert.strictEqual(game.run(`scene.goalSystem.claim('huhn1')`), 30);
+  game.run('scene.tutorialSystem.update();');
+  assert.strictEqual(step().id, 'runde');
+
+  game.run('scene.routineSystem.morningRound(); scene.tutorialSystem.update();');
+  assert.strictEqual(step().id, 'tag');
+  game.run('scene.daySystem.advanceDay(); scene.tutorialSystem.update();');
+  assert.strictEqual(step().id, 'verkauf');
+  assert.ok(game.run('G.products.ei') > 0, 'die Henne hat Eier gelegt');
+
+  game.run('scene.animalSystem.sellAllProducts(); var m0 = G.money; var xp0 = G.xp; scene.tutorialSystem.update();');
+  assert.strictEqual(step(), null);
+  assert.deepStrictEqual(get(game, 'G.tutorial'), { step: 5, done: true });
+  assert.deepStrictEqual([game.run('G.money - m0'), game.run('G.xp - xp0')], [100, 0], 'Geschenk: 100 €, keine XP');
+  assert.ok(get(game, 'scene.toasts').some(t => t.startsWith('🎓')));
+  assert.strictEqual(game.run('scene.tutorialSystem.update()'), false);
+  assert.strictEqual(game.run('G.money - m0'), 100, 'das Geschenk gibt es nur einmal');
+
+  // Überspringen
+  game.run(`resetGameState(); scene.grid = createStartGrid(8, 12);`);
+  assert.strictEqual(game.run('scene.tutorialSystem.active()'), true);
+  assert.strictEqual(game.run('scene.tutorialSystem.skip()'), true);
+  assert.strictEqual(game.run('scene.tutorialSystem.current()'), null);
+
+  // Farmen von früher; die Hilfe übersteht Speichern und Laden
+  const old = gameWithOldStorage();
+  for (const id of ['autosave', 'slot_1', 'slot_2', 'slot_3']) {
+    assert.deepStrictEqual(get(old, `SaveManager.migrate(SaveManager.load('${id}')).state.tutorial`), { step: 5, done: true });
+  }
+  assert.deepStrictEqual(get(old, `SaveManager.migrate({ state: { tutorial: { step: 2, done: false } }, grid: [] }).state.tutorial`), { step: 2, done: false });
+});
+
+test('Einfacher Modus: Tiere werden nicht hungrig, nichts kostet überraschend', () => {
+  const game = freshFarm();
+  game.run(`build('huehnerstall'); build('hundehuette'); var hens = [addAnimal('huhn', 'f'), addAnimal('huhn', 'f'), addAnimal('huhn', 'f')]; for (const h of hens) h.hunger = 60; G.weather = 'sonnig';`);
+  game.run('G.easy = true; scene.animalSystem.processDailyUpdate();');
+  assert.strictEqual(game.run('hens[0].hunger'), 60);
+  game.run('G.easy = false; scene.animalSystem.processDailyUpdate();');
+  assert.strictEqual(game.run('hens[0].hunger'), 45);
+
+  // Fuchs, Ausreißer und Zaun wären möglich — im einfachen Modus kommen sie nicht
+  game.run(`G.day = 20; G.weather = 'schlecht'; G.money = 1000; G.products.ei = 5;`);
+  const harsh = ['fuchs', 'ausreisser', 'zaun'];
+  let possible = get(game, 'scene.eventSystem.possible()');
+  for (const id of harsh) assert.ok(possible.includes(id), `${id} ist im normalen Modus möglich`);
+  game.run('G.easy = true;');
+  possible = get(game, 'scene.eventSystem.possible()');
+  for (const id of harsh) assert.ok(!possible.includes(id), `${id} kommt im einfachen Modus nicht`);
+  assert.ok(possible.includes('nachbarin') && possible.includes('fund'));
+
+  game.run(`G._activeSlot = 'slot_1'; SaveManager.autoSave(scene.grid); var back = SaveManager.migrate(SaveManager.load('auto_slot_1'));`);
+  assert.strictEqual(game.run('back.state.easy'), true);
+  assert.strictEqual(get(game, `SaveManager.migrate({ state: {}, grid: [] }).state.easy`), false);
+});
+
+test('Rechnen: Aufgaben stimmen, richtig gelöst gibt es heute 10 % mehr', () => {
+  const game = freshFarm();
+  // Jede Aufgabe: vier verschiedene Antworten, keine negativ, die richtige dabei und wirklich richtig
+  for (const level of ['leicht', 'mittel', 'schwer']) {
+    for (let i = 0; i < 300; i++) {
+      const q = get(game, `scene.learnSystem.makeQuestion('${level}')`);
+      assert.strictEqual(new Set(q.choices).size, 4, `${level}: ${q.text}`);
+      assert.ok(q.choices.every(c => c >= 0) && q.choices.includes(q.answer), `${level}: ${q.text}`);
+      const [a, op, b] = q.text.split(' ');
+      const expected = { '+': +a + +b, '−': a - b, '×': a * b, ':': a / b }[op];
+      assert.strictEqual(q.answer, expected, `${level}: ${q.text}`);
+      if (level === 'leicht') assert.ok(q.answer <= 20 && +a <= 20, `leicht bleibt bis 20: ${q.text}`);
+    }
+  }
+
+  game.run(`G.day = 5; var q = scene.learnSystem.makeQuestion(); var wrong = q.choices.find(c => c !== q.answer);`);
+  assert.strictEqual(game.run('scene.learnSystem.canAsk()'), true);
+  assert.strictEqual(game.run('scene.learnSystem.answer(q, wrong)'), false);
+  assert.deepStrictEqual([game.run('scene.learnSystem.triesLeft()'), game.run('scene.learnSystem.priceMult()')], [2, 1]);
+  assert.strictEqual(game.run(`scene.animalSystem.productPrice('ei')`), 6);
+
+  assert.strictEqual(game.run('scene.learnSystem.answer(q, q.answer)'), true);
+  assert.strictEqual(game.run('scene.learnSystem.bonusActive()'), true);
+  assert.strictEqual(game.run(`scene.animalSystem.productPrice('ei')`), 7, '6 € × 1,1 gerundet');
+  assert.strictEqual(game.run(`scene.animalSystem.productPrice('milch')`), 17, '15 € × 1,1 gerundet');
+  assert.strictEqual(game.run('scene.learnSystem.canAsk()'), false, 'heute schon gelöst');
+  assert.strictEqual(game.run('G.stats.mathSolved'), 1);
+  game.run(`build('huehnerstall'); addAnimal('huhn', 'f'); scene.eventSystem.trigger('markt');`);
+  assert.strictEqual(game.run(`scene.animalSystem.productPrice('ei')`), 10, 'Markttag und Rechen-Bonus zusammen: 6 × 1,5 × 1,1');
+
+  // Nächster Tag: Bonus weg, wieder drei Versuche; nach drei Fehlern ist Schluss
+  game.run('G.day++;');
+  assert.deepStrictEqual([game.run('scene.learnSystem.bonusActive()'), game.run('scene.learnSystem.triesLeft()')], [false, 3]);
+  game.run(`for (let i = 0; i < 3; i++) { const x = scene.learnSystem.makeQuestion(); scene.learnSystem.answer(x, x.answer + 1000); }`);
+  assert.deepStrictEqual([game.run('scene.learnSystem.canAsk()'), game.run('scene.learnSystem.triesLeft()')], [false, 0]);
+  game.run(`var again = scene.learnSystem.makeQuestion();`);
+  assert.strictEqual(game.run('scene.learnSystem.answer(again, again.answer)'), false, 'kein vierter Versuch');
+
+  // Abschalten und Stufen
+  assert.deepStrictEqual([1, 2, 3, 4].map(() => game.run('scene.learnSystem.cycleMath()')), ['mittel', 'schwer', 'off', 'leicht']);
+  game.run(`G.learn.math = 'off'; G.day++;`);
+  assert.deepStrictEqual([game.run('scene.learnSystem.mathOn()'), game.run('scene.learnSystem.canAsk()'), game.run('scene.learnSystem.priceMult()')], [false, false, 1]);
+});
+
+test('Englisch und Steckbriefe: für jede Tierart und jede Ware vorhanden', () => {
+  const game = freshFarm();
+  assert.strictEqual(game.run(`withEnglish('Kuh', 'kuh')`), 'Kuh');
+  game.run('G.learn.english = true;');
+  assert.strictEqual(game.run(`withEnglish('Kuh', 'kuh')`), 'Kuh (cow)');
+  assert.strictEqual(game.run(`withEnglish('Stall', 'gibtesnicht')`), 'Stall');
+  for (const type of get(game, 'Object.keys(ANIMAL_CONFIG)')) {
+    assert.strictEqual(get(game, `ANIMAL_FACTS['${type}']`).length, 3, `Steckbrief ${type}`);
+    assert.ok(game.run(`ENGLISH_WORDS['${type}']`), `englisches Wort für ${type}`);
+  }
+  for (const key of get(game, 'Object.keys(PRODUCT_CONFIG).concat(Object.keys(FOOD_CONFIG))')) {
+    assert.ok(game.run(`ENGLISH_WORDS['${key}']`), `englisches Wort für ${key}`);
+  }
+  game.run(`G._activeSlot = 'slot_1'; G.learn.math = 'schwer'; SaveManager.autoSave(scene.grid); var back = SaveManager.migrate(SaveManager.load('auto_slot_1'));`);
+  assert.deepStrictEqual(get(game, '[back.state.learn.math, back.state.learn.english]'), ['schwer', true]);
+  assert.strictEqual(get(game, `SaveManager.migrate({ state: { learn: { math: 'unmöglich' } }, grid: [] }).state.learn.math`), 'leicht');
+});
+
+test('Statistik: Geldverlauf der letzten 60 Tage und Rekorde', () => {
+  const game = gameWithOldStorage();
+  loadIntoScene(game, 'autosave', null);
+  assert.deepStrictEqual(get(game, '[G.history, G.records]'), [[], { bestIncome: 0, bestIncomeDay: 0, maxAnimals: 0, maxMoney: 0 }]);
+  playDays(game, 70);
+  const history = get(game, 'G.history');
+  const records = get(game, 'G.records');
+  assert.strictEqual(history.length, 60);
+  assert.strictEqual(history[59].day, game.run('G.day'));
+  assert.strictEqual(history[59].money, Math.round(game.run('G.money')));
+  assert.ok(history.every((h, i) => i === 0 || h.day === history[i - 1].day + 1), 'ein Eintrag je Tag');
+  assert.ok(records.bestIncome >= Math.max(...history.map(h => h.income)));
+  assert.ok(records.bestIncomeDay > 102 && records.maxAnimals > 0 && records.maxMoney >= history[59].money);
+
+  game.run(`G._activeSlot = 'slot_1'; SaveManager.autoSave(scene.grid); var back = SaveManager.migrate(SaveManager.load('auto_slot_1'));`);
+  assert.deepStrictEqual(get(game, 'back.state.history'), history);
+  assert.deepStrictEqual(get(game, 'back.state.records'), records);
+});
+
+test('Tier umsetzen: nur in einen passenden Stall mit freiem Platz', () => {
+  const game = freshFarm();
+  game.run(`var s1 = build('huehnerstall'), s2 = build('huehnerstall'), barn = build('scheune'); var hen = addAnimal('huhn', 'f');`);
+  assert.strictEqual(game.run('hen.buildingId === s1.id'), true);
+  assert.deepStrictEqual(get(game, 'scene.animalSystem.moveTargets(hen).map(b => b.id)'), [game.run('s2.id')]);
+  assert.strictEqual(game.run('scene.animalSystem.moveAnimal(hen, barn)'), false, 'ein Huhn zieht nicht in die Scheune');
+  assert.strictEqual(game.run('scene.animalSystem.moveAnimal(hen, s1)'), false, 'nicht in den eigenen Stall');
+  assert.strictEqual(game.run('scene.animalSystem.moveAnimal(hen, s2)'), true);
+  assert.deepStrictEqual(get(game, '[hen.buildingId === s2.id, s1.animals.length, s2.animals.length]'), [true, 0, 1]);
+
+  // Voller Stall ist kein Ziel
+  game.run(`while (s1.animals.length < BUILDING_CONFIG.huehnerstall.cap) { const h = scene.animalSystem.createAnimal('huhn', 'f'); G.animals.push(h); scene.animalSystem.assignToBuilding(h, s1); }`);
+  assert.deepStrictEqual(get(game, 'scene.animalSystem.moveTargets(hen)'), []);
+  assert.strictEqual(game.run('scene.animalSystem.moveAnimal(hen, s1)'), false);
+  assertConsistent(game, 'nach dem Umzug');
+});
+
 /* ─────────── Spieltest: ein Bot spielt wie ein Kind ─────────── */
 
 // Ein Tag: Morgen-Runde, Aufträge, Ziele, Turnier, ab und zu kaufen, bauen, verkaufen
@@ -1386,7 +1587,19 @@ function botDay(game) {
       for (const key of Object.keys(SERVICE_CONFIG)) scene.economySystem.startServiceUpgrade(key);
       scene.economySystem.startFarmhouseUpgrade();
     }
+    if (G.day % 4 === 0 && scene.learnSystem.canAsk()) {
+      const q = scene.learnSystem.makeQuestion();
+      scene.learnSystem.answer(q, G.day % 8 === 0 ? q.answer : q.choices[0]);
+    }
     if (G.day % 9 === 0) scene.animalSystem.sellBabies();
+    if (G.day % 17 === 0) {
+      const before = JSON.stringify([G.money, G.animals.map(a => a.id)]);
+      scene.undoSystem.remember('alte Tiere verkauft');
+      scene.animalSystem.sellOld();
+      scene.animalSystem.sellAllProducts();
+      scene.undoSystem.undo();
+      if (JSON.stringify([G.money, G.animals.map(a => a.id)]) !== before) throw new Error('Rückgängig stellt den Stand nicht wieder her');
+    }
     if (G.day % 11 === 0) scene.animalSystem.sellAllProducts();
     scene.daySystem.advanceDay();
     SaveManager.autoSave(scene.grid, { snapshot: true });

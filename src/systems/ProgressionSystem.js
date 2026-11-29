@@ -69,6 +69,7 @@ class ProgressionSystem {
       const info = LEVELS.find(l => l.level === byXp);
       this.scene.showToast(`🎉 LEVEL UP! ${info.title}`);
       if (typeof spawnConfetti === 'function') spawnConfetti(this.scene);
+      if (typeof showLevelBanner === 'function') showLevelBanner(this.scene, byXp, info.title);
     }
   }
 
