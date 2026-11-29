@@ -58,6 +58,23 @@ class GridRenderer {
     };
   }
 
+  // Ausschnitt eines Gebiets ('farm' oder 'alm') in derselben Form wie worldSize
+  regionRect(region) {
+    const hasAlm = this.cols > FARM_COLS;
+    const first = region === 'alm' && hasAlm ? FARM_COLS : 0;
+    const count = !hasAlm ? this.cols : region === 'alm' ? this.cols - FARM_COLS : FARM_COLS;
+    return {
+      width: GRID_OFFSET * 2 + count * this.tw,
+      height: GRID_OFFSET * 2 + this.rows * this.th,
+      centerX: GRID_OFFSET + (first + count / 2) * this.tw,
+      centerY: GRID_OFFSET + (this.rows * this.th) / 2,
+    };
+  }
+
+  isAlm(col) {
+    return col >= FARM_COLS;
+  }
+
   cellAt(row, col) {
     if (row < 0 || row >= this.rows || col < 0 || col >= this.cols) return null;
     return this.grid[row][col];
@@ -93,6 +110,17 @@ class GridRenderer {
 
     this.fence = scene.add.graphics().setDepth(4);
     this.fenceDirty = true;
+
+    // Die Alm: Bergkette darüber, Felsgrat an der Grenze, ein Wegweiser
+    if (this.cols > FARM_COLS) {
+      const x0 = GRID_OFFSET + FARM_COLS * this.tw;
+      const top = GRID_OFFSET, bottom = GRID_OFFSET + this.rows * this.th;
+      const frame = scene.add.graphics().setDepth(4.2);
+      paintAlmFrame(frame, x0, top, bottom, (this.cols - FARM_COLS) * this.tw);
+      scene.add.text(x0, top + this.rows * this.th / 2, '🏔️ Zur Alm ▶', {
+        font: 'bold 15px Arial', color: '#ffffff', backgroundColor: '#5d4037', padding: { x: 8, y: 4 },
+      }).setOrigin(0.5).setDepth(10);
+    }
 
     this.applyAllTileStyles();
     this.renderAll();
@@ -210,9 +238,12 @@ class GridRenderer {
   // der Text nicht, muss das Feld nicht neu gezeichnet werden.
   tileSignature(row, col) {
     const cell = this.grid[row][col];
-    if (cell.type === 'locked') return 'L';
+    if (cell.type === 'locked') return this.isAlm(col) ? `LA${this.scene.almSystem.unlocked() ? 1 : 0}` : 'L';
     const land = cell.landType || 'gras';
-    if (cell.type === 'empty') return `E:${land}${WATER_LANDS[land] ? ':' + this.waterMask(row, col) : ''}`;
+    if (cell.type === 'empty') {
+      const fish = land === 'bergsee' ? (this.scene.almSystem.canFish(cell) ? ':fish' : ':done') : '';
+      return `E:${land}${WATER_LANDS[land] ? ':' + this.waterMask(row, col) : ''}${fish}`;
+    }
     const b = cell.building;
     if (!b) return `${cell.type}:${G.farmhouse?.level || 1}`;
     const config = BUILDING_CONFIG[b.key];
@@ -220,12 +251,19 @@ class GridRenderer {
     if (b.key === 'farmhouse') parts.push('fh' + (G.farmhouse?.level || 1));
     if (config && config.cap > 0) parts.push('n' + this.countInBuilding(b, config));
     if (config && config.isProject) parts.push('p' + this.projectLevel(config));
+    if (config && config.isService) parts.push('s' + this.serviceLevel(config));
     if (config && config.isBed) {
       const beds = this.scene.bedSystem;
       parts.push('bed' + beds.visualLevel(b) + ':' + beds.daysLeft(b) + (beds.needsWater(b) ? ':dry' : ''));
     }
     if (b.paused) parts.push('paused');
     return parts.join('|');
+  }
+
+  // Ausbaustufe eines Ladens (Hofladen, Café, Bauernladen), mindestens 1
+  serviceLevel(config) {
+    const svc = SERVICE_CONFIG[config.service];
+    return Math.max(1, (svc && G[svc.stateKey] && G[svc.stateKey].level) || 1);
   }
 
   // Ausbaustufe eines Bauprojekts (mindestens 1, sobald es steht)
@@ -291,13 +329,16 @@ class GridRenderer {
     const { cx, cy } = this.tileRect(row, col);
     const scene = this.scene;
     const variant = (row * 5 + col * 3) % 4;
-    cell.sprites.wild = scene.add.image(cx, cy, wildTexture(scene, variant))
+    const alm = this.isAlm(col);
+    cell.sprites.wild = scene.add.image(cx, cy, alm ? almWildTexture(scene, variant) : wildTexture(scene, variant))
       .setDisplaySize(this.tw, this.th).setDepth(1).setFlipX((row + col) % 2 === 0);
     cell.sprites.plusBg = scene.add.circle(cx, cy - 6, 13, 0xffffff, 0.7).setDepth(2);
     cell.sprites.plus = scene.add.text(cx, cy - 7, '+', {
       font: 'bold 22px Arial', color: '#2e7d32'
     }).setOrigin(0.5).setDepth(2);
-    cell.sprites.buyHint = scene.add.text(cx, cy + 20, `ab ${this.minLandPrice}€`, {
+    const hint = !alm ? `ab ${this.minLandPrice}€`
+      : scene.almSystem.unlocked() ? `ab ${scene.almSystem.cheapestLand()}€` : `ab Level ${ALM_MIN_LEVEL}`;
+    cell.sprites.buyHint = scene.add.text(cx, cy + 20, hint, {
       font: 'bold 11px Arial', color: '#ffffff',
       backgroundColor: '#00000055', padding: { x: 4, y: 1 }
     }).setOrigin(0.5).setDepth(2);
@@ -333,9 +374,17 @@ class GridRenderer {
       });
     }
 
+    // Bergsee: Die Angel wippt, solange heute noch nicht geangelt wurde
+    if (landType === 'bergsee' && scene.almSystem.canFish(cell)) {
+      cell.sprites.fishHint = scene.add.text(cx + 34, cy - 40, '🎣', { font: '24px Arial' }).setOrigin(0.5).setDepth(10);
+      scene.tweens.add({ targets: cell.sprites.fishHint, angle: 14, duration: 700, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
+    }
+
     // Was das Feld pro Tag bringt
     let badge = '';
     if (landCfg.income > 0) badge = `+${landCfg.income}€`;
+    else if (landCfg.yields) badge = Object.entries(landCfg.yields).map(([k, v]) => `+${v} ${PRODUCT_CONFIG[k]?.emoji || k}`).join(' ');
+    else if (landCfg.beauty) badge = `Schönheit +${landCfg.beauty}`;
     else if (landCfg.produces) badge = Object.entries(landCfg.produces).map(([k, v]) => `+${v} ${FOOD_CONFIG[k]?.emoji || k}`).join(' ');
     if (badge) {
       cell.sprites.landBadge = scene.add.text(cx, y + this.th - 12, badge, {
@@ -378,7 +427,9 @@ class GridRenderer {
 
     this.renderGroundUnderBuilding(cell, row, col);
     const beds = this.scene.bedSystem;
-    const level = config.isProject ? this.projectLevel(config) : config.isBed ? beds.visualLevel(bldg) : 0;
+    const level = config.isProject ? this.projectLevel(config)
+      : config.isBed ? beds.visualLevel(bldg)
+        : config.isService ? this.serviceLevel(config) : 0;
     cell.sprites.building = buildingImage(scene, bldg.key, cx, cy - 10, this.tw, this.th, level);
     const projectName = config.isProject ? PROJECT_CONFIG[config.project].levels[level]?.name : null;
     if (config.isBed) {
@@ -391,7 +442,9 @@ class GridRenderer {
         scene.tweens.add({ targets: cell.sprites.bedHint, y: y + 3, duration: 500, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
       }
     } else if (!config.isDecor) {
-      this.addLabel(cell, cx, y, projectName || config.name, 14);
+      // Läden heißen wie ihre Ausbaustufe (Marktstand, Hofladen, Bio-Hofladen)
+      const serviceName = config.isService ? SERVICE_CONFIG[config.service].levels[level]?.name : null;
+      this.addLabel(cell, cx, y, projectName || serviceName || config.name, 14);
     }
 
     // Windmühle: Flügel drehen sich (größere Mühle = schneller)
@@ -542,6 +595,14 @@ function describeLand(landType, sep = ': ') {
   if (!cfg || !landType || landType === 'gras') return '';
   const parts = [];
   if (cfg.income > 0) parts.push(`+${cfg.income}€ pro Tag`);
+  if (cfg.yields) {
+    for (const [product, amount] of Object.entries(cfg.yields)) {
+      parts.push(`+${amount} ${PRODUCT_CONFIG[product]?.emoji || ''} ${PRODUCT_CONFIG[product]?.name || product} pro Tag`);
+    }
+  }
+  if (cfg.beauty) parts.push(`Schönheit +${cfg.beauty}`);
+  if (landType === 'bergsee') parts.push('einmal am Tag angeln');
+  if (landType === 'almwiese') parts.push('Tiere geben hier 25 % mehr');
   if (cfg.produces) {
     for (const [food, amount] of Object.entries(cfg.produces)) {
       const fc = FOOD_CONFIG[food];

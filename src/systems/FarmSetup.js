@@ -5,7 +5,7 @@
    ══════════════════════════════════════ */
 
 const GRID_ROWS = 8;
-const GRID_COLS = 12;
+const GRID_COLS = FARM_COLS + ALM_COLS;   // links die Farm, rechts die Alm (src/config/alm.js)
 
 function resetGameState() {
   G.money = 1000;

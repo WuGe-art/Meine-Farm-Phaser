@@ -97,7 +97,7 @@ test('Alter Stand (v4) wird auf das aktuelle Format gebracht, ohne dass etwas ve
   const before = FIXTURE[P + 'autosave'];
   const after = get(game, `SaveManager.migrate(SaveManager.load('autosave'))`);
   assert.strictEqual(before.version, 4);
-  assert.strictEqual(after.version, 10);
+  assert.strictEqual(after.version, 11);
   assert.strictEqual(after.farmName, 'Gretas und Cleos Farm');
   assert.strictEqual(after.state.day, 102);
   assert.strictEqual(after.state.money, 76271);
@@ -182,7 +182,7 @@ test('Alle drei alten Farmen: laden, 30 Tage spielen, speichern, wieder laden', 
     // Speichern und wieder laden ergibt denselben Zustand
     game.run(`G._activeSlot = 'slot_3'; SaveManager.autoSave(scene.grid);`);
     const saved = get(game, `SaveManager.load('auto_slot_3')`);
-    assert.strictEqual(saved.version, 10);
+    assert.strictEqual(saved.version, 11);
     const again = get(game, `SaveManager.migrate(SaveManager.load('auto_slot_3'))`);
     assert.deepStrictEqual(again.state, saved.state, `${storageId}: eigener Stand übersteht das Laden unverändert`);
     assert.deepStrictEqual(again.grid.flat().map(c => c.building), saved.grid.flat().map(c => c.building));
@@ -507,14 +507,15 @@ test('Start-Raster: 15 freie Felder um das Farmhaus, Rest gesperrt', () => {
   const game = loadGame();
   const grid = get(game, 'createStartGrid().map(row => row.map(c => ({ type: c.type, key: c.building && c.building.key, land: c.landType })))');
   assert.strictEqual(grid.length, 8);
-  assert.strictEqual(grid[0].length, 12);
+  assert.strictEqual(grid[0].length, 18, '12 Spalten Farm, 6 Spalten Alm');
+  assert.ok(grid.every(row => row.slice(12).every(c => c.type === 'locked')), 'die Alm ist am Anfang ganz gesperrt');
   const cells = grid.flat();
   assert.strictEqual(cells.filter(c => c.type !== 'locked').length, 15);
   assert.deepStrictEqual(cells.filter(c => c.key).map(c => c.key).sort(), ['farmhouse', 'huehnerstall', 'hundehuette']);
   assert.ok(cells.filter(c => c.type === 'locked').every(c => c.land === null));
   // Kleineres Raster aus einem alten Stand wird aufgefüllt
   const padded = get(game, `padGrid([[{ type: 'empty', building: null, landType: 'gras' }]]).map(r => r.length)`);
-  assert.deepStrictEqual(padded, Array(8).fill(12));
+  assert.deepStrictEqual(padded, Array(8).fill(18));
   game.run('G.money = 5; G.day = 99; resetGameState();');
   assert.deepStrictEqual(get(game, '({ money: G.money, day: G.day, level: G.level, animals: G.animals.length })'), { money: 1000, day: 1, level: 1, animals: 0 });
 });
@@ -886,7 +887,7 @@ test('Neue Felder überstehen Speichern und Laden; alte Tiere bekommen eine Farb
     var back = SaveManager.migrate(SaveManager.load('auto_slot_1'));
   `);
   const back = get(game, 'back');
-  assert.strictEqual(back.version, 10);
+  assert.strictEqual(back.version, 11);
   assert.strictEqual(back.state.projects.windmuehle.level, 2);
   assert.deepStrictEqual(back.state.trophies.kreis, [2, 1, 0]);
   assert.strictEqual(back.state.stats.processed, 17);
@@ -947,7 +948,7 @@ test('Sammelalbum: neue Farben werden eingetragen; alte Farm kennt ihre Tiere; A
   assert.deepStrictEqual(get(game, 'scene.albumSystem.totals()'), { have: 2, total: 56, species: 1, speciesTotal: 13 });
   assert.strictEqual(game.run('scene.albumSystem.bestRarity()'), 4);
   const badges = get(game, 'scene.albumSystem.badges()');
-  assert.strictEqual(badges.length, 20);
+  assert.strictEqual(badges.length, 22);
   assert.strictEqual(badges.find(b => b.id === 'farbe4').done, true);
   assert.deepStrictEqual([badges.find(b => b.id === 'album50').current, badges.find(b => b.id === 'album50').target, badges.find(b => b.id === 'album50').done], [2, 28, false]);
   assert.strictEqual(badges.find(b => b.id === 'level20').done, true);
@@ -1871,6 +1872,92 @@ test('Zeit von selbst und Rechen-Stufe: werden mit der Farm gespeichert', () => 
   const state = get(old, `SaveManager.migrate(SaveManager.load('autosave')).state`);
   assert.deepStrictEqual([state.autoDay, state.cafeMenu, state.shelf, state.helpers, state.prep],
     [0, 'drinks', {}, { stall: false, sales: false, care: false }, { hay: 0, shelter: 0 }], 'alte Farmen: alles wie bisher');
+});
+
+/* ─────────── Die Alm: zweites Gebiet ─────────── */
+
+// Farm im vollen Raster (Farm + Alm): Startgebiet frei, sonst gesperrt
+function farmWithAlm() {
+  const game = loadGame();
+  createScene(game, 8, 18);
+  game.run(`resetGameState(); G.tutorial = defaultTutorial(true); scene.grid = createStartGrid(8, 18); G.money = 100000; G.level = 20; G.weather = 'sonnig';`);
+  return game;
+}
+
+test('Die Alm: eigene Felder, ab Level 10; alte Farmen bekommen sie dazu', () => {
+  const game = farmWithAlm();
+  assert.strictEqual(game.run('scene.almSystem.exists()'), true);
+  assert.deepStrictEqual(get(game, '[scene.almSystem.regionOf(11), scene.almSystem.regionOf(12), scene.almSystem.cheapestLand()]'), ['farm', 'alm', 800]);
+
+  // Felder der Alm nur auf der Alm, Felder der Farm nur auf der Farm
+  assert.strictEqual(game.run(`scene.economySystem.buyLand(0, 13, 'feld')`), false);
+  assert.strictEqual(game.run(`scene.economySystem.buyLand(0, 0, 'almwiese')`), false);
+  assert.strictEqual(game.run('G.money'), 100000, 'nichts abgebucht');
+  game.run('G.level = 9;');
+  assert.strictEqual(game.run(`scene.economySystem.buyLand(0, 13, 'almwiese')`), false, 'die Alm öffnet ab Level 10');
+  assert.strictEqual(game.run('scene.almSystem.unlocked()'), false);
+  game.run('G.level = 20;');
+  assert.strictEqual(game.run(`scene.economySystem.buyLand(0, 13, 'almwiese')`), true);
+  assert.deepStrictEqual(get(game, '[G.money, scene.grid[0][13].type, scene.grid[0][13].landType, scene.almSystem.ownedCount()]'), [99200, 'empty', 'almwiese', 1]);
+
+  // Tiere im Stall auf der Alm geben 25 % mehr: 2 Milch × 1,25 = 2,5 → mit festem Zufall 3
+  game.run(`
+    scene.buildingSystem.buildMode = { key: 'scheune' }; scene.buildingSystem.placeBuilding(0, 13);
+    var almBarn = scene.grid[0][13].building;
+    scene.economySystem.buyLand(1, 3, 'gras'); scene.buildingSystem.buildMode = { key: 'scheune' }; scene.buildingSystem.placeBuilding(1, 3);
+    var farmBarn = scene.grid[1][3].building;
+    var up = scene.animalSystem.createAnimal('kuh', 'f'), down = scene.animalSystem.createAnimal('kuh', 'f');
+    G.animals.push(up, down); scene.animalSystem.assignToBuilding(up, almBarn); scene.animalSystem.assignToBuilding(down, farmBarn);
+  `);
+  assert.deepStrictEqual(get(game, '[...scene.almSystem.almBuildingIds()]'), [game.run('almBarn.id')]);
+  withRandom(game, 0, 'G.products.milch = 0; scene.animalSystem.processDailyUpdate();');
+  assert.strictEqual(game.run('G.products.milch'), 2 + 3);
+
+  // Kräuterwiese gibt Ware, Almhütte Geld, Gipfelkreuz Schönheit
+  game.run(`scene.economySystem.buyLand(1, 13, 'kraeuter'); scene.economySystem.buyLand(2, 13, 'almhuette'); scene.economySystem.buyLand(3, 13, 'gipfel'); G.products.kraeuter = 0;`);
+  const land = get(game, 'scene.economySystem.processLandIncome()');
+  assert.deepStrictEqual([land.income, land.products], [150, { kraeuter: 4 }]);
+  assert.strictEqual(game.run('G.products.kraeuter'), 4);
+  assert.deepStrictEqual(get(game, '[scene.almSystem.landBeauty(), scene.jobSystem.beauty(), scene.jobSystem.visitorMult()]'), [10, 10, 1.1]);
+  assert.strictEqual(game.run(`scene.orderSystem.possibleProducts().includes('kraeuter')`), true);
+  assert.strictEqual(game.run(`scene.orderSystem.possibleProducts().includes('fisch')`), false, 'Fisch wird nie bestellt');
+  assert.strictEqual(get(game, 'scene.albumSystem.badges()').find(b => b.id === 'alm').current, 4);
+
+  // Im Tagesbericht steht, was die Alm gegeben hat
+  game.run(`G.weatherForecast = Array(4).fill('sonnig'); var report = scene.daySystem.advanceDay();`);
+  assert.deepStrictEqual(get(game, 'report.gathered'), { kraeuter: 4 });
+
+  // Alte Farm (12 Spalten breit): die Alm kommt gesperrt dazu, alles andere bleibt
+  const old = gameWithOldStorage();
+  const before = get(old, `SaveManager.migrate(SaveManager.load('autosave')).grid`);
+  const padded = get(old, `padGrid(SaveManager.deserializeGrid(SaveManager.migrate(SaveManager.load('autosave')).grid)).map(row => row.map(c => ({ type: c.type, key: c.building && c.building.key })))`);
+  assert.deepStrictEqual(padded.map(r => r.length), Array(8).fill(18));
+  assert.ok(padded.every(row => row.slice(12).every(c => c.type === 'locked')));
+  assert.deepStrictEqual(padded.map(row => row.slice(0, 12).map(c => c.key)), before.map(row => row.map(c => c.building && c.building.key)));
+});
+
+test('Bergsee: einmal am Tag angeln', () => {
+  const game = farmWithAlm();
+  game.run(`scene.economySystem.buyLand(4, 14, 'bergsee'); var lake = scene.grid[4][14]; G.day = 5;`);
+  assert.strictEqual(game.run('scene.almSystem.canFish(lake)'), true);
+  assert.deepStrictEqual(get(game, 'scene.almSystem.lakesToFish()'), [{ row: 4, col: 14 }]);
+  assert.strictEqual(game.run('scene.almSystem.fish(0, 0)'), null, 'kein See');
+
+  withRandom(game, 0.99, 'var c1 = scene.almSystem.fish(4, 14);');
+  assert.deepStrictEqual(get(game, '[c1, G.products.fisch, G.stats.fish, lake.fished]'), [{ amount: 3, big: false }, 3, 3, 5]);
+  assert.strictEqual(game.run('scene.almSystem.fish(4, 14)'), null, 'heute schon geangelt');
+  assert.strictEqual(game.run('scene.almSystem.canFish(lake)'), false);
+
+  game.run('G.day = 6;');
+  withRandom(game, 0, 'var c2 = scene.almSystem.fish(4, 14);');
+  assert.deepStrictEqual(get(game, '[c2, G.products.fisch]'), [{ amount: 4, big: true }, 7], 'dicker Fang: 1 + 3');
+
+  // Übersteht Speichern und Laden; ein bebauter See ist kein Angelplatz mehr
+  game.run(`G._activeSlot = 'slot_1'; SaveManager.autoSave(scene.grid); var back = SaveManager.migrate(SaveManager.load('auto_slot_1'));`);
+  assert.deepStrictEqual(get(game, '[back.grid[4][14].landType, back.grid[4][14].fished, back.state.stats.fish]'), ['bergsee', 6, 7]);
+  assert.strictEqual(get(game, 'SaveManager.deserializeGrid(back.grid)[4][14].fished'), 6);
+  game.run(`G.day = 7; scene.buildingSystem.buildMode = { key: 'beet' }; scene.buildingSystem.placeBuilding(4, 14);`);
+  assert.strictEqual(game.run('scene.almSystem.canFish(scene.grid[4][14])'), false);
 });
 
 /* ─────────── Spieltest: ein Bot spielt wie ein Kind ─────────── */

@@ -120,12 +120,15 @@ function openBuildMenu(farm, row, col, group = 'stalls') {
 /* ─── Land kaufen (ein gesperrtes Feld freischalten) ─── */
 
 function openLandMenu(farm, row, col) {
+  // Auf der Alm gibt es andere Felder als auf der Farm
+  const region = farm.almSystem.regionOf(col);
   const entries = Object.entries(LAND_CONFIG)
+    .filter(([, land]) => (land.region || 'farm') === region)
     .sort((a, b) => a[1].minLevel - b[1].minLevel || a[1].price - b[1].price);
   const width = 400;
 
   return openListPanel(farm, {
-    name: 'land', title: '🗺️ Land erweitern & gestalten', width, rowHeight: 44, count: entries.length,
+    name: 'land', title: region === 'alm' ? '🏔️ Land auf der Alm' : '🗺️ Land erweitern & gestalten', width, rowHeight: 44, count: entries.length,
     renderRow: (i, y, panel) => {
       const [key, land] = entries[i];
       const blocker = farm.economySystem.getLandBlocker(key);

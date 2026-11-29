@@ -281,10 +281,11 @@ class EconomySystem {
     return totalIncome;
   }
 
-  // Rückgabe: { income, food: { getreide: 20, … } }
+  // Rückgabe: { income, food: { getreide: 20, … }, products: { kraeuter: 8, … } }
   processLandIncome() {
     let totalIncome = 0;
     const foodProduced = {};
+    const gathered = {};
     const grid = this.scene.grid;
     // Windmühle: mehr Ertrag auf Feldern und Heuwiesen
     const yieldMult = 1 + (this.scene.projectSystem ? this.scene.projectSystem.fieldBonus() : 0);
@@ -304,6 +305,14 @@ class EconomySystem {
 
         const harvest = HARVEST_LANDS.includes(lt) ? (season.harvestMult || 1) : 1;
         if (cfg.income > 0) totalIncome += cfg.income * harvest;
+
+        // Felder, die Ware geben (Kräuterwiese)
+        if (cfg.yields) {
+          for (const [product, amount] of Object.entries(cfg.yields)) {
+            G.products[product] = (G.products[product] || 0) + amount;
+            gathered[product] = (gathered[product] || 0) + amount;
+          }
+        }
 
         if (cfg.produces) {
           for (const [food, base] of Object.entries(cfg.produces)) {
@@ -325,7 +334,7 @@ class EconomySystem {
       const foodStr = Object.entries(foodProduced).map(([k, v]) => `+${v} ${FOOD_CONFIG[k]?.emoji || ''}`).join(' ');
       this.scene.showToast(`🌾 Ernte: ${foodStr}`);
     }
-    return { income: totalIncome, food: foodProduced };
+    return { income: totalIncome, food: foodProduced, products: gathered };
   }
 
   // ─── Farmhaus ausbauen ───
@@ -368,6 +377,12 @@ class EconomySystem {
   buyLand(row, col, landKey) {
     const cell = this.scene.grid[row]?.[col];
     if (!cell || cell.type !== 'locked') return false;
+    // Felder der Alm gibt es nur auf der Alm, Felder der Farm nur auf der Farm
+    const region = this.scene.almSystem ? this.scene.almSystem.regionOf(col) : 'farm';
+    if (LAND_CONFIG[landKey] && (LAND_CONFIG[landKey].region || 'farm') !== region) {
+      this.scene.showToast(`⚠️ ${LAND_CONFIG[landKey].name} gibt es nur ${region === 'alm' ? 'auf der Farm' : 'auf der Alm'}.`);
+      return false;
+    }
     const blocker = this.getLandBlocker(landKey);
     if (blocker) {
       this.scene.showToast(`⚠️ ${LAND_CONFIG[landKey]?.name || 'Land'}: ${blocker.text}`);

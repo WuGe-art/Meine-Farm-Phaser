@@ -353,3 +353,32 @@ function openInboxPanel(farm) {
   });
   return panel;
 }
+
+/* ─── Bergsee: einmal am Tag angeln ─── */
+
+function openLakePanel(farm, row, col) {
+  const cell = farm.grid[row][col];
+  const canFish = farm.almSystem.canFish(cell);
+  return openInfoPanel(farm, {
+    name: 'info', width: 420, title: '🎣 Bergsee', stroke: UI.color.blue,
+    lines: [
+      { text: canFish ? 'Die Fische beißen! Wirf die Angel aus.' : 'Für heute ist hier Ruhe. Morgen beißen sie wieder.', size: 14, bold: true, color: canFish ? UI.css.green : UI.css.soft },
+      { text: `Im Lager: ${G.products.fisch || 0} 🐟 (je ${PRODUCT_CONFIG.fisch.sellPrice}€)`, size: 12, color: UI.css.muted },
+    ],
+    buttons: [
+      ...(canFish ? [{
+        label: '🎣 Angeln', bg: UI.css.blue,
+        onClick: () => {
+          const catchResult = farm.almSystem.fish(row, col);
+          if (catchResult) {
+            farm.showToast(catchResult.big ? `🎣 Ein dicker Fang: ${catchResult.amount} Fische!` : `🎣 ${catchResult.amount} ${catchResult.amount === 1 ? 'Fisch' : 'Fische'} gefangen!`);
+            if (catchResult.big) spawnConfetti(farm);
+          }
+          farm.renderAllTiles();
+          farm.updateHUD();
+        },
+      }] : []),
+      { label: '🏗️ Hier bauen', bg: UI.css.green, onClick: () => openBuildMenu(farm, row, col) },
+    ],
+  });
+}

@@ -32,9 +32,9 @@ class JobSystem {
 
   /* ─── Schönheit des Hofs (Dekoration) ─── */
 
-  // Summe der Schönheits-Punkte aller Dekorationen
+  // Summe der Schönheits-Punkte aller Dekorationen und besonderen Felder
   beauty() {
-    let total = 0;
+    let total = this.scene.almSystem ? this.scene.almSystem.landBeauty() : 0;
     for (const row of this.scene.grid) {
       for (const cell of row) {
         const config = cell.building && BUILDING_CONFIG[cell.building.key];

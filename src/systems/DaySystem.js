@@ -97,6 +97,7 @@ class DaySystem {
       produced: animals.produced,
       processed,
       harvest: land.food,
+      gathered: land.products,
       births: animals.births,
       deaths: animals.deaths,
       finished: animals.finished,

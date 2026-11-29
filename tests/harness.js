@@ -23,6 +23,7 @@ const RULE_FILES = [
   'src/config/life.js',
   'src/config/learn.js',
   'src/config/farmwork.js',
+  'src/config/alm.js',
   'src/utils/SaveManager.js',
   'src/systems/FarmSetup.js',
   'src/systems/AnimalSystem.js',
@@ -48,6 +49,7 @@ const RULE_FILES = [
   'src/systems/CareSystem.js',
   'src/systems/HelperSystem.js',
   'src/systems/MailSystem.js',
+  'src/systems/AlmSystem.js',
   'src/systems/DaySystem.js',
 ];
 
@@ -113,6 +115,7 @@ function createScene(game, rows = 8, cols = 12) {
     scene.careSystem.sickChance = 0;   // Tests schalten Krankheiten gezielt ein
     scene.helperSystem = new HelperSystem(scene);
     scene.mailSystem = new MailSystem(scene);
+    scene.almSystem = new AlmSystem(scene);
     scene;
   `);
 }

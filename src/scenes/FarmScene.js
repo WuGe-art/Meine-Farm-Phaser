@@ -40,6 +40,7 @@ class FarmScene extends Phaser.Scene {
     this._lastPinchDist = null;
     this.longPressTimer = null;
     this.animalMove = null;      // ID des Tiers, das gerade in einen anderen Stall umzieht
+    this.region = 'farm';        // welches Gebiet die Kamera zeigt: 'farm' oder 'alm'
     // Kamera: laufender Zoom, Schwung beim Schieben, letzter Tipp ins Leere
     this._zoomTween = null;
     this._zoomTarget = null;
@@ -79,6 +80,7 @@ class FarmScene extends Phaser.Scene {
     this.careSystem = new CareSystem(this);
     this.helperSystem = new HelperSystem(this);
     this.mailSystem = new MailSystem(this);
+    this.almSystem = new AlmSystem(this);
     this.gridRenderer = new GridRenderer(this);
 
     const isLoaded = !(data && data.newGame) && !!G._savedGrid;
@@ -396,7 +398,7 @@ class FarmScene extends Phaser.Scene {
     this.stopGlide();
     if (this._zoomTween) { this._zoomTween.stop(); this._zoomTween = null; }
     this._zoomTarget = null;
-    const world = this.gridRenderer.worldSize();
+    const world = this.gridRenderer.regionRect(this.region);   // nur das gezeigte Gebiet einpassen
     const s = UI.computeScale(this);
     const top = 90 * s, bottom = 56 * s;                      // Höhe der Leisten in Bildschirm-Pixeln
     const freeH = Math.max(100, this.scale.height - top - bottom);
@@ -405,6 +407,16 @@ class FarmScene extends Phaser.Scene {
     // Mitte der Farm in die Mitte der freien Fläche
     cam.centerOn(world.centerX, world.centerY - (top - bottom) / 2 / cam.zoom);
     this.refreshWorldText();
+  }
+
+  // Zwischen Farm und Alm wechseln
+  showRegion(region) {
+    this.region = region === 'alm' && this.almSystem.exists() ? 'alm' : 'farm';
+    this.fitCamera(1.0);
+    if (this.region === 'alm' && !this.almSystem.unlocked()) {
+      this.showToast(`🏔️ Das ist die Alm. Ab Level ${ALM_MIN_LEVEL} kannst du hier Land kaufen.`);
+    }
+    this.updateHUD();
   }
 
   // ─────────── Eingabe ───────────
@@ -596,6 +608,8 @@ class FarmScene extends Phaser.Scene {
 
     if (cell.type === 'locked') {
       openLandMenu(this, row, col);
+    } else if (cell.type === 'empty' && cell.landType === 'bergsee') {
+      openLakePanel(this, row, col);
     } else if (cell.type === 'empty') {
       openBuildMenu(this, row, col);
     } else if (cell.type === 'farmhouse') {

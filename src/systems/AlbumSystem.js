@@ -42,6 +42,8 @@ const BADGES = [
   { id: 'freund',   emoji: '❤️', name: 'Tierfreund',         hint: '5 Tiere sind zutraulich',             value: () => G.animals.filter(a => (a.bond || 0) >= BOND_TRUSTING).length, target: 5 },
   { id: 'deko',     emoji: '🌷', name: 'Schöner Hof',        hint: 'Erreiche 20 Schönheits-Punkte',       value: a => (a.scene.jobSystem ? a.scene.jobSystem.beauty() : 0), target: 20 },
   { id: 'erlebt',   emoji: '🎪', name: 'Viel erlebt',        hint: 'Erlebe 10 Ereignisse',                value: () => G.stats.events || 0, target: 10 },
+  { id: 'alm',      emoji: '⛰️', name: 'Bergbauer',          hint: 'Kaufe 6 Felder auf der Alm',          value: a => (a.scene.almSystem ? a.scene.almSystem.ownedCount() : 0), target: 6 },
+  { id: 'angler',   emoji: '🎣', name: 'Petri Heil',         hint: 'Angle 20 Fische',                     value: () => G.stats.fish || 0, target: 20 },
   { id: 'level20',  emoji: '⭐', name: 'Ganz oben',          hint: 'Erreiche Level 20',                   value: () => G.level, target: 20 },
 ];
 

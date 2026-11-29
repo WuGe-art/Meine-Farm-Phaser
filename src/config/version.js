@@ -6,9 +6,19 @@
    selbst, danach über den Knopf unten links.
    ══════════════════════════════════════ */
 
-const GAME_VERSION = '8';
+const GAME_VERSION = '9';
 
 const CHANGELOG = [
+  {
+    version: '9', date: 'November 2026', title: 'Die Alm und neue Gebäude',
+    items: [
+      '🏔️ Die Alm: ein zweites Gebiet rechts neben deiner Farm. Ab Level 10 kannst du dort Land kaufen.',
+      '⛰️ Auf der Bergwiese geben deine Tiere 25 % mehr.',
+      '🎣 Am Bergsee kannst du einmal am Tag angeln.',
+      '🌿 Kräuterwiese, Almhütte und Gipfelkreuz.',
+      '🏠 Alle Gebäude sind neu gezeichnet. Hofladen, Café und Bauernladen wachsen sichtbar mit.',
+    ],
+  },
   {
     version: '8', date: 'November 2026', title: 'Mehr Hof-Arbeit',
     items: [

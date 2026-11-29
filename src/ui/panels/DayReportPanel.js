@@ -71,6 +71,8 @@ function buildDayReportLines(farm, report, notes) {
   if (fresh) lines.push({ text: `🧺 Von den Tieren:   ${fresh}`, gap: 6 });
   if (made) lines.push({ text: `🏭 Hergestellt:   ${made}` });
   if (harvest) lines.push({ text: `🌾 Geerntet:   ${harvest}` });
+  const gathered = reportAmounts(report.gathered || {}, PRODUCT_CONFIG);
+  if (gathered) lines.push({ text: `⛰️ Von der Alm:   ${gathered}` });
   const jobs = report.jobs || {};
   if (jobs.grain) lines.push({ text: `🐱 Die Katzen haben ${jobs.grain} 🌾 vor den Mäusen gerettet` });
   const beds = report.beds || {};

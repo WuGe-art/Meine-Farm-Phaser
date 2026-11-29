@@ -483,6 +483,7 @@ class AnimalSystem {
     const weatherMult = this.scene.weatherSystem ? this.scene.weatherSystem.getProductionMultiplier() : 1.0;
     const season = this.scene.weatherSystem ? this.scene.weatherSystem.getSeasonEffect() : {};
     const premium = hasResearch('premium_futter');
+    const onAlm = this.scene.almSystem ? this.scene.almSystem.almBuildingIds() : new Set();
     for (const a of G.animals) {
       const stage = this.getAgeStage(a);
       const cfg = ANIMAL_CONFIG[a.type];
@@ -499,6 +500,7 @@ class AnimalSystem {
         if (premium && cfg.produces === 'ei') mult *= RESEARCH_EFFECTS.premiumEggs;
         if (season.woolMult && WOOL_PRODUCTS.includes(cfg.produces)) mult *= season.woolMult;   // Schafschur im Frühling
         if (this.isTrusting(a)) mult *= TRUSTING_PRODUCE_MULT;                                    // zutrauliche Tiere geben mehr
+        if (onAlm.has(a.buildingId)) mult *= ALM_PRODUCE_MULT;                                    // Bergluft
         // Zufällig auf- oder abrunden, damit +25 % im Schnitt auch +25 % sind
         // (festes Runden macht aus 2,5 immer 3 und verfälscht kleine Mengen)
         const exact = randInt(lo, hi) * mult;

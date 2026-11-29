@@ -1,5 +1,5 @@
 /* ══════════════════════════════════════
-   SaveManager — Speichern & Laden (Format v10)
+   SaveManager — Speichern & Laden (Format v11)
 
    Jede Farm hat einen festen Platz (slot_1 bis slot_3) mit zwei Ständen:
    - 'slot_N'       — von Hand gespeichert (💾)
@@ -16,7 +16,7 @@
 
 const SAVE_PREFIX = 'meineFarm_v3_';
 const SAVE_PREFIX_OLD = 'meineFarm_';
-const SAVE_VERSION = 10;
+const SAVE_VERSION = 11;
 const HISTORY_DAYS = 5;
 const FARM_SLOTS = ['slot_1', 'slot_2', 'slot_3'];
 const LEGACY_AUTOSAVE = 'autosave';
@@ -36,7 +36,7 @@ function defaultProducts() {
 
 // Zähler für Ziele und Statistik
 function defaultStats() {
-  return { earned: 0, babies: 0, specialBorn: 0, processed: 0, tournaments: 0, tournamentsWon: 0, retired: 0, petted: 0, events: 0, truffles: 0, soldByHand: 0, mathSolved: 0, harvested: 0, cured: 0, giftsSent: 0 };
+  return { earned: 0, babies: 0, specialBorn: 0, processed: 0, tournaments: 0, tournamentsWon: 0, retired: 0, petted: 0, events: 0, truffles: 0, soldByHand: 0, mathSolved: 0, harvested: 0, cured: 0, giftsSent: 0, fish: 0 };
 }
 
 function defaultProjects() {
@@ -480,6 +480,7 @@ class SaveManager {
         building: null,
       };
       if (cell.farmhouseSection) out.farmhouseSection = cell.farmhouseSection;
+      if (Number(cell.fished) > 0) out.fished = Math.floor(Number(cell.fished));   // Bergsee: an diesem Tag geangelt
       const b = cell.building;
       if (b && typeof b === 'object' && BUILDING_CONFIG[b.key]) {
         let id = b.id || ('bldg_migrated_' + (++n));
@@ -566,6 +567,7 @@ class SaveManager {
       return {
         type: cell.type || 'empty',
         landType: cell.landType || (cell.type === 'locked' ? null : 'gras'),
+        ...(cell.fished ? { fished: cell.fished } : {}),
         building: cell.building ? {
           key: cell.building.key,
           id: cell.building.id,
@@ -590,6 +592,7 @@ class SaveManager {
         landType: cell.landType || (cell.type === 'locked' ? null : 'gras'),
         building: cell.building ? { ...cell.building } : null,
         farmhouseSection: cell.farmhouseSection,
+        fished: cell.fished || 0,
         sprites: {},
         baseTile: null,
       };

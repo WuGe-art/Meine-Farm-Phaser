@@ -159,6 +159,9 @@ class UIScene extends Phaser.Scene {
     uiOnClick(this.add.text(15, zoomY, '🔍+', zoomStyle), () => this.farmScene.zoomBy(0.2));
     uiOnClick(this.add.text(75, zoomY, '🔍−', zoomStyle), () => this.farmScene.zoomBy(-0.2));
     uiOnClick(this.add.text(135, zoomY, '↺', zoomStyle), () => this.farmScene.resetCamera());
+    // Zwischen Farm und Alm wechseln
+    this.regionBtn = this.add.text(190, zoomY, '', { ...zoomStyle, font: 'bold 16px Arial', padding: { x: 10, y: 8 } });
+    uiOnClick(this.regionBtn, () => this.farmScene.showRegion(this.farmScene.region === 'alm' ? 'farm' : 'alm'));
 
     // ─── Zeit läuft von selbst (Menü → Extras) ───
     // Ein schmaler Balken unter „Nächster Tag" füllt sich; ist er voll, beginnt
@@ -362,6 +365,9 @@ class UIScene extends Phaser.Scene {
     const food = Object.entries(G.food).map(([k, v]) => `${FOOD_CONFIG[k]?.emoji || ''} ${Math.floor(v)}`).join('   ');
     const prods = Object.entries(G.products).filter(([k, v]) => v > 0).map(([k, v]) => `${PRODUCT_CONFIG[k]?.emoji || ''} ${v}`).join('   ');
     this.resourceText.setText(prods ? `${food}   │   ${prods}` : food);
+
+    this.regionBtn.setVisible(this.farmScene.almSystem.exists());
+    this.regionBtn.setText(this.farmScene.region === 'alm' ? '🏡 Zur Farm' : '🏔️ Zur Alm');
 
     this.layoutTopBar();
     this.goalChips.refresh();
