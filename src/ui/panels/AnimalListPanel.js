@@ -13,6 +13,7 @@ const ANIMAL_FILTERS = [
   { key: 'young',    label: '🍼 Jung',      test: (a, stage) => stage === 'baby' || stage === 'young' },
   { key: 'old',      label: '👴 Alt',       test: (a, stage) => stage === 'senior' || stage === 'old' },
   { key: 'special',  label: '★ Besonders',  test: a => getCoat(a.type, a.coat).rarity >= 2 },
+  { key: 'sick',     label: '🤒 Krank',     test: a => !!a.sick },
 ];
 
 // Feld, auf dem ein Gebäude steht: { row, col } oder null
@@ -57,6 +58,7 @@ function openAnimalListPanel(farm, filterKey = 'all') {
   let chipX = 16;
   for (const f of ANIMAL_FILTERS) {
     const active = f.key === filter.key;
+    if (f.key === 'sick' && matching(f).length === 0 && !active) continue;   // nur zeigen, wenn jemand krank ist
     const chip = panel.button(chipX, 42, `${f.label} ${matching(f).length}`, {
       bg: active ? UI.css.green : '#eeeeee', color: active ? UI.css.white : UI.css.text,
       size: 12, padX: 8, padY: 5, onClick: () => reopen(f.key),
@@ -88,7 +90,7 @@ function openAnimalListPanel(farm, filterKey = 'all') {
         panel.text(50 + name.width + 4, y + 3, a.gender === 'f' ? '♀' : '♂', {
           size: 13, bold: true, color: a.gender === 'f' ? '#E91E63' : '#1565C0',
         });
-        const details = [cfg.name, STAGE_LABELS[stage]];
+        const details = [cfg.name, a.sick ? '🤒 krank' : STAGE_LABELS[stage]];
         if (special) details.push(`${coat.name} ${COAT_RARITY[coat.rarity].stars}`);
         panel.text(50, y + 20, details.join(' · '), { size: 10, bold: special, color: special ? '#b8860b' : UI.css.muted });
 
@@ -127,8 +129,23 @@ function openAnimalListPanel(farm, filterKey = 'all') {
       },
     });
   };
-  saleButton(16, 'Jungtiere', sys.listYoung(), 'Jungtiere', () => sys.sellBabies());
-  saleButton(226, 'Alte Tiere', sys.listOld(), 'alte Tiere', () => sys.sellOld());
+  const sick = farm.careSystem.sickAnimals();
+  if (filter.key === 'sick' && sick.length > 0) {
+    // Bei den Kranken steht statt des Verkaufs die Medizin
+    panel.button(16, height - 44, `💊 Alle behandeln (${sick.length} × ${SICK_CURE_COST}€)`, {
+      bg: UI.css.green, size: 12, padX: 10, padY: 6,
+      onClick: () => {
+        const cured = farm.careSystem.cureAll();
+        farm.showToast(cured > 0 ? `💊 ${cured} ${cured === 1 ? 'Tier ist' : 'Tiere sind'} wieder gesund!` : `💸 Die Medizin kostet ${SICK_CURE_COST}€ je Tier.`);
+        farm.renderAllTiles();
+        farm.updateHUD();
+        reopen(cured === sick.length ? 'all' : 'sick');
+      },
+    });
+  } else {
+    saleButton(16, 'Jungtiere', sys.listYoung(), 'Jungtiere', () => sys.sellBabies());
+    saleButton(226, 'Alte Tiere', sys.listOld(), 'alte Tiere', () => sys.sellOld());
+  }
 
   panel.button(width - 16, height - 44, '❌ Schließen', {
     bg: '#fff0f0', color: UI.css.red, size: 12, padX: 10, padY: 6, origin: [1, 0], onClick: () => panel.close(),

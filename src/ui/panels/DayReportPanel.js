@@ -18,12 +18,13 @@ const DayReportSetting = {
 const REPORT_INCOME_LABELS = {
   hofladen: '🏪 Hofladen', shop: '🛍️ Bauernladen', cafe: '☕ Café', riding: '🏇 Reitstunden',
   land: '🗺️ Land', projects: '🏛️ Projekte', research: '🔬 Forschung', penguins: '🐧 Pinguin-Besucher',
-  pets: '🐰 Streichel-Ecke', event: '🎪 Ereignis',
+  pets: '🐰 Streichel-Ecke', event: '🎪 Ereignis', orders: '📋 Aufträge (Verkäuferin)',
+  wages: '👥 Lohn der Helfer', helperCosts: '🛒 Einkäufe der Helfer',
 };
 
 // Meldungen, die der Bericht schon auf andere Weise zeigt
 const REPORT_COVERED_PREFIXES = ['📦', '🍼', '✨', '🌻', '🏪', '🛍️', '☕', '🔬 Forschungs-Einkommen', '🗺️', '🌾', '🏇', '🏛️', '🏭', '🎉', '🏗️',
-  '🐰', '🐱', '🍄', ...Object.values(EVENT_INFO).map(e => e.emoji), ...Object.values(SEASON_CONFIG).map(s => s.emoji)];
+  '🐰', '🐱', '🍄', '🥕', '💧', '🤒', '🏥', ...Object.values(EVENT_INFO).map(e => e.emoji), ...Object.values(SEASON_CONFIG).map(s => s.emoji)];
 
 // Liste von Namen, höchstens max, der Rest als „und N weitere"
 function reportNames(items, max, format = it => it.name) {
@@ -51,12 +52,14 @@ function buildDayReportLines(farm, report, notes) {
   }
 
   // Einnahmen
-  const incomes = Object.entries(REPORT_INCOME_LABELS).filter(([key]) => report.income[key] > 0);
+  // (Ausgaben wie der Lohn der Helfer stehen mit Minus in derselben Liste)
+  const money = n => `${n >= 0 ? '+' : '−'}${formatNumber(Math.abs(n))}€`;
+  const incomes = Object.entries(REPORT_INCOME_LABELS).filter(([key]) => (report.income[key] || 0) !== 0);
   const total = incomes.reduce((sum, [key]) => sum + report.income[key], 0);
   if (incomes.length) {
-    lines.push({ text: 'Einnahmen über Nacht', bold: true, gap: 6 });
-    for (const [key, label] of incomes) lines.push({ text: label, right: `+${formatNumber(report.income[key])}€`, color: UI.css.soft });
-    lines.push({ text: 'Zusammen', right: `+${formatNumber(total)}€`, bold: true, color: UI.css.green, rule: true });
+    lines.push({ text: 'Geld über Nacht', bold: true, gap: 6 });
+    for (const [key, label] of incomes) lines.push({ text: label, right: money(report.income[key]), color: report.income[key] < 0 ? UI.css.red : UI.css.soft });
+    lines.push({ text: 'Zusammen', right: money(total), bold: true, color: total < 0 ? UI.css.red : UI.css.green, rule: true });
   } else {
     lines.push({ text: 'Heute gab es keine Einnahmen.', color: UI.css.soft, gap: 6 });
   }
@@ -70,6 +73,9 @@ function buildDayReportLines(farm, report, notes) {
   if (harvest) lines.push({ text: `🌾 Geerntet:   ${harvest}` });
   const jobs = report.jobs || {};
   if (jobs.grain) lines.push({ text: `🐱 Die Katzen haben ${jobs.grain} 🌾 vor den Mäusen gerettet` });
+  const beds = report.beds || {};
+  if (beds.ripe) lines.push({ text: `🥕 ${beds.ripe} ${beds.ripe === 1 ? 'Beet ist' : 'Beete sind'} reif für die Ernte`, bold: true, color: UI.css.orange });
+  if (beds.dry) lines.push({ text: `💧 ${beds.dry} ${beds.dry === 1 ? 'Beet war' : 'Beete waren'} zu trocken und ${beds.dry === 1 ? 'ist' : 'sind'} nicht gewachsen`, color: UI.css.soft });
   if (jobs.truffles && jobs.truffles.length) lines.push({ text: `🍄 Trüffel gefunden: ${reportNames(jobs.truffles.map(name => ({ name })), 3)}`, bold: true, color: '#8d6e63' });
 
   // Tiere
@@ -82,6 +88,11 @@ function buildDayReportLines(farm, report, notes) {
     }
   }
   if (report.deaths.length) lines.push({ text: `🌻 Auf den Gnadenhof gezogen: ${reportNames(report.deaths, 4)}`, color: UI.css.soft, gap: report.births.length ? 0 : 6 });
+
+  const helpers = report.helpers || { worked: [] };
+  if (helpers.worked.length) lines.push({ text: `👥 Bei der Arbeit: ${helpers.worked.map(k => HELPER_CONFIG[k].name).join(', ')}`, color: UI.css.soft, gap: 6 });
+  if (report.sick && report.sick.length) lines.push({ text: `🤒 Krank geworden: ${reportNames(report.sick.map(name => ({ name })), 4)}`, color: UI.css.red, gap: helpers.worked.length ? 0 : 6 });
+  if (report.healed && report.healed.length) lines.push({ text: `🏥 Der Tierarzt hat geheilt: ${reportNames(report.healed.map(name => ({ name })), 4)}`, color: UI.css.green });
 
   // Besonderes
   if (report.finished.length) lines.push({ text: `🏗️ Fertig gebaut: ${reportNames(report.finished.map(name => ({ name })), 3)}`, gap: 6 });

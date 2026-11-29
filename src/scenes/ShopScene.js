@@ -150,7 +150,7 @@ class ShopScene extends Phaser.Scene {
       }).setOrigin(1, 0).setInteractive({ useHandCursor: true });
       btn.on('pointerdown', () => { onClick(); this.scene.restart({ tab: 'extras' }); });
       this.add.text(x, yPos + 21, hint, { font: '11px Arial', color: '#666', wordWrap: { width: w - 20 } });
-      yPos += 62;
+      yPos += 56;
     };
 
     const report = DayReportSetting.isOn();
@@ -166,6 +166,10 @@ class ShopScene extends Phaser.Scene {
     row('🔤 Englische Wörter', G.learn.english ? 'an' : 'aus', G.learn.english,
       'Tiere und Waren zeigen auch ihr englisches Wort, zum Beispiel „Kuh (cow)".',
       () => { G.learn.english = !G.learn.english; });
+    const auto = AUTO_DAY_OPTIONS.find(o => o.seconds === G.autoDay) || AUTO_DAY_OPTIONS[0];
+    row('⏱️ Zeit läuft von selbst', auto.name, auto.seconds > 0,
+      'Der nächste Tag beginnt von allein. Solange ein Fenster offen ist, wartet die Zeit.',
+      () => { G.autoDay = AUTO_DAY_OPTIONS[(AUTO_DAY_OPTIONS.indexOf(auto) + 1) % AUTO_DAY_OPTIONS.length].seconds; });
 
     yPos += 8;
     const action = (bx, label, bg, run) => {
@@ -175,7 +179,9 @@ class ShopScene extends Phaser.Scene {
       btn.on('pointerdown', () => { this.closeShop(); run(); });
     };
     action(x, '📈 Statistik', '#4C97FF', () => openStatsPanel(farm));
-    action(x + 140, '📷 Foto der Farm', '#9B59B6', () => takeFarmPhoto(farm));
+    action(x + 126, '📷 Foto', '#9B59B6', () => takeFarmPhoto(farm));
+    action(x + 222, '👥 Helfer', '#24a56a', () => openHelperPanel(farm));
+    action(x + 328, '📮 Geschenk schicken', '#E91E63', () => openMailSendPanel(farm));
   }
 
   renderProjects(x, y, w) {

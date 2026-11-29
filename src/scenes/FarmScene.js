@@ -75,6 +75,10 @@ class FarmScene extends Phaser.Scene {
     this.learnSystem = new LearnSystem(this);
     this.tutorialSystem = new TutorialSystem(this);
     this.undoSystem = new UndoSystem(this);
+    this.bedSystem = new BedSystem(this);
+    this.careSystem = new CareSystem(this);
+    this.helperSystem = new HelperSystem(this);
+    this.mailSystem = new MailSystem(this);
     this.gridRenderer = new GridRenderer(this);
 
     const isLoaded = !(data && data.newGame) && !!G._savedGrid;
@@ -92,6 +96,7 @@ class FarmScene extends Phaser.Scene {
       G._activeSlot = (data && data.slotId) || null;
       G._farmName = (data && data.farmName) || 'Meine Farm';
       G.easy = !!(data && data.easy);
+      if (data && MATH_LEVELS[data.math]) G.learn.math = data.math;
       G.weather = this.weatherSystem.generateWeather();
       this.grid = createStartGrid(this.GRID_ROWS, this.GRID_COLS);
     }
@@ -117,6 +122,7 @@ class FarmScene extends Phaser.Scene {
 
     if (isLoaded) {
       this.showToast('💾 Spiel geladen!');
+      if (this.mailSystem.inbox().length > 0) this.showToast('📮 Du hast Post! Schau links bei den Zielen.');
       if (goalsAreNew) this.showToast('🎯 Neu: Ziele! Schau links oben.');
       // Läden, die es bisher nur im Menü gab, auf den Hof stellen
       this.buildingSystem.syncServiceBuildings();
@@ -222,7 +228,7 @@ class FarmScene extends Phaser.Scene {
       // Ein neuer Tag: „Rückgängig" für gestern gibt es nicht mehr
       this.undoSystem.clear();
       const uiNow = this.ui();
-      if (uiNow) uiNow.hideUndo();
+      if (uiNow) { uiNow.hideUndo(); uiNow.autoElapsed = 0; }
 
       // Spielregeln für den neuen Tag (ohne Anzeige). Meldungen sammeln.
       this._captured = [];
@@ -291,8 +297,9 @@ class FarmScene extends Phaser.Scene {
 
     // Ändert sich die Größe der Zeichenfläche (Fenster, Drehen des iPads),
     // die Farm wieder ganz zeigen
-    const onResize = (gameSize, baseSize, displaySize, previousWidth) => {
-      if (previousWidth && previousWidth !== gameSize.width) this.events.once('preupdate', () => this.fitCamera(1.0));
+    const onResize = (gameSize, baseSize, displaySize, previousWidth, previousHeight) => {
+      const changed = (previousWidth && previousWidth !== gameSize.width) || (previousHeight && previousHeight !== gameSize.height);
+      if (changed) this.events.once('preupdate', () => this.fitCamera(1.0));
     };
     this.scale.on('resize', onResize);
     this.events.once('shutdown', () => this.scale.off('resize', onResize));

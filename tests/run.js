@@ -97,7 +97,7 @@ test('Alter Stand (v4) wird auf das aktuelle Format gebracht, ohne dass etwas ve
   const before = FIXTURE[P + 'autosave'];
   const after = get(game, `SaveManager.migrate(SaveManager.load('autosave'))`);
   assert.strictEqual(before.version, 4);
-  assert.strictEqual(after.version, 9);
+  assert.strictEqual(after.version, 10);
   assert.strictEqual(after.farmName, 'Gretas und Cleos Farm');
   assert.strictEqual(after.state.day, 102);
   assert.strictEqual(after.state.money, 76271);
@@ -182,7 +182,7 @@ test('Alle drei alten Farmen: laden, 30 Tage spielen, speichern, wieder laden', 
     // Speichern und wieder laden ergibt denselben Zustand
     game.run(`G._activeSlot = 'slot_3'; SaveManager.autoSave(scene.grid);`);
     const saved = get(game, `SaveManager.load('auto_slot_3')`);
-    assert.strictEqual(saved.version, 9);
+    assert.strictEqual(saved.version, 10);
     const again = get(game, `SaveManager.migrate(SaveManager.load('auto_slot_3'))`);
     assert.deepStrictEqual(again.state, saved.state, `${storageId}: eigener Stand übersteht das Laden unverändert`);
     assert.deepStrictEqual(again.grid.flat().map(c => c.building), saved.grid.flat().map(c => c.building));
@@ -601,7 +601,7 @@ test('Tagesbericht: Einnahmen je Quelle ergeben zusammen die Geld-Änderung', ()
   assert.strictEqual(report.moneyBefore, get(game, 'm0'));
   const sum = Object.values(report.income).reduce((a, b) => a + b, 0);
   assert.strictEqual(report.moneyAfter - report.moneyBefore, sum);
-  assert.deepStrictEqual(Object.keys(report.income).sort(), ['cafe', 'event', 'hofladen', 'land', 'penguins', 'pets', 'projects', 'research', 'riding', 'shop']);
+  assert.deepStrictEqual(Object.keys(report.income).sort(), ['cafe', 'event', 'helperCosts', 'hofladen', 'land', 'orders', 'penguins', 'pets', 'projects', 'research', 'riding', 'shop', 'wages']);
   assert.ok(report.income.hofladen > 0 && report.income.land > 0, 'Hofladen und Land bringen Geld');
   const penguins = game.run(`G.animals.filter(a => a.type === 'pinguin').length`);
   assert.strictEqual(report.income.penguins, penguins * 25);
@@ -692,6 +692,7 @@ test('Bauprojekte: Wirkung auf Einnahmen, Felder und Reitstunden', () => {
     scene.grid[7][0] = emptyCell('empty', 'feld'); scene.grid[7][1] = emptyCell('empty', 'heuwiese');
     build('huehnerstall'); build('scheune'); addAnimal('huhn', 'f'); addAnimal('kuh', 'f');
     G.food = { heu: 0, getreide: 0, schrot: 0 };
+    G.weatherForecast = Array(8).fill('sonnig');   // bei Regen würde das Heu nass
     var r0 = scene.daySystem.advanceDay();
   `);
   assert.deepStrictEqual(get(game, 'r0.harvest'), { getreide: 10, heu: 10 });
@@ -885,7 +886,7 @@ test('Neue Felder überstehen Speichern und Laden; alte Tiere bekommen eine Farb
     var back = SaveManager.migrate(SaveManager.load('auto_slot_1'));
   `);
   const back = get(game, 'back');
-  assert.strictEqual(back.version, 9);
+  assert.strictEqual(back.version, 10);
   assert.strictEqual(back.state.projects.windmuehle.level, 2);
   assert.deepStrictEqual(back.state.trophies.kreis, [2, 1, 0]);
   assert.strictEqual(back.state.stats.processed, 17);
@@ -998,7 +999,7 @@ test('Morgen-Runde: kauft nur fehlendes Futter, füttert alle satt, bildet Paare
   `);
   const need = get(game, 'need');
   assert.strictEqual(need[game.run('ANIMAL_CONFIG.kuh.food')] >= 2 * game.run('ANIMAL_CONFIG.kuh.foodAmt'), true);
-  assert.deepStrictEqual(get(game, 'r'), { spent: game.run('expected'), fed: 3, hungry: 0, pairs: 1, waiting: 0 });
+  assert.deepStrictEqual(get(game, 'r'), { spent: game.run('expected'), fed: 3, hungry: 0, pairs: 1, waiting: 0, watered: 0 });
   assert.ok(game.run('expected') > 0);
   assert.strictEqual(game.run('G.money'), 1000 - game.run('expected'));
   assert.ok(game.run('G.animals.every(a => a.hunger >= 95)'), 'alle sind satt');
@@ -1010,12 +1011,12 @@ test('Morgen-Runde: kauft nur fehlendes Futter, füttert alle satt, bildet Paare
 
   // Satt und versorgt: nichts zu tun, nichts gekauft
   game.run(`for (const a of G.animals) a.hunger = 100; var m1 = G.money; var r2 = scene.routineSystem.morningRound();`);
-  assert.deepStrictEqual(get(game, 'r2'), { spent: 0, fed: 0, hungry: 0, pairs: 0, waiting: 0 });
+  assert.deepStrictEqual(get(game, 'r2'), { spent: 0, fed: 0, hungry: 0, pairs: 0, waiting: 0, watered: 0 });
   assert.strictEqual(game.run('G.money - m1'), 0);
 
   // Kein Geld und kein Futter: Tiere bleiben hungrig, das Geld wird nie negativ
   game.run(`for (const a of G.animals) a.hunger = 40; G.food = { heu: 0, getreide: 0, schrot: 0 }; G.money = 0; var r3 = scene.routineSystem.morningRound();`);
-  assert.deepStrictEqual(get(game, 'r3'), { spent: 0, fed: 0, hungry: 3, pairs: 0, waiting: 0 });
+  assert.deepStrictEqual(get(game, 'r3'), { spent: 0, fed: 0, hungry: 3, pairs: 0, waiting: 0, watered: 0 });
   assert.strictEqual(game.run('G.money'), 0);
   assert.ok(get(game, 'scene.toasts').some(t => t.startsWith('⚠️ 3 Tiere bleiben hungrig')));
 });
@@ -1554,12 +1555,344 @@ test('Tier umsetzen: nur in einen passenden Stall mit freiem Platz', () => {
   assertConsistent(game, 'nach dem Umzug');
 });
 
+/* ─────────── Hof-Arbeit: Speicher, Café, Regal, Beete, Helfer, Wetter, Gesundheit, Post ─────────── */
+
+test('Futterspeicher: größere Packungen, trockenes Heu; Wolle ist mehr wert', () => {
+  const game = freshFarm();
+  game.run(`G.money = 1000; G.food = { heu: 0, getreide: 0, schrot: 0 }; G.weather = 'sonnig';`);
+  assert.strictEqual(game.run(`scene.economySystem.packSize('heu')`), 30);
+  game.run(`scene.economySystem.buyFood('heu');`);
+  assert.deepStrictEqual(get(game, '[G.food.heu, G.money]'), [30, 970]);
+
+  game.run(`var silo = build('futterspeicher');`);
+  assert.strictEqual(game.run('scene.careSystem.hasStorage()'), true);
+  assert.strictEqual(game.run(`scene.economySystem.packSize('heu')`), 45);
+  game.run(`scene.economySystem.buyFood('heu');`);
+  assert.deepStrictEqual(get(game, '[G.food.heu, G.money]'), [75, 940], 'gleicher Preis, die Hälfte mehr Futter');
+  game.run(`scene.economySystem.buyAllFood();`);
+  assert.deepStrictEqual(get(game, 'G.food'), { heu: 120, getreide: 60, schrot: 45 });
+
+  // Heu bei Regen: mit Speicher trocken, ohne (im Bau) nass
+  game.run(`scene.grid[7][1].landType = 'heuwiese'; G.weather = 'regen'; G.food.heu = 0; scene.economySystem.processLandIncome();`);
+  assert.strictEqual(game.run('G.food.heu'), 10);
+  game.run(`silo.constructing = true; G.food.heu = 0; scene.toasts.length = 0; scene.economySystem.processLandIncome();`);
+  assert.strictEqual(game.run('scene.careSystem.hasStorage()'), false, 'ein Speicher im Bau zählt nicht');
+  assert.strictEqual(game.run('G.food.heu'), 0);
+  assert.ok(get(game, 'scene.toasts').some(t => t.includes('nass')));
+
+  assert.deepStrictEqual(get(game, '[PRODUCT_CONFIG.wolle.sellPrice, PRODUCT_CONFIG.lamawolle.sellPrice]'), [14, 18]);
+});
+
+test('Café-Speisekarte: mehr Einnahmen gegen Zutaten; das Café nimmt sie vor den Läden', () => {
+  const game = freshFarm();
+  game.run(`G.cafe.level = 2; G.day = 2; G.products.ei = 100; G.products.milch = 100;`);
+  assert.strictEqual(game.run('scene.economySystem.processCafe()'), 120, 'nur Getränke: wie bisher');
+  assert.deepStrictEqual(get(game, '[G.products.ei, G.products.milch]'), [100, 100]);
+
+  game.run(`G.cafeMenu = 'pancakes';`);
+  assert.deepStrictEqual(get(game, `scene.economySystem.cafeNeeds('pancakes')`), { ei: 8, milch: 4 }, 'Zutaten × Stufe des Cafés');
+  assert.strictEqual(game.run('scene.economySystem.processCafe()'), 360);
+  assert.deepStrictEqual(get(game, '[G.products.ei, G.products.milch]'), [92, 96]);
+  assert.deepStrictEqual(get(game, 'scene.economySystem.lastCafe'), { menu: 'pancakes', guests: 45 });
+
+  game.run(`G.products.milch = 3; scene.toasts.length = 0;`);
+  assert.strictEqual(game.run('scene.economySystem.processCafe()'), 120, 'Zutaten fehlen: nur Getränke');
+  assert.deepStrictEqual(get(game, '[G.products.ei, G.products.milch]'), [92, 3], 'nichts verbraucht');
+  assert.ok(get(game, 'scene.toasts').some(t => t.includes('fehlen Zutaten')));
+
+  game.run(`G.cafeMenu = 'cake'; G.products.kuchen = 4;`);
+  assert.strictEqual(game.run('scene.economySystem.processCafe()'), 480);
+  assert.strictEqual(game.run('G.products.kuchen'), 0);
+  assert.strictEqual(game.run(`scene.economySystem.cafeIncomeFor('cheese')`), 480);
+
+  // Ein ganzer Tag: Der Hofladen würde alle Eier verkaufen, das Café bekommt seine trotzdem
+  game.run(`G.cafeMenu = 'pancakes'; G.hofladen.level = 3; G.products = defaultProducts(); G.products.ei = 8; G.products.milch = 4; var report = scene.daySystem.advanceDay();`);
+  assert.strictEqual(game.run('report.income.cafe'), 360);
+  assert.strictEqual(game.run('report.income.hofladen'), 0, 'für den Laden blieb nichts übrig');
+
+  game.run(`G._activeSlot = 'slot_1'; SaveManager.autoSave(scene.grid); var back = SaveManager.migrate(SaveManager.load('auto_slot_1'));`);
+  assert.strictEqual(game.run('back.state.cafeMenu'), 'pancakes');
+  assert.strictEqual(get(game, `SaveManager.migrate({ state: { cafeMenu: 'sushi' }, grid: [] }).state.cafeMenu`), 'drinks');
+});
+
+test('Laden-Regal: Was nicht ins Regal soll, bleibt im Lager', () => {
+  const game = freshFarm();
+  game.run(`G.products = defaultProducts(); G.products.kaese = 2; G.products.ei = 5; G.shelf = { kaese: false };`);
+  assert.deepStrictEqual(get(game, 'scene.economySystem.sellThroughStore(10, 1)'), { income: 30, sold: 5 });
+  assert.deepStrictEqual(get(game, '[G.products.kaese, G.products.ei]'), [2, 0]);
+  game.run(`G.products.ei = 5; delete G.shelf.kaese;`);
+  assert.deepStrictEqual(get(game, 'scene.economySystem.sellThroughStore(10, 1)'), { income: 2 * 55 + 5 * 6, sold: 7 });
+
+  game.run(`G.shelf = { ei: false, quatsch: false, milch: true }; G._activeSlot = 'slot_1'; SaveManager.autoSave(scene.grid); var back = SaveManager.migrate(SaveManager.load('auto_slot_1'));`);
+  assert.deepStrictEqual(get(game, 'back.state.shelf'), { ei: false }, 'gespeichert wird nur, was ausgeschlossen ist');
+});
+
+test('Gemüsebeete: säen, gießen, wachsen, ernten', () => {
+  const game = freshFarm();
+  game.run(`G.level = 1; G.money = 500; G.day = 2; G.weather = 'sonnig'; var bed = build('beet');`);
+  assert.ok(/Level 2/.test(game.run(`scene.bedSystem.plantBlocker(bed, 'karotte')`)));
+  game.run('G.level = 2; G.money = 5;');
+  assert.ok(/10€/.test(game.run(`scene.bedSystem.plantBlocker(bed, 'karotte')`)));
+  assert.ok(/Level 6/.test(game.run(`G.money = 500; scene.bedSystem.plantBlocker(bed, 'kuerbis')`)));
+
+  assert.strictEqual(game.run(`scene.bedSystem.plant(bed, 'karotte')`), true);
+  assert.deepStrictEqual(get(game, '[G.money, bed.crop, bed.grown, bed.watered, scene.bedSystem.needsWater(bed)]'), [490, 'karotte', 0, 2, false]);
+  assert.strictEqual(game.run(`scene.bedSystem.plant(bed, 'karotte')`), false, 'das Beet ist belegt');
+  assert.strictEqual(game.run('scene.bedSystem.visualLevel(bed)'), 11);
+
+  // Nacht 1: gegossen → wächst
+  assert.deepStrictEqual(get(game, '(G.day++, scene.bedSystem.processDaily(false))'), { grew: 1, ripe: 0, dry: 0 });
+  assert.deepStrictEqual(get(game, '[scene.bedSystem.daysLeft(bed), scene.bedSystem.needsWater(bed), scene.bedSystem.visualLevel(bed)]'), [1, true, 12]);
+  // Nacht 2: nicht gegossen → wächst nicht
+  assert.deepStrictEqual(get(game, '(G.day++, scene.bedSystem.processDaily(false))'), { grew: 0, ripe: 0, dry: 1 });
+  assert.strictEqual(game.run('bed.grown'), 1);
+  // Nacht 3: nicht gegossen, aber es hat geregnet → reif
+  assert.deepStrictEqual(get(game, '(G.day++, scene.bedSystem.processDaily(true))'), { grew: 1, ripe: 1, dry: 0 });
+  assert.deepStrictEqual(get(game, '[scene.bedSystem.isRipe(bed), scene.bedSystem.needsWater(bed), scene.bedSystem.visualLevel(bed)]'), [true, false, 13]);
+
+  assert.strictEqual(game.run('scene.bedSystem.harvest(bed)'), 6);
+  assert.deepStrictEqual(get(game, '[G.products.karotte, G.stats.harvested, bed.crop, scene.bedSystem.visualLevel(bed)]'), [6, 6, null, 0]);
+  assert.strictEqual(game.run('scene.bedSystem.harvest(bed)'), 0);
+
+  // Aufträge können Gemüse verlangen, sobald es ein Beet gibt
+  assert.strictEqual(game.run(`scene.orderSystem.possibleProducts().includes('karotte')`), true);
+  assert.strictEqual(freshFarm().run(`scene.orderSystem.possibleProducts().includes('karotte')`), false);
+
+  // Morgen-Runde gießt; im Winter kann man nicht säen
+  game.run(`G.level = 6; scene.bedSystem.plant(bed, 'kuerbis'); G.day++;`);
+  assert.strictEqual(game.run('scene.routineSystem.morningRound().watered'), 1);
+  assert.strictEqual(game.run('scene.bedSystem.needsWater(bed)'), false);
+  game.run(`var bed2 = build('beet'); G.day = 20;`);
+  assert.ok(/Winter/.test(game.run(`scene.bedSystem.plantBlocker(bed2, 'karotte')`)));
+
+  // Übersteht Speichern und Laden
+  game.run(`G._activeSlot = 'slot_1'; SaveManager.autoSave(scene.grid); var back = SaveManager.migrate(SaveManager.load('auto_slot_1'));`);
+  const saved = get(game, `back.grid.flat().filter(c => c.building && c.building.key === 'beet').map(c => [c.building.crop, c.building.grown, c.building.watered])`);
+  assert.deepStrictEqual(saved, [['kuerbis', 0, game.run('bed.watered')], [null, 0, 0]]);
+});
+
+test('Helfer: Lohn, Arbeit, frei bei leerer Kasse', () => {
+  const game = freshFarm();
+  game.run(`G.level = 4;`);
+  assert.strictEqual(game.run(`scene.helperSystem.hire('stall')`), false, 'Stallhilfe ab Level 5');
+  game.run(`G.level = 20; G.day = 2; G.weather = 'sonnig'; for (const key of ['stall', 'sales', 'care']) scene.helperSystem.hire(key);`);
+  assert.strictEqual(game.run('scene.helperSystem.wages()'), 240);
+  assert.strictEqual(game.run(`scene.helperSystem.hire('stall')`), false, 'nicht doppelt');
+
+  game.run(`
+    build('huehnerstall'); var hen = addAnimal('huhn', 'f'); hen.hunger = 40;
+    var bed = build('beet'); scene.bedSystem.plant(bed, 'karotte'); G.day++;
+    G.food = { heu: 0, getreide: 0, schrot: 0 };
+    G.activeOrders = [{ id: 1, product: 'ei', amount: 2, bonus: 100, title: 'x' }]; G.availableOrders = []; G.products.ei = 2;
+    G.money = 1000;
+    var res = scene.helperSystem.processDaily();
+  `);
+  const res = get(game, 'res');
+  assert.deepStrictEqual([res.wages, res.worked, res.unpaid], [240, ['stall', 'sales', 'care'], []]);
+  assert.ok(game.run('hen.hunger') >= 95, 'Stallhilfe füttert');
+  assert.strictEqual(game.run('scene.bedSystem.needsWater(bed)'), false, 'Stallhilfe gießt');
+  assert.deepStrictEqual(get(game, '[G.completedOrders, G.activeOrders.length]'), [1, 0], 'Verkäuferin liefert aus');
+  assert.strictEqual(game.run('hen.pettedDay === G.day'), true, 'Tierpflegerin streichelt');
+  assert.strictEqual(res.earned, 100);
+  assert.ok(res.spent > 0, 'die Stallhilfe hat Futter gekauft');
+  assert.strictEqual(game.run('G.money'), 1000 - 240 - res.spent + 100);
+
+  // Zu wenig Geld: Wer nicht bezahlt wird, macht frei
+  game.run(`hen.hunger = 100; G.money = 100; res = scene.helperSystem.processDaily();`);
+  assert.deepStrictEqual(get(game, '[res.wages, res.worked, res.unpaid, G.money]'), [60, ['stall'], ['sales', 'care'], 40]);
+
+  // Im Tagesbericht stimmt die Summe auch mit Helfern
+  game.run(`G.money = 5000; G.weatherForecast = Array(4).fill('sonnig'); hen.hunger = 40; G.activeOrders = [{ id: 2, product: 'ei', amount: 1, bonus: 50, title: 'y' }]; G.products.ei = 5; var report = scene.daySystem.advanceDay();`);
+  const report = get(game, 'report');
+  assert.strictEqual(report.income.wages, -240);
+  assert.ok(report.income.helperCosts <= 0 && report.income.orders >= 50);
+  assert.strictEqual(report.moneyAfter - report.moneyBefore, Object.values(report.income).reduce((a, b) => a + b, 0));
+
+  assert.strictEqual(game.run(`scene.helperSystem.fire('stall')`), true);
+  assert.strictEqual(game.run('scene.helperSystem.wages()'), 180);
+  game.run(`G._activeSlot = 'slot_1'; SaveManager.autoSave(scene.grid); var back = SaveManager.migrate(SaveManager.load('auto_slot_1'));`);
+  assert.deepStrictEqual(get(game, 'back.state.helpers'), { stall: false, sales: true, care: true });
+});
+
+test('Wetter-Vorsorge: Heu einfahren vor Regen, Tiere in den Stall vor Sturm', () => {
+  const game = freshFarm();
+  game.run(`scene.grid[7][1].landType = 'heuwiese'; build('huehnerstall'); var hen = addAnimal('huhn', 'f'); G.food.heu = 0;`);
+  const setDay = (day, weather, tomorrow) => game.run(`G.day = ${day}; G.weather = '${weather}'; G.weatherForecast = ['${tomorrow}', 'sonnig', 'sonnig'];`);
+
+  // Regen morgen, nicht eingefahren → nass
+  setDay(5, 'sonnig', 'regen');
+  assert.deepStrictEqual(get(game, '[scene.careSystem.canBringInHay(), scene.careSystem.canShelter()]'), [true, false]);
+  setDay(6, 'regen', 'sonnig');
+  assert.strictEqual(game.run('scene.careSystem.hayGetsWet()'), true);
+  game.run('scene.economySystem.processLandIncome();');
+  assert.strictEqual(game.run('G.food.heu'), 0);
+
+  // Eingefahren → trocken
+  setDay(5, 'sonnig', 'regen');
+  assert.strictEqual(game.run('scene.careSystem.bringInHay()'), true);
+  assert.strictEqual(game.run('scene.careSystem.bringInHay()'), false, 'nur einmal nötig');
+  setDay(6, 'regen', 'sonnig');
+  assert.strictEqual(game.run('scene.careSystem.hayGetsWet()'), false);
+  game.run('scene.economySystem.processLandIncome();');
+  assert.strictEqual(game.run('G.food.heu'), 10);
+  setDay(7, 'regen', 'sonnig');
+  assert.strictEqual(game.run('scene.careSystem.hayGetsWet()'), true, 'die Vorsorge gilt nur für einen Tag');
+
+  // Sturm: ohne Stall erschrecken die Tiere
+  game.run('G.prep = defaultPrep();');
+  setDay(5, 'sonnig', 'schlecht');
+  assert.deepStrictEqual(get(game, '[scene.careSystem.canShelter(), scene.careSystem.canBringInHay()]'), [true, true], 'Sturm macht das Heu auch nass');
+  game.run('hen.happy = 80;');
+  setDay(6, 'schlecht', 'sonnig');
+  assert.strictEqual(game.run('scene.careSystem.processStorm()'), true);
+  assert.strictEqual(game.run('hen.happy'), 70);
+
+  setDay(5, 'sonnig', 'schlecht');
+  game.run('hen.happy = 80;');
+  assert.strictEqual(game.run('scene.careSystem.shelter()'), true);
+  setDay(6, 'schlecht', 'sonnig');
+  assert.strictEqual(game.run('scene.careSystem.processStorm()'), false);
+  assert.strictEqual(game.run('hen.happy'), 80);
+
+  // Einfacher Modus: weder nasses Heu noch Sturm-Schreck
+  game.run('G.easy = true;');
+  setDay(9, 'schlecht', 'schlecht');
+  assert.deepStrictEqual(get(game, '[scene.careSystem.canBringInHay(), scene.careSystem.canShelter(), scene.careSystem.hayGetsWet(), scene.careSystem.stormScares()]'), [false, false, false, false]);
+});
+
+test('Gesundheit: krank werden, Folgen, Medizin, Tierarzt', () => {
+  const game = freshFarm();
+  game.run(`
+    build('scheune'); build('huehnerstall'); build('pferdestall'); build('schweinestall'); var platz = build('reitplatz');
+    var cow = addAnimal('kuh', 'f'), bull = addAnimal('kuh', 'm'), hen = addAnimal('huhn', 'f'), horse = addAnimal('pferd', 'f'), pig = addAnimal('schwein', 'f');
+    for (const a of G.animals) { a.hunger = 100; a.happy = 90; }
+    G.weather = 'sonnig'; scene.careSystem.sickChance = 1;
+  `);
+  // Zufall 0,01: gut versorgte Tiere bleiben gesund (0,4 %), vernachlässigte werden krank (2 %)
+  withRandom(game, 0.01, 'var h = scene.careSystem.processHealth();');
+  assert.deepStrictEqual(get(game, 'h'), { healed: [], sick: [] });
+  game.run('hen.hunger = 10;');
+  withRandom(game, 0.01, 'h = scene.careSystem.processHealth();');
+  assert.deepStrictEqual(get(game, 'h.sick'), [game.run('hen.name')]);
+  assert.strictEqual(game.run('hen.sick'), true);
+
+  // Ein krankes Tier gibt nichts, arbeitet nicht, züchtet nicht
+  game.run(`scene.careSystem.sickChance = 0; hen.sick = false; hen.hunger = 100; cow.sick = true; pig.sick = true; horse.sick = true; G.products.milch = 0;`);
+  withRandom(game, 0, 'scene.animalSystem.processDailyUpdate();');
+  assert.strictEqual(game.run('G.products.milch'), 0);
+  assert.deepStrictEqual(get(game, `[scene.jobSystem.workers('schwein').length, scene.ridingSystem.isRidingHorse(horse), scene.ridingSystem.send(horse, platz), scene.animalSystem.breedPairs()]`), [0, false, false, 0]);
+  assert.strictEqual(game.run('cow.happy'), 90, 'nach dem Tag: +5 für satt, −5 für krank');
+
+  // Medizin kostet 25 €
+  game.run('G.money = 30;');
+  assert.strictEqual(game.run('scene.careSystem.cure(cow)'), true);
+  assert.deepStrictEqual(get(game, '[cow.sick, G.money, G.stats.cured]'), [false, 5, 1]);
+  assert.strictEqual(game.run('scene.careSystem.cure(pig)'), false, 'kein Geld');
+  assert.strictEqual(game.run('scene.careSystem.cure(cow)'), false, 'gesunde Tiere brauchen nichts');
+  game.run('cow.sick = true; G.money = 60;');
+  assert.strictEqual(game.run('scene.careSystem.cureAll()'), 2, 'so viele, wie das Geld reicht');
+  assert.strictEqual(game.run('scene.careSystem.sickAnimals().length'), 1);
+  for (const a of ['cow', 'pig', 'horse']) game.run(`${a}.sick = false;`);
+  withRandom(game, 0, 'G.products.milch = 0; scene.animalSystem.processDailyUpdate();');
+  assert.ok(game.run('G.products.milch') > 0, 'gesund gibt die Kuh wieder Milch');
+
+  // Tierarzt-Forschung: über Nacht gesund
+  game.run(`pig.sick = true; G.research.completed.push('tierarzt'); h = scene.careSystem.processHealth();`);
+  assert.deepStrictEqual(get(game, '[h.healed, pig.sick]'), [[game.run('pig.name')], false]);
+
+  // Einfacher Modus: niemand wird krank
+  game.run(`G.research.completed = []; G.easy = true; scene.careSystem.sickChance = 1;`);
+  withRandom(game, 0, 'h = scene.careSystem.processHealth();');
+  assert.deepStrictEqual(get(game, 'h.sick'), []);
+
+  game.run(`G.easy = false; hen.sick = true; G._activeSlot = 'slot_1'; SaveManager.autoSave(scene.grid); var back = SaveManager.migrate(SaveManager.load('auto_slot_1'));`);
+  assert.deepStrictEqual(get(game, 'back.state.animals.filter(a => a.sick).map(a => a.id)'), [game.run('hen.id')]);
+});
+
+test('Post: Geld, Tier und Ware an eine andere Farm auf dem Gerät schenken', () => {
+  const game = gameWithOldStorage();
+  loadIntoScene(game, 'slot_1', 'slot_1');
+  assert.deepStrictEqual(get(game, 'scene.mailSystem.recipients().map(r => r.slotId)'), ['slot_2', 'slot_3']);
+
+  game.run(`var m0 = G.money; var n0 = G.animals.length; var pet = G.animals[0]; var petInfo = { name: pet.name, type: pet.type, coat: pet.coat }; pet.bond = 55; G.products.ei = 10;`);
+  assert.strictEqual(game.run(`scene.mailSystem.sendMoney('slot_2', 500)`), true);
+  assert.strictEqual(game.run('G.money'), game.run('m0') - 500);
+  assert.strictEqual(game.run(`scene.mailSystem.sendMoney('slot_2', 1e9)`), false, 'mehr als man hat');
+  assert.strictEqual(game.run(`scene.mailSystem.sendMoney('slot_1', 100)`), false, 'nicht an sich selbst');
+  assert.strictEqual(game.run(`scene.mailSystem.sendAnimal('slot_2', pet)`), true);
+  assert.strictEqual(game.run('G.animals.length'), game.run('n0') - 1);
+  assert.strictEqual(game.run(`scene.mailSystem.sendProduct('slot_2', 'ei', 4)`), true);
+  assert.strictEqual(game.run(`scene.mailSystem.sendProduct('slot_2', 'ei', 99)`), false);
+  assert.deepStrictEqual(get(game, '[G.products.ei, G.stats.giftsSent]'), [6, 3]);
+  assertConsistent(game, 'nach dem Verschenken');
+  assert.deepStrictEqual(get(game, `MailSystem.read('slot_2').map(g => [g.kind, g.from])`), [['money', 'moar gut'], ['animal', 'moar gut'], ['product', 'moar gut']]);
+
+  // Die andere Farm nimmt an
+  game.run(`
+    SaveManager.restoreToGameState(SaveManager.load('slot_2')); G._activeSlot = 'slot_2';
+    scene.grid = SaveManager.deserializeGrid(G._savedGrid); G._savedGrid = null; scene.buildingSystem.repairAnimalHomes();
+    var money0 = G.money, xp0 = G.xp, eggs0 = G.products.ei, count0 = G.animals.length;
+  `);
+  assert.strictEqual(game.run('scene.mailSystem.inbox().length'), 3);
+  assert.strictEqual(game.run('scene.mailSystem.accept(0)'), true);
+  assert.deepStrictEqual(get(game, '[G.money - money0, G.xp - xp0, scene.mailSystem.inbox().length]'), [500, 0, 2]);
+
+  // Das Tier braucht einen freien Stall
+  game.run(`for (const row of scene.grid) for (const c of row) if (c.building && BUILDING_CONFIG[c.building.key].types.includes(petInfo.type)) c.building.constructing = true;`);
+  assert.strictEqual(game.run('scene.mailSystem.accept(0)'), false, 'ohne freien Stall bleibt es im Briefkasten');
+  assert.strictEqual(game.run('scene.mailSystem.inbox().length'), 2);
+  game.run(`
+    var spot = null; scene.grid.forEach((row, r) => row.forEach((c, col) => { if (!spot && c.type === 'empty') spot = [r, col]; }));
+    var stallKey = Object.keys(BUILDING_CONFIG).find(k => BUILDING_CONFIG[k].types.includes(petInfo.type) && !BUILDING_CONFIG[k].isRiding);
+    scene.buildingSystem.buildMode = { key: stallKey }; scene.buildingSystem.placeBuilding(spot[0], spot[1]);
+    var stall = scene.grid[spot[0]][spot[1]].building; stall.constructing = false;
+  `);
+  assert.strictEqual(game.run('scene.mailSystem.accept(0)'), true);
+  game.run('var arrived = G.animals[G.animals.length - 1];');
+  assert.deepStrictEqual(get(game, '[arrived.name, arrived.type, arrived.coat, arrived.bond, arrived.buildingId === stall.id, G.animals.length - count0]'),
+    [get(game, 'petInfo.name'), get(game, 'petInfo.type'), get(game, 'petInfo.coat'), 55, true, 1]);
+  assert.strictEqual(game.run('scene.mailSystem.accept(0)'), true);
+  assert.deepStrictEqual(get(game, '[G.products.ei - eggs0, scene.mailSystem.inbox().length]'), [4, 0]);
+  assert.strictEqual(game.run('scene.mailSystem.accept(0)'), false);
+
+  // Wird eine Farm gelöscht, verschwindet auch ihre Post; ohne Platz gibt es keine
+  game.run(`scene.mailSystem.sendMoney('slot_3', 100); SaveManager.deleteSlot('slot_3');`);
+  assert.deepStrictEqual(get(game, `MailSystem.read('slot_3')`), []);
+  game.run('G._activeSlot = null;');
+  assert.deepStrictEqual(get(game, 'scene.mailSystem.inbox()'), []);
+});
+
+test('Zeit von selbst und Rechen-Stufe: werden mit der Farm gespeichert', () => {
+  const game = freshFarm();
+  game.run(`G.autoDay = 60; G.learn.math = 'off'; G._activeSlot = 'slot_1'; SaveManager.autoSave(scene.grid); var back = SaveManager.migrate(SaveManager.load('auto_slot_1'));`);
+  assert.deepStrictEqual(get(game, '[back.state.autoDay, back.state.learn.math]'), [60, 'off']);
+  assert.strictEqual(get(game, `SaveManager.migrate({ state: { autoDay: 7 }, grid: [] }).state.autoDay`), 0, 'nur die drei festen Stufen');
+  const old = gameWithOldStorage();
+  const state = get(old, `SaveManager.migrate(SaveManager.load('autosave')).state`);
+  assert.deepStrictEqual([state.autoDay, state.cafeMenu, state.shelf, state.helpers, state.prep],
+    [0, 'drinks', {}, { stall: false, sales: false, care: false }, { hay: 0, shelter: 0 }], 'alte Farmen: alles wie bisher');
+});
+
 /* ─────────── Spieltest: ein Bot spielt wie ein Kind ─────────── */
 
 // Ein Tag: Morgen-Runde, Aufträge, Ziele, Turnier, ab und zu kaufen, bauen, verkaufen
 function botDay(game) {
   game.run(`(function () {
     scene.routineSystem.morningRound();
+    scene.bedSystem.harvestAll();
+    for (const bed of scene.bedSystem.beds()) {
+      const crops = Object.keys(CROP_CONFIG).filter(k => !scene.bedSystem.plantBlocker(bed, k));
+      if (crops.length) scene.bedSystem.plant(bed, crops[crops.length - 1]);
+    }
+    if (G.day % 2 === 0) { scene.careSystem.bringInHay(); scene.careSystem.shelter(); }
+    if (G.day % 3 === 0) scene.careSystem.cureAll();
+    if (G.day % 25 === 0) {
+      const spot = scene.grid.flatMap((row, r) => row.map((c, col) => ({ c, r, col }))).find(x => x.c.type === 'empty');
+      if (spot) scene.buildingSystem.buyBuilding(G.day % 50 === 0 ? 'futterspeicher' : 'beet', spot.r, spot.col);
+      for (const key of Object.keys(HELPER_CONFIG)) { if (G.money > 5000) scene.helperSystem.hire(key); else scene.helperSystem.fire(key); }
+      G.cafeMenu = Object.keys(CAFE_MENU)[(G.day / 25) % 4];
+      G.shelf = G.day % 50 === 0 ? { ei: false } : {};
+    }
     scene.animalSystem.petList(G.animals.filter((a, i) => i % 3 === G.day % 3));
     if (G.day % 13 === 0) {
       const spot = scene.grid.flatMap((row, r) => row.map((c, col) => ({ c, r, col }))).find(x => x.c.type === 'empty');
@@ -1622,6 +1955,11 @@ function assertBotState(game, label) {
       if (!isNum(a.bond) || a.bond < 0 || a.bond > BOND_MAX) out.push(a.name + ' Vertrauen ' + a.bond);
     }
     if (SaveManager.getHistory(G._activeSlot).length > HISTORY_DAYS) out.push('zu viele frühere Tage');
+    for (const bed of scene.bedSystem.beds()) {
+      if (bed.crop && !CROP_CONFIG[bed.crop]) out.push('Beet mit unbekannter Pflanze ' + bed.crop);
+      if (bed.crop && !(bed.grown >= 0 && bed.grown <= CROP_CONFIG[bed.crop].days)) out.push('Beet-Wachstum ' + bed.grown);
+    }
+    if (!CAFE_MENU[G.cafeMenu]) out.push('unbekannte Speise ' + G.cafeMenu);
     return out;
   })()`);
   assert.deepStrictEqual(problems, [], `${label}: Bot-Zustand ist stimmig`);
@@ -1634,7 +1972,7 @@ test('Spieltest: Bot spielt 120 Tage auf jeder alten Farm', () => {
   for (const [storageId, slot] of [['autosave', 'slot_3'], ['slot_1', 'slot_1'], ['slot_2', 'slot_2'], ['slot_3', 'slot_3']]) {
     const game = gameWithOldStorage();
     loadIntoScene(game, storageId, slot);
-    game.run('scene.goalSystem.init(); scene.eventSystem.chance = 0.5;');
+    game.run('scene.goalSystem.init(); scene.eventSystem.chance = 0.5; scene.careSystem.sickChance = 3;');
     const start = get(game, '({ day: G.day, xp: G.xp, level: G.level })');
     for (let d = 1; d <= 120; d++) {
       botDay(game);
@@ -1653,7 +1991,7 @@ test('Spieltest: Bot spielt 200 Tage auf einer neuen Farm', () => {
     G.level = 1; G.xp = 0; G.money = 1000; G._activeSlot = 'slot_1';
     build('huehnerstall'); build('hundehuette');
     addAnimal('huhn', 'f'); addAnimal('huhn', 'm'); addAnimal('huhn', 'f');
-    scene.goalSystem.init(); scene.eventSystem.chance = 0.5;
+    scene.goalSystem.init(); scene.eventSystem.chance = 0.5; scene.careSystem.sickChance = 3;
   `);
   for (let d = 1; d <= 200; d++) {
     botDay(game);

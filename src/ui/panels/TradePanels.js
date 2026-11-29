@@ -80,6 +80,12 @@ function openSellPanel(farm) {
     });
   }
 
+  // Hat die Farm einen Laden: einstellen, was er verkauft
+  if (G.hofladen.level > 0 || G.shop.level > 0) {
+    panel.button(16, height - 22, '🧺 Regal im Laden', {
+      bg: '#e8f5e9', color: '#1b7a4b', size: 11, padX: 8, padY: 4, origin: [0, 0.5], onClick: () => openShelfPanel(farm),
+    });
+  }
   panel.button(width / 2, height - 22, '❌ Schließen', {
     bg: null, color: UI.css.red, size: 13, bold: false, origin: [0.5, 0.5], onClick: () => panel.close(),
   });

@@ -22,6 +22,7 @@ function openBuildingPanel(farm, row, col) {
   else if (config.isProject) openProjectPanel(farm, row, col);
   else if (config.isProcessing) openProcessingPanel(farm, row, col);
   else if (config.isDecor) openDecorPanel(farm, row, col);
+  else if (config.isBed) openBedPanel(farm, row, col);
   else openStallPanel(farm, row, col);
 }
 
@@ -130,7 +131,7 @@ function openStallPanel(farm, row, col) {
     // Altersstufe
     const daysLeft = sys.getDaysToNextStage(animal);
     const coat = getCoat(animal.type, animal.coat);
-    const details = [{
+    const details = animal.sick ? ['🤒 krank'] : [{
       baby: `🍼 Baby (${daysLeft}T)`,
       young: `🐥 Jung (${daysLeft}T)`,
       adult: '✅ Erwachsen',
@@ -157,6 +158,14 @@ function openStallPanel(farm, row, col) {
       panel.button(pw - 85, y - 2, '🏇', {
         bg: animal.ridingPlan ? '#c8f7c5' : animal._ridingToday ? '#f5f5f5' : '#FFF3E0', size: 14, padX: 3, padY: 1,
         onClick: () => openRidingChoicePanel(farm, animal, reopen),
+      });
+    }
+
+    // Krank: Medizin geben
+    if (animal.sick) {
+      panel.button(pw - 85, y - 2, '💊', {
+        bg: '#ffebee', size: 14, padX: 3, padY: 1,
+        onClick: () => { farm.careSystem.cure(animal); farm.renderAllTiles(); farm.updateHUD(); reopen(); },
       });
     }
 

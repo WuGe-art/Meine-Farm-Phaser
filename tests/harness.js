@@ -22,6 +22,7 @@ const RULE_FILES = [
   'src/config/content.js',
   'src/config/life.js',
   'src/config/learn.js',
+  'src/config/farmwork.js',
   'src/utils/SaveManager.js',
   'src/systems/FarmSetup.js',
   'src/systems/AnimalSystem.js',
@@ -43,6 +44,10 @@ const RULE_FILES = [
   'src/systems/LearnSystem.js',
   'src/systems/TutorialSystem.js',
   'src/systems/UndoSystem.js',
+  'src/systems/BedSystem.js',
+  'src/systems/CareSystem.js',
+  'src/systems/HelperSystem.js',
+  'src/systems/MailSystem.js',
   'src/systems/DaySystem.js',
 ];
 
@@ -103,6 +108,11 @@ function createScene(game, rows = 8, cols = 12) {
     scene.learnSystem = new LearnSystem(scene);
     scene.tutorialSystem = new TutorialSystem(scene);
     scene.undoSystem = new UndoSystem(scene);
+    scene.bedSystem = new BedSystem(scene);
+    scene.careSystem = new CareSystem(scene);
+    scene.careSystem.sickChance = 0;   // Tests schalten Krankheiten gezielt ein
+    scene.helperSystem = new HelperSystem(scene);
+    scene.mailSystem = new MailSystem(scene);
     scene;
   `);
 }

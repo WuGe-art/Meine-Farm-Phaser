@@ -52,8 +52,10 @@ function describeBuilding(farm, key, config) {
     else if (ANIMAL_JOBS[type]) parts.push(`Aufgabe: ${ANIMAL_JOBS[type].title}`);
     else if (type === 'pferd') parts.push('für Reitstunden und Turniere');
     else if (type === 'pinguin') parts.push('locken Besucher an');
+  } else if (config.isBed) {
+    parts.push('Säen, gießen, ernten: Karotten, Sonnenblumen, Kürbisse');
   } else if (key === 'futterspeicher') {
-    parts.push('Nur zur Zierde: hat keine Wirkung');
+    parts.push('Futter-Packungen sind um die Hälfte größer · Heu bleibt bei Regen trocken');
   }
   if (config.buildDays > 0) parts.push(`${config.buildDays} ${config.buildDays === 1 ? 'Tag' : 'Tage'} Bauzeit`);
   return parts.join(' · ');

@@ -31,7 +31,12 @@ class GoalChips {
     const goals = this.farm.goalSystem.getActive();
     const tournament = this.farm.tournamentSystem.isTournamentDay() &&
       this.farm.tournamentSystem.getHorses().some(h => !this.farm.tournamentSystem.hasCompetedToday(h));
-    const signature = JSON.stringify([this.hidden, tournament, goals.map(g => [g.id, g.current, g.target, g.done])]);
+    const care = this.farm.careSystem;
+    const notices = {
+      hay: care.canBringInHay(), shelter: care.canShelter(), sick: care.sickAnimals().length,
+      mail: this.farm.mailSystem.inbox().length, ripe: this.farm.bedSystem.beds().filter(b => this.farm.bedSystem.isRipe(b)).length,
+    };
+    const signature = JSON.stringify([this.hidden, tournament, notices, goals.map(g => [g.id, g.current, g.target, g.done])]);
     if (signature === this.signature) return;
     this.signature = signature;
     this.clear();
@@ -45,10 +50,6 @@ class GoalChips {
 
     let y = this.top;
     const x = this.left + 44;
-    if (tournament) {
-      this.chip(x, y, { title: '🏆 Heute ist Reitturnier!', sub: 'Antippen und ein Pferd anmelden', fill: 0xffe0b2, stroke: 0xff6b35, onClick: () => openTournamentPanel(this.farm) });
-      y += 46;
-    }
     for (const goal of goals) {
       if (goal.done) {
         this.chip(x, y, {
@@ -63,6 +64,21 @@ class GoalChips {
       }
       y += 46;
     }
+
+    // Hinweise des Tages (unter den Zielen, damit die Ziele an ihrer Stelle bleiben)
+    const farm = this.farm;
+    const refresh = () => { farm.renderAllTiles(); farm.updateHUD(); };
+    const notice = (title, sub, fill, stroke, onClick) => { this.chip(x, y, { title, sub, fill, stroke, onClick }); y += 46; };
+    if (tournament) notice('🏆 Heute ist Reitturnier!', 'Antippen und ein Pferd anmelden', 0xffe0b2, 0xff6b35, () => openTournamentPanel(farm));
+    if (notices.mail > 0) notice(`📮 Du hast Post! (${notices.mail})`, 'Antippen und Geschenke annehmen', 0xe1bee7, 0x9b59b6, () => openInboxPanel(farm));
+    if (notices.shelter) notice('⛈️ Morgen kommt ein Sturm', 'Antippen: Tiere in den Stall bringen', 0xcfd8dc, 0x607d8b, () => { care.shelter(); refresh(); });
+    if (notices.hay) notice('🌧️ Morgen regnet es', 'Antippen: Heu einfahren, sonst wird es nass', 0xbbdefb, 0x4c97ff, () => { care.bringInHay(); refresh(); });
+    if (notices.sick > 0) notice(`🤒 ${notices.sick} ${notices.sick === 1 ? 'Tier ist' : 'Tiere sind'} krank`, 'Antippen und Medizin geben', 0xffcdd2, 0xe74c3c, () => openAnimalListPanel(farm, 'sick'));
+    if (notices.ripe > 0) notice(`🥕 ${notices.ripe} ${notices.ripe === 1 ? 'Beet ist' : 'Beete sind'} reif`, 'Antippen und alles ernten', 0xffe0b2, 0xfb8c00, () => {
+      const got = farm.bedSystem.harvestAll();
+      farm.showToast(`🧺 Geerntet: ${Object.entries(got).map(([k, n]) => `${n} ${PRODUCT_CONFIG[k].emoji}`).join('  ')}`);
+      refresh();
+    });
   }
 
   chip(x, y, { title, sub, fill, stroke, ratio, pulse, onClick }) {

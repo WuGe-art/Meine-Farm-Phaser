@@ -46,6 +46,7 @@ class AnimalSystem {
       ridingPlan: null,  // Reitplatz, auf den das Pferd jeden Tag geht
       bond: 0,           // Vertrauen (0–100), wächst durch Streicheln
       pettedDay: null,   // an diesem Tag zuletzt gestreichelt
+      sick: false,       // krank: gibt nichts und arbeitet nicht, bis es behandelt ist
     };
     // Neue Fellfarbe? Dann kommt sie ins Sammelalbum.
     if (this.scene.albumSystem) this.scene.albumSystem.discover(animal);
@@ -355,8 +356,8 @@ class AnimalSystem {
     for (const type of Object.keys(ANIMAL_CONFIG)) {
       const cfg = ANIMAL_CONFIG[type];
       if (!cfg.gender) continue;
-      const females = G.animals.filter(a => a.type === type && a.gender === 'f' && !a.pregnant && this.getAgeStage(a) === 'adult' && a.hunger >= 25);
-      const males = G.animals.filter(a => a.type === type && a.gender === 'm' && this.getAgeStage(a) === 'adult' && a.hunger >= 25);
+      const females = G.animals.filter(a => a.type === type && a.gender === 'f' && !a.pregnant && !a.sick && this.getAgeStage(a) === 'adult' && a.hunger >= 25);
+      const males = G.animals.filter(a => a.type === type && a.gender === 'm' && !a.sick && this.getAgeStage(a) === 'adult' && a.hunger >= 25);
       let pairs = Math.min(females.length, males.length);
       if (onlyWithRoom) {
         const room = this.roomForBabies(type);
@@ -449,7 +450,7 @@ class AnimalSystem {
   // Rückgabe: was an diesem Tag bei den Tieren passiert ist
   processDailyUpdate() {
     const prog = this.scene.progressionSystem;
-    const summary = { produced: {}, births: [], deaths: [], finished: [], penguinIncome: 0 };
+    const summary = { produced: {}, births: [], deaths: [], finished: [], penguinIncome: 0, sick: [], healed: [] };
 
     // 1. Alter
     for (const a of G.animals) {
@@ -469,7 +470,15 @@ class AnimalSystem {
       else a.happy = Math.min(100, a.happy + 5);
     }
 
-    // 4. Produktion
+    // Sturm ohne Vorsorge erschreckt die Tiere; dann Gesundheit
+    if (this.scene.careSystem) {
+      this.scene.careSystem.processStorm();
+      const health = this.scene.careSystem.processHealth();
+      summary.sick = health.sick;
+      summary.healed = health.healed;
+    }
+
+    // 4. Produktion (kranke Tiere geben nichts)
     const produced = summary.produced;
     const weatherMult = this.scene.weatherSystem ? this.scene.weatherSystem.getProductionMultiplier() : 1.0;
     const season = this.scene.weatherSystem ? this.scene.weatherSystem.getSeasonEffect() : {};
@@ -477,6 +486,7 @@ class AnimalSystem {
     for (const a of G.animals) {
       const stage = this.getAgeStage(a);
       const cfg = ANIMAL_CONFIG[a.type];
+      if (a.sick) continue;
       if ((stage === 'adult' || stage === 'senior') && a.hunger >= 30 && cfg.produces) {
         const isMilk = cfg.produces === 'milch' || cfg.produces === 'ziegenmilch';
         // Milch nur von Weibchen

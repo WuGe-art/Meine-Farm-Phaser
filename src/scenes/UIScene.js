@@ -160,6 +160,30 @@ class UIScene extends Phaser.Scene {
     uiOnClick(this.add.text(75, zoomY, '🔍−', zoomStyle), () => this.farmScene.zoomBy(-0.2));
     uiOnClick(this.add.text(135, zoomY, '↺', zoomStyle), () => this.farmScene.resetCamera());
 
+    // ─── Zeit läuft von selbst (Menü → Extras) ───
+    // Ein schmaler Balken unter „Nächster Tag" füllt sich; ist er voll, beginnt
+    // der nächste Tag. Solange ein Fenster offen ist, wartet die Zeit.
+    this.autoElapsed = 0;
+    const barW = this.nextDayBtn.width;
+    this.autoBarBg = this.add.rectangle(w - 12, btnY + 21, barW, 4, 0x000000, 0.3).setOrigin(1, 0.5).setVisible(false);
+    this.autoBar = this.add.rectangle(w - 12 - barW, btnY + 21, 0, 4, 0xffe082, 1).setOrigin(0, 0.5).setVisible(false);
+    this.time.addEvent({
+      delay: 1000, loop: true,
+      callback: () => {
+        const on = G.autoDay > 0;
+        this.autoBarBg.setVisible(on);
+        this.autoBar.setVisible(on);
+        if (!on) { this.autoElapsed = 0; return; }
+        const busy = this.hasModalPanel() || this.scene.isActive('ShopScene') || this.farmScene._dayTransitioning;
+        if (!busy) this.autoElapsed++;
+        this.autoBar.width = barW * Math.min(1, this.autoElapsed / G.autoDay);
+        if (this.autoElapsed >= G.autoDay) {
+          this.autoElapsed = 0;
+          this.farmScene.nextDay();
+        }
+      },
+    });
+
     // ─── KEYBOARD SHORTCUTS (nur Desktop) ───
     if (this.input.keyboard) {
       const whenFree = fn => () => { if (!this.hasModalPanel()) { fn(); this.updateAll(); } };

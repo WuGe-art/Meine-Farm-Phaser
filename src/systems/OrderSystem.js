@@ -36,6 +36,7 @@ class OrderSystem {
     const processing = this.scene.processingSystem;
     return Object.keys(PRODUCT_CONFIG).filter(k => {
       if (PRODUCT_CONFIG[k].found) return false;                 // Trüffel findet man nur
+      if (PRODUCT_CONFIG[k].crop) return !!this.scene.bedSystem && this.scene.bedSystem.beds().length > 0;
       if (PRODUCT_CONFIG[k].processed) return !!processing && processing.makes(k);
       return G.animals.some(a => ANIMAL_CONFIG[a.type]?.produces === k);
     });

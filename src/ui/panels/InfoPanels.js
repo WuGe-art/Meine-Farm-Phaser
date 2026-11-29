@@ -70,7 +70,12 @@ function describeService(serviceKey, level) {
   const svc = SERVICE_CONFIG[serviceKey];
   const cfg = svc.levels[level];
   if (!cfg) return 'Noch nicht gebaut';
-  if (serviceKey === 'cafe') return `+${cfg.income}€ pro Tag`;
+  if (serviceKey === 'cafe') {
+    // Mit der gewählten Speise bringt das Café ein Vielfaches (wenn die Zutaten da sind)
+    const menu = CAFE_MENU[G.cafeMenu] || CAFE_MENU.drinks;
+    const own = level === (G.cafe.level || 0);
+    return own && menu.mult > 1 ? `${menu.emoji} ${menu.name}: etwa +${Math.round(cfg.income * menu.mult)}€ pro Tag` : `+${cfg.income}€ pro Tag`;
+  }
   const cap = serviceKey === 'hofladen' && hasResearch('marketing')
     ? Math.round(cfg.capacity * RESEARCH_EFFECTS.hofladenCapMult)
     : cfg.capacity;
@@ -93,10 +98,13 @@ function openServicePanel(farm, row, col) {
   if (next && !state.building) {
     buttons.push({ label: '⬆️ Ausbauen', bg: UI.css.orange, onClick: () => farm.scene.launch('ShopScene', { tab: 'upgrades' }) });
   }
+  // Café: Speisekarte · Läden: Was kommt ins Regal?
+  if (current && bCfg.service === 'cafe') buttons.push({ label: '📋 Speisekarte', bg: UI.css.green, onClick: () => openCafeMenuPanel(farm) });
+  if (current && bCfg.service !== 'cafe') buttons.push({ label: '🧺 Regal', bg: UI.css.green, onClick: () => openShelfPanel(farm) });
   buttons.push(moveButton(farm, row, col));
 
   return openInfoPanel(farm, {
-    name: 'info', width: 380, title: `${bCfg.emoji} ${current ? current.name : bCfg.name}`,
+    name: 'info', width: 440, title: `${bCfg.emoji} ${current ? current.name : bCfg.name}`,
     lines: [
       { text: `Stufe ${state.level} von ${svc.levels.length - 1}`, size: 12, color: UI.css.muted },
       { text: describeService(bCfg.service, state.level), size: 14, bold: true, color: UI.css.green },

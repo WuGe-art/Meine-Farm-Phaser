@@ -6,6 +6,10 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="mobile-web-app-capable" content="yes">
+  <meta name="theme-color" content="#24a56a">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icons/icon-192.png">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
   <title>Meine Farm</title>
   <style>
     * { margin: 0; padding: 0; box-sizing: border-box; touch-action: manipulation; }
@@ -45,6 +49,7 @@
   <script src="src/config/content.js"></script>
   <script src="src/config/life.js"></script>
   <script src="src/config/learn.js"></script>
+  <script src="src/config/farmwork.js"></script>
   <script src="src/config/version.js"></script>
   <script src="src/utils/SaveManager.js"></script>
   <script src="src/systems/FarmSetup.js"></script>
@@ -67,12 +72,17 @@
   <script src="src/systems/LearnSystem.js"></script>
   <script src="src/systems/TutorialSystem.js"></script>
   <script src="src/systems/UndoSystem.js"></script>
+  <script src="src/systems/BedSystem.js"></script>
+  <script src="src/systems/CareSystem.js"></script>
+  <script src="src/systems/HelperSystem.js"></script>
+  <script src="src/systems/MailSystem.js"></script>
   <script src="src/systems/DaySystem.js"></script>
   <script src="src/audio/Sound.js"></script>
   <script src="src/render/effects.js"></script>
   <script src="src/render/landArt.js"></script>
   <script src="src/render/buildingGraphics.js"></script>
   <script src="src/render/decorGraphics.js"></script>
+  <script src="src/render/bedGraphics.js"></script>
   <script src="src/render/menuArt.js"></script>
   <script src="src/render/animalArt.js"></script>
   <script src="src/render/AnimalActor.js"></script>
@@ -93,11 +103,18 @@
   <script src="src/ui/panels/AlbumPanel.js"></script>
   <script src="src/ui/panels/NewsPanel.js"></script>
   <script src="src/ui/panels/ExtrasPanels.js"></script>
+  <script src="src/ui/panels/FarmworkPanels.js"></script>
   <script src="src/scenes/BootScene.js"></script>
   <script src="src/scenes/MenuScene.js"></script>
   <script src="src/scenes/FarmScene.js"></script>
   <script src="src/scenes/UIScene.js"></script>
   <script src="src/scenes/ShopScene.js"></script>
   <script src="src/main.js"></script>
+  <script>
+    // Spielen ohne Internet: siehe sw.js. Nur über https (oder lokal beim Entwickeln).
+    if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
+      window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
+    }
+  </script>
 </body>
 </html>

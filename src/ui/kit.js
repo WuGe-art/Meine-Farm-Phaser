@@ -63,10 +63,11 @@ const UI = {
     scene.uiScale = s;
     scene.W = cam.width / s;
     scene.H = cam.height / s;
-    const gameWidth = scene.scale.gameSize.width;
+    const gameWidth = scene.scale.gameSize.width, gameHeight = scene.scale.gameSize.height;
 
     const onResize = () => {
-      if (UI.computeScale(scene) !== scene.uiScale || scene.scale.gameSize.width !== gameWidth) {
+      const size = scene.scale.gameSize;
+      if (UI.computeScale(scene) !== scene.uiScale || size.width !== gameWidth || size.height !== gameHeight) {
         scene.scene.restart(restartData ? restartData() : undefined);
       }
     };

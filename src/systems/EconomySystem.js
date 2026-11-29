@@ -14,6 +14,14 @@ class EconomySystem {
     this.scene = scene;
   }
 
+  // So viel Futter steckt in einer gekauften Packung. Mit einem
+  // Futterspeicher kann man größer einkaufen: gleiche Kosten, mehr Futter.
+  packSize(type) {
+    const fc = FOOD_CONFIG[type];
+    const storage = this.scene.careSystem && this.scene.careSystem.hasStorage();
+    return Math.round(fc.buyAmount * (storage ? STORAGE_PACK_MULT : 1));
+  }
+
   buyFood(type) {
     const fc = FOOD_CONFIG[type];
     if (!fc) return false;
@@ -22,9 +30,10 @@ class EconomySystem {
       this.scene.showToast('💸 Nicht genug Geld!');
       return false;
     }
+    const amount = this.packSize(type);
     G.money -= totalCost;
-    G.food[type] = (G.food[type] || 0) + fc.buyAmount;
-    this.scene.showToast(`🛒 ${fc.buyAmount}x ${fc.emoji} ${fc.name} für ${totalCost}€`);
+    G.food[type] = (G.food[type] || 0) + amount;
+    this.scene.showToast(`🛒 ${amount}x ${fc.emoji} ${fc.name} für ${totalCost}€`);
     this.scene.updateHUD();
     return true;
   }
@@ -35,7 +44,7 @@ class EconomySystem {
       const cost = fc.buyPrice * fc.buyAmount;
       if (G.money >= cost) {
         G.money -= cost;
-        G.food[type] = (G.food[type] || 0) + fc.buyAmount;
+        G.food[type] = (G.food[type] || 0) + this.packSize(type);
         totalSpent += cost;
       }
     }
@@ -66,8 +75,10 @@ class EconomySystem {
     let left = capacity;
     let income = 0;
     let sold = 0;
+    // Was im Regal fehlt (G.shelf[k] === false), bleibt im Lager — zum
+    // Beispiel für Aufträge oder das Café
     const keys = Object.keys(G.products)
-      .filter(k => PRODUCT_CONFIG[k] && G.products[k] > 0)
+      .filter(k => PRODUCT_CONFIG[k] && G.products[k] > 0 && !(G.shelf && G.shelf[k] === false))
       .sort((a, b) => PRODUCT_CONFIG[b].sellPrice - PRODUCT_CONFIG[a].sellPrice);
     for (const key of keys) {
       if (left <= 0) break;
@@ -103,13 +114,42 @@ class EconomySystem {
     return income;
   }
 
+  // Zutaten, die eine Speise heute braucht: Menge × Stufe des Cafés
+  cafeNeeds(menuKey) {
+    const menu = CAFE_MENU[menuKey] || CAFE_MENU.drinks;
+    const level = G.cafe.level || 1;
+    const needs = {};
+    for (const [key, amount] of Object.entries(menu.needs)) needs[key] = amount * level;
+    return needs;
+  }
+
+  cafeHasIngredients(menuKey) {
+    return Object.entries(this.cafeNeeds(menuKey)).every(([key, amount]) => (G.products[key] || 0) >= amount);
+  }
+
+  // Einnahme des Cafés an einem normalen Tag mit dieser Speise (für die Anzeige)
+  cafeIncomeFor(menuKey) {
+    const cafe = CAFE_LEVELS[G.cafe.level];
+    return cafe ? Math.round(cafe.income * (CAFE_MENU[menuKey] || CAFE_MENU.drinks).mult) : 0;
+  }
+
+  // Das Café bietet die gewählte Speise an, wenn die Zutaten reichen —
+  // sonst gibt es an dem Tag nur Getränke.
   processCafe() {
     const cafe = CAFE_LEVELS[G.cafe.level];
     if (!cafe) return 0;
+    let menuKey = CAFE_MENU[G.cafeMenu] ? G.cafeMenu : 'drinks';
+    if (!this.cafeHasIngredients(menuKey)) {
+      this.scene.showToast(`☕ Dem Café fehlen Zutaten für ${CAFE_MENU[menuKey].name}: heute gibt es nur Getränke.`);
+      menuKey = 'drinks';
+    }
+    for (const [key, amount] of Object.entries(this.cafeNeeds(menuKey))) G.products[key] -= amount;
+
     // Ferienzeit im Sommer und ein schöner Hof bringen mehr Gäste
     const season = this.scene.weatherSystem ? this.scene.weatherSystem.getSeasonEffect() : {};
     const visitors = this.scene.jobSystem ? this.scene.jobSystem.visitorMult() : 1;
-    const income = Math.round(cafe.income * (season.holidayMult || 1) * visitors);
+    const income = Math.round(cafe.income * CAFE_MENU[menuKey].mult * (season.holidayMult || 1) * visitors);
+    this.lastCafe = { menu: menuKey, guests: Math.round(income / CAFE_EURO_PER_GUEST) };
     this.scene.progressionSystem.earn(income, { float: false });
     this.scene.showToast(`☕ ${cafe.name}: +${income}€`);
     return income;
@@ -250,6 +290,9 @@ class EconomySystem {
     const yieldMult = 1 + (this.scene.projectSystem ? this.scene.projectSystem.fieldBonus() : 0);
     // Erntezeit im Herbst: Felder, Heuwiesen und Obstgärten bringen mehr
     const season = this.scene.weatherSystem ? this.scene.weatherSystem.getSeasonEffect() : {};
+    // Regen ohne Vorsorge: Das Heu wird nass, heute gibt es keines
+    const wetHay = !!this.scene.careSystem && this.scene.careSystem.hayGetsWet();
+    let lostHay = false;
 
     for (let r = 0; r < grid.length; r++) {
       for (let c = 0; c < grid[r].length; c++) {
@@ -257,6 +300,7 @@ class EconomySystem {
         if (!lt || lt === 'gras') continue;
         const cfg = LAND_CONFIG[lt];
         if (!cfg) continue;
+        if (lt === 'heuwiese' && wetHay) { lostHay = true; continue; }
 
         const harvest = HARVEST_LANDS.includes(lt) ? (season.harvestMult || 1) : 1;
         if (cfg.income > 0) totalIncome += cfg.income * harvest;
@@ -276,6 +320,7 @@ class EconomySystem {
       this.scene.showToast(`🗺️ Landschaft: +${totalIncome}€`);
     }
 
+    if (lostHay) this.scene.showToast('🌧️ Das Heu ist nass geworden: heute keine Heu-Ernte. Fahre es vor dem Regen ein!');
     if (Object.keys(foodProduced).length > 0) {
       const foodStr = Object.entries(foodProduced).map(([k, v]) => `+${v} ${FOOD_CONFIG[k]?.emoji || ''}`).join(' ');
       this.scene.showToast(`🌾 Ernte: ${foodStr}`);

@@ -2,7 +2,8 @@
    RoutineSystem — die Morgen-Runde
 
    Ein Knopf für das, was jeden Morgen ansteht:
-   fehlendes Futter nachkaufen, alle Tiere satt füttern, Paare züchten.
+   fehlendes Futter nachkaufen, alle Tiere satt füttern, Beete gießen,
+   Paare züchten.
 
    Gezüchtet wird hier nur, solange die Babys Platz im Stall haben.
    Sonst wüchse die Herde jeden Tag weiter, ohne dass man es merkt.
@@ -59,26 +60,29 @@ class RoutineSystem {
       const fc = FOOD_CONFIG[key];
       if (!fc) continue;
       const cost = fc.buyPrice * fc.buyAmount;
+      const pack = this.scene.economySystem.packSize(key);
       while ((G.food[key] || 0) < amount && G.money >= cost) {
         G.money -= cost;
-        G.food[key] = (G.food[key] || 0) + fc.buyAmount;
+        G.food[key] = (G.food[key] || 0) + pack;
         spent += cost;
       }
     }
     return spent;
   }
 
-  // Rückgabe: { spent, fed, hungry, pairs, waiting }
+  // Rückgabe: { spent, fed, hungry, pairs, waiting, watered }
   morningRound() {
     const s = this.scene;
     const spent = this.buyMissingFood();
     const result = this.feedUntilFull();
     const pairs = s.animalSystem.breedPairs({ onlyWithRoom: true });
     const waiting = s.animalSystem.lastWaitingPairs;
+    const watered = s.bedSystem ? s.bedSystem.waterAll() : 0;
 
     const parts = [];
     if (result.fed > 0) parts.push(`${result.fed} ${result.fed === 1 ? 'Tier' : 'Tiere'} satt gefüttert`);
     if (spent > 0) parts.push(`Futter für ${formatNumber(spent)}€ gekauft`);
+    if (watered > 0) parts.push(`${watered} ${watered === 1 ? 'Beet' : 'Beete'} gegossen`);
     if (pairs > 0) parts.push(`${pairs} ${pairs === 1 ? 'Paar züchtet' : 'Paare züchten'}`);
     if (parts.length > 0) s.showToast(`☀️ Morgen-Runde: ${parts.join(' · ')}`);
     else if (G.animals.length === 0) s.showToast('☀️ Noch keine Tiere auf der Farm.');
@@ -88,6 +92,6 @@ class RoutineSystem {
 
     s.renderAllTiles();
     s.updateHUD();
-    return { spent, fed: result.fed, hungry: result.hungry, pairs, waiting };
+    return { spent, fed: result.fed, hungry: result.hungry, pairs, waiting, watered };
   }
 }

@@ -34,7 +34,7 @@ class RidingSystem {
 
   // Darf dieses Tier grundsätzlich Reitstunden geben?
   isRidingHorse(animal) {
-    if (animal.type !== 'pferd') return false;
+    if (animal.type !== 'pferd' || animal.sick) return false;
     const stage = this.scene.animalSystem.getAgeStage(animal);
     return stage === 'adult' || stage === 'senior';
   }

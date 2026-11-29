@@ -10,11 +10,11 @@ class JobSystem {
     this.scene = scene;
   }
 
-  // Tiere einer Art, die heute arbeiten: erwachsen und satt genug
+  // Tiere einer Art, die heute arbeiten: erwachsen, satt genug und gesund
   workers(type) {
     const animals = this.scene.animalSystem;
     return G.animals.filter(a => {
-      if (a.type !== type || a.hunger < 30) return false;
+      if (a.type !== type || a.hunger < 30 || a.sick) return false;
       const stage = animals.getAgeStage(a);
       return stage === 'adult' || stage === 'senior';
     });

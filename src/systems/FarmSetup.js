@@ -36,6 +36,11 @@ function resetGameState() {
   G.learn = defaultLearn();
   G.history = [];
   G.records = defaultRecords();
+  G.cafeMenu = 'drinks';
+  G.shelf = {};
+  G.helpers = defaultHelpers();
+  G.prep = defaultPrep();
+  G.autoDay = 0;
   G.goals = null;
   G.projects = defaultProjects();
   G.trophies = defaultTrophies();

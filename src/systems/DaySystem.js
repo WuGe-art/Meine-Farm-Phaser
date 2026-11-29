@@ -20,14 +20,22 @@ class DaySystem {
   //     jobs: { income, grain, truffles: ['Rosie'] }, event: { id, emoji, title, text, money } | null,
   //     seasonStart: true am ersten Tag einer Jahreszeit, ridersSent, tournamentToday }
   //   income.pets = Kaninchen-Streichel-Ecke · income.event = Geld aus dem Ereignis (kann negativ sein)
+  //   income.wages = Lohn der Helfer (negativ) · income.helperCosts = ihre Einkäufe (negativ) ·
+  //   income.orders = von der Verkäuferin ausgelieferte Aufträge · beds: { grew, ripe, dry } ·
+  //   helpers: { wages, spent, earned, worked, unpaid }
+  //   sick / healed: Namen der Tiere, die krank bzw. gesund geworden sind
   advanceDay() {
     const s = this.scene;
     const moneyBefore = G.money;
     const levelBefore = G.level;
+    const rainedYesterday = RAIN_WEATHER.includes(G.weather);
     G.day++;
 
     // Wetter
     s.weatherSystem.processNewDay();
+
+    // Gemüsebeete wachsen über Nacht (wenn gegossen oder verregnet)
+    const beds = s.bedSystem.processDaily(rainedYesterday);
 
     // Tiere: Alter, Hunger, Produktion, Geburten, Baustellen
     const animals = s.animalSystem.processDailyUpdate();
@@ -50,10 +58,11 @@ class DaySystem {
     // gleich verkauft werden kann
     const processed = s.processingSystem.processDaily();
 
-    // Einnahmen: Läden, Café, Forschung, Land, Projekte
+    // Einnahmen: Café, Läden, Forschung, Land, Projekte.
+    // Das Café zuerst: Es nimmt sich seine Zutaten, bevor die Läden verkaufen.
+    const cafe = s.economySystem.processCafe();
     const hofladen = s.economySystem.processHofladen();
     const shop = s.economySystem.processShop();
-    const cafe = s.economySystem.processCafe();
     const research = s.economySystem.processResearchIncome();
     const land = s.economySystem.processLandIncome();
     const projects = s.projectSystem.processDaily();
@@ -63,6 +72,9 @@ class DaySystem {
 
     // Vielleicht passiert heute etwas
     const event = s.eventSystem.processDaily();
+
+    // Helfer: Lohn zahlen, dann erledigen sie ihre Arbeit für den neuen Tag
+    const helpers = s.helperSystem.processDaily();
 
     // Ausbau von Farmhaus, Läden und Projekten
     s.economySystem.processUpgradeConstruction();
@@ -80,6 +92,7 @@ class DaySystem {
       income: {
         riding, hofladen, shop, cafe, research, land: land.income, projects,
         penguins: animals.penguinIncome, pets: jobs.income, event: event ? event.money : 0,
+        wages: -helpers.wages, helperCosts: -helpers.spent, orders: helpers.earned,
       },
       produced: animals.produced,
       processed,
@@ -89,6 +102,10 @@ class DaySystem {
       finished: animals.finished,
       jobs,
       event,
+      beds,
+      helpers,
+      sick: animals.sick,
+      healed: animals.healed,
       seasonStart: s.weatherSystem.getSeasonDay() === 1,
       ridersSent,
       tournamentToday: s.tournamentSystem.isTournamentDay(),

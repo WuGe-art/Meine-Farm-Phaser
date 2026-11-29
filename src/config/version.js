@@ -6,9 +6,24 @@
    selbst, danach über den Knopf unten links.
    ══════════════════════════════════════ */
 
-const GAME_VERSION = '7';
+const GAME_VERSION = '8';
 
 const CHANGELOG = [
+  {
+    version: '8', date: 'November 2026', title: 'Mehr Hof-Arbeit',
+    items: [
+      '🥕 Gemüsebeete: Karotten, Sonnenblumen und Kürbisse säen, gießen und ernten.',
+      '☕ Dein Café hat eine Speisekarte: Pfannkuchen, Kuchen oder Käseplatte bringen mehr Gäste.',
+      '🧺 Du bestimmst, was dein Laden verkauft und was im Lager bleibt.',
+      '👥 Helfer: Stallhilfe, Verkäuferin und Tierpflegerin nehmen dir Arbeit ab.',
+      '🌧️ Wetter: Fahr vor dem Regen das Heu ein und bring die Tiere vor dem Sturm in den Stall.',
+      '🤒 Tiere können krank werden. Medizin oder der Tierarzt machen sie gesund.',
+      '🏗️ Der Futterspeicher hilft jetzt wirklich: größere Futter-Packungen, trockenes Heu.',
+      '📮 Schick einer anderen Farm auf diesem Gerät ein Geschenk.',
+      '⏱️ Wer mag, lässt die Zeit von selbst laufen (Menü → Extras).',
+      '📱 Das Spiel füllt jetzt den ganzen Bildschirm und läuft auch ohne Internet.',
+    ],
+  },
   {
     version: '7', date: 'November 2026', title: 'Feinschliff',
     items: [

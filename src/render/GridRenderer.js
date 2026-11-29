@@ -220,6 +220,10 @@ class GridRenderer {
     if (b.key === 'farmhouse') parts.push('fh' + (G.farmhouse?.level || 1));
     if (config && config.cap > 0) parts.push('n' + this.countInBuilding(b, config));
     if (config && config.isProject) parts.push('p' + this.projectLevel(config));
+    if (config && config.isBed) {
+      const beds = this.scene.bedSystem;
+      parts.push('bed' + beds.visualLevel(b) + ':' + beds.daysLeft(b) + (beds.needsWater(b) ? ':dry' : ''));
+    }
     if (b.paused) parts.push('paused');
     return parts.join('|');
   }
@@ -373,10 +377,22 @@ class GridRenderer {
     const scene = this.scene;
 
     this.renderGroundUnderBuilding(cell, row, col);
-    const level = config.isProject ? this.projectLevel(config) : 0;
+    const beds = this.scene.bedSystem;
+    const level = config.isProject ? this.projectLevel(config) : config.isBed ? beds.visualLevel(bldg) : 0;
     cell.sprites.building = buildingImage(scene, bldg.key, cx, cy - 10, this.tw, this.th, level);
     const projectName = config.isProject ? PROJECT_CONFIG[config.project].levels[level]?.name : null;
-    if (!config.isDecor) this.addLabel(cell, cx, y, projectName || config.name, 14);
+    if (config.isBed) {
+      // Beet: Schild sagt, was ansteht; ein Tropfen heißt „Durst"
+      const ripe = beds.isRipe(bldg);
+      const days = beds.daysLeft(bldg);
+      this.addLabel(cell, cx, y, !bldg.crop ? 'Beet' : ripe ? 'Ernten!' : `noch ${days} ${days === 1 ? 'Tag' : 'Tage'}`, 14);
+      if (beds.needsWater(bldg) || ripe) {
+        cell.sprites.bedHint = scene.add.text(x + this.tw - 8, y + 8, ripe ? '✨' : '💧', { font: '22px Arial' }).setOrigin(1, 0).setDepth(10);
+        scene.tweens.add({ targets: cell.sprites.bedHint, y: y + 3, duration: 500, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
+      }
+    } else if (!config.isDecor) {
+      this.addLabel(cell, cx, y, projectName || config.name, 14);
+    }
 
     // Windmühle: Flügel drehen sich (größere Mühle = schneller)
     if (bldg.key === 'windmuehle') {

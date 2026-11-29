@@ -1,5 +1,5 @@
 /* ══════════════════════════════════════
-   SaveManager — Speichern & Laden (Format v9)
+   SaveManager — Speichern & Laden (Format v10)
 
    Jede Farm hat einen festen Platz (slot_1 bis slot_3) mit zwei Ständen:
    - 'slot_N'       — von Hand gespeichert (💾)
@@ -16,7 +16,7 @@
 
 const SAVE_PREFIX = 'meineFarm_v3_';
 const SAVE_PREFIX_OLD = 'meineFarm_';
-const SAVE_VERSION = 9;
+const SAVE_VERSION = 10;
 const HISTORY_DAYS = 5;
 const FARM_SLOTS = ['slot_1', 'slot_2', 'slot_3'];
 const LEGACY_AUTOSAVE = 'autosave';
@@ -36,7 +36,7 @@ function defaultProducts() {
 
 // Zähler für Ziele und Statistik
 function defaultStats() {
-  return { earned: 0, babies: 0, specialBorn: 0, processed: 0, tournaments: 0, tournamentsWon: 0, retired: 0, petted: 0, events: 0, truffles: 0, soldByHand: 0, mathSolved: 0 };
+  return { earned: 0, babies: 0, specialBorn: 0, processed: 0, tournaments: 0, tournamentsWon: 0, retired: 0, petted: 0, events: 0, truffles: 0, soldByHand: 0, mathSolved: 0, harvested: 0, cured: 0, giftsSent: 0 };
 }
 
 function defaultProjects() {
@@ -82,6 +82,11 @@ const G = {
   learn: defaultLearn(),          // Lern-Extras
   history: [],                    // Geldverlauf: [{ day, money, income }]
   records: defaultRecords(),      // Rekorde
+  cafeMenu: 'drinks',             // Speisekarte des Cafés
+  shelf: {},                      // Laden-Regal: { ei: false } = wird nicht verkauft
+  helpers: defaultHelpers(),      // eingestellte Helfer
+  prep: defaultPrep(),            // Wetter-Vorsorge
+  autoDay: 0,                     // Sekunden bis zum nächsten Tag (0 = nur per Knopf)
   goals: null,                    // wird beim Start einer Farm angelegt (GoalSystem.init)
   projects: defaultProjects(),
   trophies: defaultTrophies(),
@@ -160,6 +165,11 @@ class SaveManager {
         learn: { ...defaultLearn(), ...G.learn },
         history: (G.history || []).map(h => ({ ...h })),
         records: { ...defaultRecords(), ...G.records },
+        cafeMenu: G.cafeMenu || 'drinks',
+        shelf: { ...(G.shelf || {}) },
+        helpers: { ...defaultHelpers(), ...G.helpers },
+        prep: { ...defaultPrep(), ...G.prep },
+        autoDay: G.autoDay || 0,
         goals: G.goals ? { done: [...G.goals.done], tiers: { ...G.goals.tiers } } : null,
         projects: JSON.parse(JSON.stringify(G.projects || defaultProjects())),
         trophies: JSON.parse(JSON.stringify(G.trophies || defaultTrophies())),
@@ -332,6 +342,7 @@ class SaveManager {
         ridingPlan: typeof a.ridingPlan === 'string' ? a.ridingPlan : null,
         bond: clamp(num(a.bond, 0), 0, BOND_MAX),
         pettedDay: typeof a.pettedDay === 'number' && isFinite(a.pettedDay) ? a.pettedDay : null,
+        sick: !!a.sick,
       });
     }
     const maxId = s.animals.reduce((m, a) => Math.max(m, a.id), 0);
@@ -426,6 +437,18 @@ class SaveManager {
     s.records = defaultRecords();
     for (const key of Object.keys(s.records)) s.records[key] = Math.max(0, Math.round(num(src.records?.[key], 0)));
 
+    // Café-Karte, Laden-Regal, Helfer, Wetter-Vorsorge, Zeit
+    s.cafeMenu = CAFE_MENU[src.cafeMenu] ? src.cafeMenu : 'drinks';
+    s.shelf = {};
+    if (src.shelf && typeof src.shelf === 'object') {
+      for (const key of Object.keys(PRODUCT_CONFIG)) if (src.shelf[key] === false) s.shelf[key] = false;
+    }
+    s.helpers = defaultHelpers();
+    for (const key of Object.keys(s.helpers)) s.helpers[key] = !!(src.helpers && src.helpers[key]);
+    s.prep = defaultPrep();
+    for (const key of Object.keys(s.prep)) s.prep[key] = Math.max(0, Math.floor(num(src.prep?.[key], 0)));
+    s.autoDay = AUTO_DAY_OPTIONS.some(o => o.seconds === src.autoDay) ? src.autoDay : 0;
+
     // Raster: unbekannte Gebäude entfernen, Gebäude-IDs eindeutig machen
     const grid = SaveManager.migrateGrid(saveData.grid);
 
@@ -471,6 +494,12 @@ class SaveManager {
           buildDaysLeft: Math.max(0, Number(b.buildDaysLeft) || 0),
           paused: !!b.paused,
         };
+        // Gemüsebeet: was wächst, wie weit, wann zuletzt gegossen
+        if (b.key === 'beet') {
+          out.building.crop = CROP_CONFIG[b.crop] ? b.crop : null;
+          out.building.grown = out.building.crop ? Math.max(0, Math.floor(Number(b.grown) || 0)) : 0;
+          out.building.watered = Math.max(0, Math.floor(Number(b.watered) || 0));
+        }
         if (out.type !== 'farmhouse') out.type = 'building';
       } else if (out.type === 'building') {
         out.type = 'empty';
@@ -513,6 +542,11 @@ class SaveManager {
     G.learn = s.learn;
     G.history = s.history;
     G.records = s.records;
+    G.cafeMenu = s.cafeMenu;
+    G.shelf = s.shelf;
+    G.helpers = s.helpers;
+    G.prep = s.prep;
+    G.autoDay = s.autoDay;
     G.goals = s.goals;
     G.projects = s.projects;
     G.trophies = s.trophies;
@@ -540,6 +574,7 @@ class SaveManager {
           constructing: cell.building.constructing || false,
           buildDaysLeft: cell.building.buildDaysLeft || 0,
           paused: !!cell.building.paused,
+          ...(cell.building.key === 'beet' ? { crop: cell.building.crop || null, grown: cell.building.grown || 0, watered: cell.building.watered || 0 } : {}),
         } : null,
       };
     }));
@@ -650,6 +685,7 @@ class SaveManager {
       localStorage.removeItem(SAVE_PREFIX + slotId);
       localStorage.removeItem(SAVE_PREFIX + autoId);
       localStorage.removeItem(SAVE_PREFIX + SaveManager.historyId(slotId));
+      localStorage.removeItem(SAVE_PREFIX + 'mail_' + slotId);
     } catch (e) { /* ignore */ }
   }
 

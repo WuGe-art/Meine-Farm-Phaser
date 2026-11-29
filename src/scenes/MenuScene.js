@@ -159,7 +159,7 @@ class MenuScene extends Phaser.Scene {
       .setOrigin(1, 1).setInteractive({ useHandCursor: true });
     delBtn.on('pointerdown', () => this.confirmDelete(slot));
 
-    const exportBtn = this.add.text(x + w / 2 - 44, y + h / 2 - 6, '⬇️ Datei', {
+    const exportBtn = this.add.text(x + w / 2 - 44, y + h / 2 - 6, this.canShareFiles() ? '📤 Teilen' : '⬇️ Datei', {
       font: 'bold 11px Arial', color: '#1565C0', backgroundColor: '#e3f2fd', padding: { x: 5, y: 2 }
     }).setOrigin(1, 1).setInteractive({ useHandCursor: true });
     exportBtn.on('pointerup', () => this.exportSlot(info));
@@ -216,21 +216,37 @@ class MenuScene extends Phaser.Scene {
   startNewGame(presetSlotId) {
     uiAskText(this, {
       title: '🌾 Wie soll deine Farm heißen?', value: 'Meine Farm', okLabel: '✅ Los geht\'s',
-      onDone: (name) => this.pickMode(name, (easy) => {
+      onDone: (name) => this.pickMode(name, (easy) => this.pickMath((math) => {
         if (presetSlotId) {
-          this.beginNewGame(presetSlotId, name, easy);
+          this.beginNewGame(presetSlotId, name, easy, math);
           return;
         }
         this.showSlotPicker(`💾 Platz für „${name}" wählen:`, (slot) => {
           if (slot.exists) {
             this.confirm('⚠️ Farm überschreiben?',
               `„${slot.latest.farmName}" (Tag ${slot.latest.meta.day}) wird ersetzt.`,
-              '🗑️ Ja, ersetzen', () => this.beginNewGame(slot.slotId, name, easy));
+              '🗑️ Ja, ersetzen', () => this.beginNewGame(slot.slotId, name, easy, math));
           } else {
-            this.beginNewGame(slot.slotId, name, easy);
+            this.beginNewGame(slot.slotId, name, easy, math);
           }
         });
-      }),
+      })),
+    });
+  }
+
+  // Rechenaufgaben: jede Farm wählt ihre Stufe (später änderbar unter Menü → Extras)
+  pickMath(onPick) {
+    const levels = Object.entries(MATH_LEVELS);
+    const width = 480, height = 110 + levels.length * 46;
+    const panel = new UIPanel(this, { width, height, dim: 0.6, closeOnOverlay: false, title: '🧮 Rechenaufgaben?' });
+    panel.text(width / 2, 48, 'Wer beim Verkaufen richtig rechnet, bekommt an dem Tag 10 % mehr.', {
+      size: 12, color: UI.css.soft, origin: [0.5, 0.5],
+    });
+    levels.forEach(([key, level], i) => {
+      panel.button(width / 2, 88 + i * 46, key === 'off' ? 'Keine Rechenaufgaben' : `Rechnen: ${level.name}`, {
+        bg: key === 'off' ? '#999999' : UI.css.blue, size: 14, padX: 14, padY: 8, fixedWidth: 380, align: 'center', origin: [0.5, 0.5],
+        onClick: () => { panel.close(); onPick(key); },
+      });
     });
   }
 
@@ -252,9 +268,9 @@ class MenuScene extends Phaser.Scene {
     });
   }
 
-  beginNewGame(slotId, farmName, easy) {
+  beginNewGame(slotId, farmName, easy, math) {
     SaveManager.clearFarmSlot(slotId);
-    this.scene.start('FarmScene', { newGame: true, slotId, farmName, easy: !!easy });
+    this.scene.start('FarmScene', { newGame: true, slotId, farmName, easy: !!easy, math });
   }
 
   // ─── Fenster (aus dem UI-Baukasten) ───
@@ -344,12 +360,31 @@ class MenuScene extends Phaser.Scene {
       });
   }
 
-  // ─── Als Datei sichern ───
+  // Tablet oder Handy, das Dateien teilen kann? (Am Rechner ist „als Datei sichern" vertrauter.)
+  canShareFiles() {
+    if (typeof navigator === 'undefined' || !navigator.share || !navigator.canShare) return false;
+    const os = this.sys.game.device.os;
+    const iPadAsMac = navigator.maxTouchPoints > 1 && /Mac/.test(navigator.platform || '');
+    return !!(os.iOS || os.iPad || os.android || iPadAsMac);
+  }
+
+  // ─── Als Datei sichern oder teilen ───
   exportSlot(info) {
     const text = SaveManager.exportText(info.slotId);
     if (!text) {
       this.showMessage('⚠️ Sichern nicht möglich', 'Der Spielstand konnte nicht gelesen werden.');
       return;
+    }
+    // Auf Tablet und Handy: an ein anderes Gerät schicken (Mail, AirDrop, Nachrichten …).
+    // Dort lädt man die Datei mit „Spielstand aus Datei laden".
+    if (this.canShareFiles()) {
+      try {
+        const file = new File([text], SaveManager.exportFileName(info), { type: 'application/json' });
+        if (navigator.canShare({ files: [file] })) {
+          navigator.share({ files: [file], title: `Meine Farm: ${info.farmName}` }).catch(() => {});
+          return;
+        }
+      } catch (e) { /* weiter mit dem Sichern als Datei */ }
     }
     try {
       const blob = new Blob([text], { type: 'application/json' });
