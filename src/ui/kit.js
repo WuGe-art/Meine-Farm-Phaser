@@ -15,22 +15,37 @@ const UI = {
     grey: '#aaaaaa', text: '#333333', soft: '#666666', muted: '#888888', white: '#ffffff',
   },
   depth: { side: 150, modal: 200, toast: 300, transition: 400, confetti: 500 },
+  BASE_WIDTH: 1920,   // für diese Breite sind alle festen Maße des Spiels gedacht
   font(size, bold) { return `${bold ? 'bold ' : ''}${size}px Arial`; },
+
+  // So viele Pixel der Zeichenfläche entsprechen einem Pixel der Grundbreite.
+  // Die Zeichenfläche ist so groß wie ihr Platz auf dem Bildschirm in echten
+  // Pixeln (siehe main.js); feste Maße wie Zoom-Grenzen rechnen damit um.
+  px(scene) {
+    return scene.scale.gameSize.width / UI.BASE_WIDTH;
+  },
+
+  // Schärfe für Schrift in der Welt (Schilder an Gebäuden), solange die
+  // Farm-Szene noch keinen eigenen Wert gesetzt hat (FarmScene.refreshWorldText
+  // passt ihn danach laufend an den Zoom an).
+  worldTextResolution(scene) {
+    return clamp(Math.round(UI.px(scene) * 4) / 4, 0.5, 4);
+  },
   // Größe der Bedien-Fläche (bei skalierter Bedienung kleiner als der Bildschirm)
   size(scene) {
     return { w: scene.W || scene.cameras.main.width, h: scene.H || scene.cameras.main.height };
   },
 
   // ─── Größe der Bedienung ───
-  // Das Spiel rechnet intern mit 1920×1080 und wird auf den Bildschirm
-  // verkleinert: auf einem Laptop auf etwa 70 %, auf einem iPad auf etwa
-  // die Hälfte. Damit Schrift und Knöpfe lesbar bleiben, vergrößern wir
-  // die Bedienung um genau so viel, wie der Bildschirm verkleinert.
+  // Die Bedienung ist für eine Fläche von 1920×1080 entworfen. Auf einem
+  // Laptop ist dafür nur etwa 70 % des Platzes da, auf einem iPad etwa die
+  // Hälfte. Damit Schrift und Knöpfe lesbar bleiben, vergrößern wir die
+  // Bedienung um so viel, wie der Platz kleiner ist (höchstens doppelt) —
+  // umgerechnet in die Pixel der Zeichenfläche.
   computeScale(scene) {
-    const sm = scene.scale;
-    const factor = sm.displaySize.width / sm.gameSize.width;
-    if (!factor || !isFinite(factor)) return 1;
-    return clamp(Math.round((1.05 / factor) * 20) / 20, 1, 2);
+    const factor = scene.scale.displaySize.width / UI.BASE_WIDTH;
+    if (!factor || !isFinite(factor)) return UI.px(scene);
+    return clamp(Math.round((1.05 / factor) * 20) / 20, 1, 2) * UI.px(scene);
   },
 
   // Für eine Bedien-Szene einmal in create() aufrufen. Setzt scene.W / scene.H
@@ -44,9 +59,10 @@ const UI = {
     scene.uiScale = s;
     scene.W = cam.width / s;
     scene.H = cam.height / s;
+    const gameWidth = scene.scale.gameSize.width;
 
     const onResize = () => {
-      if (UI.computeScale(scene) !== scene.uiScale) {
+      if (UI.computeScale(scene) !== scene.uiScale || scene.scale.gameSize.width !== gameWidth) {
         scene.scene.restart(restartData ? restartData() : undefined);
       }
     };
@@ -62,6 +78,23 @@ const UI = {
   },
 };
 
+/* ─── Scharfe Schrift ───
+   Phaser zeichnet jeden Text einmal als kleines Bild. Die Bedienung ist
+   aber vergrößert (siehe computeScale), und ein vergrößertes Bild wird
+   unscharf. Deshalb bekommt jeder Text gleich die Auflösung, in der er am
+   Ende zu sehen ist: in der Bedienung deren Vergrößerung, in der Welt den
+   aktuellen Zoom der Farm. */
+(function sharpText() {
+  if (typeof Phaser === 'undefined') return;
+  const factory = Phaser.GameObjects.GameObjectFactory.prototype;
+  const original = factory.text;
+  factory.text = function (x, y, text, style) {
+    const scene = this.scene;
+    const resolution = scene.uiScale || scene.worldTextRes || UI.worldTextResolution(scene);
+    return original.call(this, x, y, text, Object.assign({ resolution }, style));
+  };
+})();
+
 // Klick = drücken und loslassen auf demselben Objekt, ohne zu wischen.
 // So löst weder ein Wisch durch eine Liste noch das Loslassen über einem
 // gerade erst geöffneten Fenster versehentlich etwas aus.
@@ -73,7 +106,7 @@ function uiOnClick(obj, handler) {
   obj.on('pointerup', (pointer) => {
     if (!armed) return;
     armed = false;
-    if (pointer && pointer.getDistance && pointer.getDistance() > 12) return;
+    if (pointer && pointer.getDistance && pointer.getDistance() > 12 * UI.px(obj.scene)) return;
     if (typeof Sound !== 'undefined') { Sound.unlock(); Sound.play('click'); }
     handler(pointer);
   });

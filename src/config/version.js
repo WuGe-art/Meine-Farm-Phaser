@@ -6,9 +6,16 @@
    selbst, danach über den Knopf unten links.
    ══════════════════════════════════════ */
 
-const GAME_VERSION = '6';
+const GAME_VERSION = '6.1';
 
 const CHANGELOG = [
+  {
+    version: '6.1', date: 'November 2026', title: 'Schärfer',
+    items: [
+      '🔍 Schrift und Bilder sind jetzt scharf, auf dem Laptop und auf dem iPad.',
+      '🐄 Die Tiere haben glatte Kanten statt Treppchen.',
+    ],
+  },
   {
     version: '6', date: 'November 2026', title: 'Lebendiger Hof',
     items: [

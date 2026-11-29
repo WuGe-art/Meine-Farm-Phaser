@@ -6,7 +6,10 @@
    nichts mehr, egal wie viele Formen es enthält.
    ══════════════════════════════════════ */
 
-const LAND_TEX_SCALE = 2;   // doppelte Auflösung → scharf auch im Zoom
+// Doppelte Auflösung → scharf auch im Zoom. Felder (128) werden so 256 Pixel
+// groß: eine Zweierpotenz, nur dafür berechnet die Grafikkarte Zwischenstufen
+// zum sauberen Verkleinern.
+const LAND_TEX_SCALE = 2;
 
 // Zeichnet mit paint(g) in ein Bild der Größe w × h und meldet es unter key an.
 function bakeTexture(scene, key, w, h, paint, scale = LAND_TEX_SCALE) {

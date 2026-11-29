@@ -10,7 +10,7 @@
    ══════════════════════════════════════ */
 
 const ANIMAL_ART_SIZE = 128;
-const ANIMAL_TEXTURE_SIZE = 192;      // 1,5-fach gerastert → scharf auch im Zoom
+const ANIMAL_TEXTURE_SIZE = 256;      // doppelt gerastert; 256 ist eine Zweierpotenz → saubere Kanten beim Verkleinern
 const ANIMAL_ORIGIN_Y = 0.94;         // Füße des Tiers im Bild
 
 const A = (() => {

@@ -560,8 +560,8 @@ function paintMillBlades(g) {
 }
 
 function millBladesImage(scene, x, y) {
-  const tex = bakeTexture(scene, 'bld_mill_blades', 96, 96, g => { g.translateCanvas(48, 48); paintMillBlades(g); });
-  return scene.add.image(x, y, tex).setDisplaySize(96, 96).setDepth(5.5);
+  const tex = bakeTexture(scene, 'bld_mill_blades', 128, 128, g => { g.translateCanvas(64, 64); paintMillBlades(g); });
+  return scene.add.image(x, y, tex).setDisplaySize(128, 128).setDepth(5.5);
 }
 
 /* ─── Als Bild auf die Farm stellen ─── */

@@ -8,6 +8,8 @@
    - Fenster, Meldungen, Kopfzeile: UIScene und src/ui/
    ══════════════════════════════════════ */
 
+// Zoom und Tipp-Strecke gelten für eine 1920 Pixel breite Zeichenfläche und
+// werden auf die echte Breite umgerechnet (UI.px).
 const ZOOM_MIN = 0.4;
 const ZOOM_MAX = 3.0;
 const TAP_MAX_DISTANCE = 10;   // mehr Bewegung = Schieben statt Tippen
@@ -37,6 +39,9 @@ class FarmScene extends Phaser.Scene {
     this._press = null;          // { tile, panned, longPress } solange ein Finger/die Maus unten ist
     this._lastPinchDist = null;
     this.longPressTimer = null;
+    // Schärfe der Schrift in der Welt (folgt dem Zoom)
+    this.worldTextRes = null;
+    this._worldTextTimer = null;
   }
 
   create(data) {
@@ -213,18 +218,54 @@ class FarmScene extends Phaser.Scene {
       if (pointer.event.ctrlKey) {
         this.zoomBy(deltaY < 0 ? 0.05 : -0.05);
       } else {
-        cam.scrollX += deltaX * 0.5 / cam.zoom;
-        cam.scrollY += deltaY * 0.5 / cam.zoom;
+        cam.scrollX += deltaX * 0.5 * UI.px(this) / cam.zoom;
+        cam.scrollY += deltaY * 0.5 * UI.px(this) / cam.zoom;
       }
     });
 
     this.input.addPointer(1); // zweiter Finger für Zwei-Finger-Zoom
+
+    // Ändert sich die Größe der Zeichenfläche (Fenster, Drehen des iPads),
+    // die Farm wieder ganz zeigen
+    const onResize = (gameSize, baseSize, displaySize, previousWidth) => {
+      if (previousWidth && previousWidth !== gameSize.width) this.events.once('preupdate', () => this.fitCamera(1.0));
+    };
+    this.scale.on('resize', onResize);
+    this.events.once('shutdown', () => this.scale.off('resize', onResize));
   }
 
+  // delta in Zoom-Schritten der Grundbreite (0.2 = ein Knopfdruck)
   zoomBy(delta) {
     const cam = this.cameras.main;
-    cam.zoom = Phaser.Math.Clamp(cam.zoom + delta, ZOOM_MIN, ZOOM_MAX);
+    const px = UI.px(this);
+    cam.zoom = Phaser.Math.Clamp(cam.zoom + delta * px, ZOOM_MIN * px, ZOOM_MAX * px);
     this.updateCameraBounds();
+    this.scheduleWorldText();
+  }
+
+  // Schilder und Zahlen in der Welt so groß zeichnen, wie sie beim aktuellen
+  // Zoom zu sehen sind. Zu klein gezeichnet wäre die Schrift unscharf, zu
+  // groß gezeichnet würde sie beim Verkleinern flimmern.
+  refreshWorldText() {
+    const res = clamp(Math.round(this.cameras.main.zoom * 4) / 4, 0.5, 4);
+    if (res === this.worldTextRes) return;
+    this.worldTextRes = res;
+    const visit = (list) => {
+      for (const obj of list) {
+        if (obj.type === 'Text') obj.setResolution(res);
+        else if (obj.list) visit(obj.list);
+      }
+    };
+    visit(this.children.list);
+  }
+
+  // Beim Zoomen erst neu zeichnen, wenn der Zoom kurz stillsteht
+  scheduleWorldText() {
+    if (this._worldTextTimer) this._worldTextTimer.remove();
+    this._worldTextTimer = this.time.delayedCall(150, () => {
+      this._worldTextTimer = null;
+      this.refreshWorldText();
+    });
   }
 
   // Wie weit man schieben darf: Die Farm kann höchstens bis kurz vor die
@@ -250,10 +291,11 @@ class FarmScene extends Phaser.Scene {
     const s = UI.computeScale(this);
     const top = 90 * s, bottom = 56 * s;                      // Höhe der Leisten in Bildschirm-Pixeln
     const freeH = Math.max(100, this.scale.height - top - bottom);
-    cam.setZoom(Math.min(this.scale.width / world.width, freeH / world.height, maxZoom));
+    cam.setZoom(Math.min(this.scale.width / world.width, freeH / world.height, maxZoom * UI.px(this)));
     this.updateCameraBounds();
     // Mitte der Farm in die Mitte der freien Fläche
     cam.centerOn(world.centerX, world.centerY - (top - bottom) / 2 / cam.zoom);
+    this.refreshWorldText();
   }
 
   // ─────────── Eingabe ───────────
@@ -304,7 +346,7 @@ class FarmScene extends Phaser.Scene {
       const p1 = this.input.pointer1, p2 = this.input.pointer2;
       if (p1 && p2 && p1.isDown && p2.isDown) {
         const dist = Phaser.Math.Distance.Between(p1.x, p1.y, p2.x, p2.y);
-        if (this._lastPinchDist !== null) this.zoomBy((dist - this._lastPinchDist) * 0.005);
+        if (this._lastPinchDist !== null) this.zoomBy((dist - this._lastPinchDist) * 0.005 / UI.px(this));
         this._lastPinchDist = dist;
         this._press.panned = true;
         this.cancelLongPress();
@@ -313,7 +355,7 @@ class FarmScene extends Phaser.Scene {
 
       if (!pointer.isDown) return;
       // Erst ab einer kleinen Strecke gilt es als Schieben (Finger wackeln beim Tippen)
-      if (!this._press.panned && pointer.getDistance() <= TAP_MAX_DISTANCE) return;
+      if (!this._press.panned && pointer.getDistance() <= TAP_MAX_DISTANCE * UI.px(this)) return;
       if (this._press.longPress) return; // Gebäude wird gerade verschoben
 
       this._press.panned = true;
