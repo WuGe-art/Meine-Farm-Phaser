@@ -6,9 +6,18 @@
    selbst, danach über den Knopf unten links.
    ══════════════════════════════════════ */
 
-export const GAME_VERSION = '9';
+export const GAME_VERSION = '10';
 
 export const CHANGELOG = [
+  {
+    version: '10', date: 'November 2026', title: 'Ein frischer Look',
+    items: [
+      '✨ Knöpfe, Fenster und Schilder haben jetzt runde Ecken und weiche Schatten.',
+      '🏠 Das Farmhaus ist neu gezeichnet: Holzhaus, Steinhaus, Gutshof und Herrenhaus.',
+      '🧀 Sieben weitere Gebäude sind neu gezeichnet, zum Beispiel Käserei und Windmühle.',
+      '🌟 Fenster gehen sanft auf, die untere Leiste schwebt.',
+    ],
+  },
   {
     version: '9', date: 'November 2026', title: 'Die Alm und neue Gebäude',
     items: [

@@ -11,7 +11,7 @@ import { G, MAX_IMPORT_BYTES, SaveManager } from '../utils/SaveManager.js';
 import { Sound } from '../audio/Sound.js';
 import { paintMenuBackdrop } from '../render/menuArt.js';
 import { ANIMAL_ORIGIN_Y, animalTextureList } from '../render/animalArt.js';
-import { UI, UIPanel, uiAskText, uiConfirm, uiOnClick } from '../ui/kit.js';
+import { UI, UIPanel, uiAskText, uiConfirm, uiOnClick, uiShadow } from '../ui/kit.js';
 import { openNewsPanel } from '../ui/panels/NewsPanel.js';
 
 export class MenuScene extends Phaser.Scene {
@@ -135,8 +135,10 @@ export class MenuScene extends Phaser.Scene {
   }
 
   createFarmCard(x, y, w, h, slot, slotNum) {
-    const bg = this.add.rectangle(x, y, w, h, 0xffffff, 0.92)
+    uiShadow(this, x - w / 2, y - h / 2, w, h, UI.radius.card);
+    const bg = this.add.rectangle(x, y, w, h, 0xffffff, slot.exists ? 0.96 : 0.8)
       .setStrokeStyle(2, slot.exists ? 0x24a56a : 0xcccccc)
+      .setRounded(UI.radius.card)
       .setInteractive({ useHandCursor: true });
 
     if (!slot.exists) {
@@ -145,7 +147,7 @@ export class MenuScene extends Phaser.Scene {
       }).setOrigin(0.5);
       bg.on('pointerdown', () => this.startNewGame(slot.slotId));
       bg.on('pointerover', () => bg.setFillStyle(0xf1f8e9));
-      bg.on('pointerout', () => bg.setFillStyle(0xffffff, 0.92));
+      bg.on('pointerout', () => bg.setFillStyle(0xffffff, 0.8));
       return;
     }
 
@@ -193,8 +195,10 @@ export class MenuScene extends Phaser.Scene {
   }
 
   createLegacyCard(x, y, w, h, info) {
-    const bg = this.add.rectangle(x, y, w, h, 0xffffff, 0.92)
+    uiShadow(this, x - w / 2, y - h / 2, w, h, UI.radius.card);
+    const bg = this.add.rectangle(x, y, w, h, 0xffffff, 0.96)
       .setStrokeStyle(2, 0xFF9800)
+      .setRounded(UI.radius.card)
       .setInteractive({ useHandCursor: true });
     this.add.text(x - w / 2 + 15, y - h / 2 + 8, `⏰ ${info.farmName} — Fortsetzen`, {
       font: 'bold 15px Arial', color: '#333'

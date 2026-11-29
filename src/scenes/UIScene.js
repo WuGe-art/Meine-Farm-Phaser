@@ -14,7 +14,7 @@ import { DAYS_PER_SEASON, WEATHER_TYPES } from '../config/constants.js';
 import { G, SaveManager } from '../utils/SaveManager.js';
 import { Sound } from '../audio/Sound.js';
 import { WeatherFx } from '../render/WeatherFx.js';
-import { UI, uiAskText, uiOnClick } from '../ui/kit.js';
+import { UI, uiAskText, uiOnClick, uiShadow } from '../ui/kit.js';
 import { UIToasts } from '../ui/Toasts.js';
 import { GoalChips } from '../ui/GoalChips.js';
 import { TutorialBubble } from '../ui/TutorialBubble.js';
@@ -45,7 +45,13 @@ export class UIScene extends Phaser.Scene {
     // ─── OBERE STATUSLEISTE ───
     const topBarH = 60;
     // Interaktiv, damit Klicks auf die Leiste nicht die Farm darunter treffen
-    this.topBar = this.add.rectangle(w / 2, 0, w, topBarH, 0xFF6B35, 0.92).setOrigin(0.5, 0).setInteractive();
+    this.topBar = this.add.rectangle(w / 2, 0, w, topBarH, 0xFF6B35, 0.95).setOrigin(0.5, 0).setInteractive();
+    // Heller Schein oben auf der Leiste, weicher Schatten darunter
+    const sheen = this.add.graphics();
+    sheen.fillGradientStyle(0xffffff, 0xffffff, 0xffffff, 0xffffff, 0.2, 0.2, 0, 0);
+    sheen.fillRect(0, 0, w, topBarH * 0.6);
+    sheen.fillGradientStyle(0x000000, 0x000000, 0x000000, 0x000000, 0.2, 0.2, 0, 0);
+    sheen.fillRect(0, topBarH, w, 9);
 
     // LINKS: Farm-Name (anklickbar) und Geld
     this.farmNameText = this.add.text(15, 6, '', { font: 'bold 19px Arial', color: '#FFD700' });
@@ -55,7 +61,7 @@ export class UIScene extends Phaser.Scene {
     // MITTE, Zeile 1: Level mit XP-Balken, Zahl der Tiere
     this.levelText = this.add.text(0, 6, '', { font: 'bold 15px Arial', color: '#FFE0B2' });
     this.xpBarBg = this.add.rectangle(0, 15, 110, 10, 0x000000, 0.28).setOrigin(0, 0.5);
-    this.xpBarFill = this.add.rectangle(0, 15, 0, 10, 0xFFD700, 1).setOrigin(0, 0.5);
+    this.xpBarFill = this.add.rectangle(0, 15, 0, 10, 0xFFD700, 1).setOrigin(0, 0.5).setRounded(5);
     this.xpText = this.add.text(0, 8, '', { font: '12px Arial', color: '#FFE0B2' });
     this.animalText = this.add.text(0, 6, '', { font: '15px Arial', color: '#FFE0B2' });
     uiOnClick(this.animalText, () => openAnimalListPanel(this.farmScene));
@@ -125,7 +131,8 @@ export class UIScene extends Phaser.Scene {
 
     // ─── UNTERE AKTIONSLEISTE (iPad-safe) ───
     const bottomY = h - 30;
-    this.bottomBar = this.add.rectangle(w / 2, bottomY, w, 50, 0x222222, 0.85).setInteractive();
+    uiShadow(this, 8, bottomY - 25, w - 16, 50, 18);
+    this.bottomBar = this.add.rectangle(w / 2, bottomY, w - 16, 50, 0x263238, 0.92).setRounded(18).setInteractive();
 
     const farm = this.farmScene;
     const actions = [
@@ -184,7 +191,7 @@ export class UIScene extends Phaser.Scene {
     this.autoElapsed = 0;
     const barW = this.nextDayBtn.width;
     this.autoBarBg = this.add.rectangle(w - 12, btnY + 21, barW, 4, 0x000000, 0.3).setOrigin(1, 0.5).setVisible(false);
-    this.autoBar = this.add.rectangle(w - 12 - barW, btnY + 21, 0, 4, 0xffe082, 1).setOrigin(0, 0.5).setVisible(false);
+    this.autoBar = this.add.rectangle(w - 12 - barW, btnY + 21, 0, 4, 0xffe082, 1).setOrigin(0, 0.5).setRounded(2).setVisible(false);
     this.time.addEvent({
       delay: 1000, loop: true,
       callback: () => {

@@ -13,7 +13,7 @@ import { MATH_LEVELS } from '../config/learn.js';
 import { AUTO_DAY_OPTIONS } from '../config/farmwork.js';
 import { G } from '../utils/SaveManager.js';
 import { SERVICE_CONFIG } from '../systems/EconomySystem.js';
-import { UI } from '../ui/kit.js';
+import { UI, uiShadow } from '../ui/kit.js';
 import { describeService } from '../ui/panels/InfoPanels.js';
 import { DayReportSetting } from '../ui/panels/DayReportPanel.js';
 import { openStatsPanel, takeFarmPhoto } from '../ui/panels/ExtrasPanels.js';
@@ -34,8 +34,9 @@ export class ShopScene extends Phaser.Scene {
 
     // Panel
     const pw = 600, ph = 500;
-    this.panel = this.add.rectangle(w / 2, h / 2, pw, ph, 0xffffff, 0.95)
-      .setStrokeStyle(3, 0x24a56a);
+    uiShadow(this, w / 2 - pw / 2, h / 2 - ph / 2, pw, ph);
+    this.panel = this.add.rectangle(w / 2, h / 2, pw, ph, 0xffffff, 0.97)
+      .setStrokeStyle(3, 0x24a56a).setRounded(UI.radius.panel);
 
     // Schließen-Button
     this.closeBtn = this.add.text(w / 2 + pw / 2 - 15, h / 2 - ph / 2 + 15, '✕', {

@@ -6,8 +6,8 @@
    Café und Bauernladen wachsen sichtbar mit ihrer Ausbaustufe.
 
    Gezeichnet wird um den Punkt (0, 0) in einem Feld von 128 × 128; der
-   Boden liegt bei y = 42. Die Maler ersetzen die alten einfachen Häuser
-   aus buildingGraphics.js (dort als EXTRA_PAINTERS eingetragen).
+   Boden liegt bei y = 42. Die Maler tragen sich in EXTRA_PAINTERS ein
+   (buildingGraphics.js); von dort holt das Spiel jede Zeichnung.
    ══════════════════════════════════════ */
 
 import { EXTRA_PAINTERS } from './buildingGraphics.js';
@@ -139,9 +139,102 @@ export const BA = {
     g.fillStyle(baShade(color, 0.7)); g.fillRect(x - 5, y - 16, 10, 3);
     g.fillStyle(0xffffff, 0.7); g.fillCircle(x + 2, y - 22, 4); g.fillCircle(x + 6, y - 29, 3);
   },
+
+  // Schornstein ohne Rauch (der Rauch steigt im Spiel auf, siehe FARMHOUSE_SMOKE)
+  stack(g, x, top, bottom, color = 0x8d6e63) {
+    g.fillStyle(color); g.fillRect(x - 4, top, 8, bottom - top);
+    g.fillStyle(0x000000, 0.12); g.fillRect(x, top, 4, bottom - top);
+    g.fillStyle(baShade(color, 0.66)); g.fillRect(x - 5.5, top - 3, 11, 4);
+  },
+
+  // Blumenkasten unter einem Fenster
+  flowerBox(g, x, y, w, colors = [0xe53935, 0xfdd835, 0xe91e63]) {
+    g.fillStyle(0x43a047); for (let i = 0; i < w; i += 4) g.fillCircle(x + i + 2, y - 1, 2.6);
+    colors.forEach((c, i) => { g.fillStyle(c); g.fillCircle(x + 3 + i * (w - 6) / Math.max(1, colors.length - 1), y - 2.5, 2); });
+    g.fillStyle(0x6d4c41); g.fillRect(x - 1, y, w + 2, 3.5);
+  },
+
+  // Fahne an einer Stange
+  flag(g, x, y, color) {
+    g.lineStyle(2, 0x6d4c41); g.lineBetween(x, y, x, y - 18);
+    g.fillStyle(color); g.fillTriangle(x, y - 18, x + 12, y - 14, x, y - 10);
+  },
+
+  // Runder Busch
+  bush(g, x, y, r = 8, color = 0x43a047) {
+    g.fillStyle(baShade(color, 0.8)); g.fillCircle(x + 2, y - r + 3, r);
+    g.fillStyle(color); g.fillCircle(x - 1, y - r + 1, r - 1);
+    g.fillStyle(0xffffff, 0.16); g.fillCircle(x - 3, y - r - 1, r * 0.45);
+  },
 };
 
+// Wo beim Farmhaus der Rauch aufsteigt: Punkt über dem Schornstein, gezählt von der Bildmitte
+export const FARMHOUSE_SMOKE = { 1: { x: 17, y: -40 }, 2: { x: 19, y: -42 }, 3: { x: 28, y: -40 }, 4: { x: 33, y: -52 } };
+
 Object.assign(EXTRA_PAINTERS, {
+  /* ─── Farmhaus: wächst mit jeder Ausbaustufe ─── */
+
+  // Stufe 1 Holzhaus · 2 Steinhaus · 3 Gutshof · 4 Herrenhaus
+  farmhouse(g, level) {
+    if (level <= 1) {
+      BA.shadow(g, 96);
+      BA.stack(g, 17, -34, -8);
+      BA.wall(g, 0, 4, 32, BA_GROUND, 0xc98a4b, 'h');
+      BA.gable(g, 0, 4, 32, -30, 0x7b3f1d);
+      g.fillStyle(0x5d4037); g.fillCircle(0, -8, 5.5); g.fillStyle(0xbfe3ff); g.fillCircle(0, -8, 3.8);   // Dachfenster
+      g.fillStyle(0xbcaaa4); g.fillRect(-22, BA_GROUND - 3, 20, 3);                                       // Stufe vor der Tür
+      BA.door(g, -12, BA_GROUND - 2, 15, 25, 0x5d4037);
+      BA.window(g, 6, 13, 15, 13, 0x2e7d32);
+      BA.flowerBox(g, 5, 27, 17);
+      for (const [x, y] of [[-46, 38], [-39, 38], [-42.5, 32]]) {                                         // Holzstapel
+        g.fillStyle(0x8d6e63); g.fillCircle(x, y, 4); g.fillStyle(0xd7ccc8); g.fillCircle(x, y, 2);
+      }
+      return;
+    }
+    if (level === 2) {
+      BA.shadow(g, 102);
+      BA.stack(g, 19, -36, -8, 0x90a4ae);
+      BA.wall(g, 0, 2, 36, BA_GROUND, 0xd5d9dc, 'stone');
+      BA.gable(g, 0, 2, 36, -32, 0x546e7a);
+      g.fillStyle(0x37474f); g.fillCircle(0, -10, 5.5); g.fillStyle(0xbfe3ff); g.fillCircle(0, -10, 3.8);
+      BA.door(g, 0, BA_GROUND, 16, 27, 0x6d4c41, { arch: true });
+      BA.window(g, -28, 12, 13, 13, 0x1565c0);
+      BA.window(g, 15, 12, 13, 13, 0x1565c0);
+      BA.flowerBox(g, -29, 26, 15); BA.flowerBox(g, 14, 26, 15);
+      BA.bush(g, 46, BA_GROUND, 7);
+      return;
+    }
+    if (level === 3) {
+      BA.shadow(g, 112);
+      BA.stack(g, 28, -34, -8);
+      BA.wall(g, 0, 4, 44, BA_GROUND, 0xf3e2c0, '');
+      BA.slab(g, 0, 4, 44, -22, 0xb23b2e, 6, 14);
+      BA.wall(g, 0, -18, 13, 4, 0xf3e2c0, '');                                                            // Giebel in der Mitte
+      BA.gable(g, 0, -18, 13, -38, 0xb23b2e, 4);
+      BA.window(g, -5, -13, 10, 11);
+      BA.door(g, 0, BA_GROUND, 18, 28, 0x5d4037, { arch: true });
+      for (const x of [-39, -25, 13, 27]) BA.window(g, x, 13, 12, 14);
+      BA.flowerBox(g, -40, 28, 28); BA.flowerBox(g, 12, 28, 28, [0xe91e63, 0xffffff, 0xe53935]);
+      BA.bush(g, -52, BA_GROUND, 7); BA.bush(g, 52, BA_GROUND, 7);
+      return;
+    }
+    // Herrenhaus: zwei Stockwerke, Säulen am Eingang
+    BA.shadow(g, 118);
+    BA.stack(g, -33, -46, -22, 0xa1887f); BA.stack(g, 33, -46, -22, 0xa1887f);
+    BA.wall(g, 0, -14, 46, BA_GROUND, 0xfaf3e0, '');
+    g.fillStyle(0xe0d6c2); g.fillRect(-46, 12, 92, 3);                                                    // Gesims zwischen den Stockwerken
+    BA.slab(g, 0, -14, 46, -36, 0x455a7a, 5, 12);
+    BA.wall(g, 0, -22, 15, BA_GROUND, 0xffffff, '');                                                      // Mittelteil
+    BA.gable(g, 0, -22, 15, -44, 0x455a7a, 4);
+    g.fillStyle(0xffc107); g.fillCircle(0, -30, 3.2);                                                     // goldenes Zeichen im Giebel
+    for (const x of [-41, -28, 17, 30]) { BA.window(g, x, -7, 11, 13); BA.window(g, x, 19, 11, 14); }
+    BA.window(g, -5, -12, 10, 14);
+    BA.door(g, 0, BA_GROUND, 14, 24, 0x4e342e, { arch: true });
+    g.fillStyle(0xfff8e1); g.fillRect(-13, 14, 4, 28); g.fillRect(9, 14, 4, 28);                          // Säulen
+    g.fillStyle(0xe0d6c2); g.fillRect(-16, 11, 32, 4); g.fillRect(-15, BA_GROUND - 3, 30, 3);             // Vordach und Stufe
+    BA.bush(g, -54, BA_GROUND, 7, 0x2e7d32); BA.bush(g, 54, BA_GROUND, 7, 0x2e7d32);
+  },
+
   /* ─── Ställe ─── */
 
   // Hühnerstall auf Stelzen mit Hühnerleiter
@@ -508,5 +601,155 @@ Object.assign(EXTRA_PAINTERS, {
     BA.sign(g, 0, -8, 9, 0xfff8e1);                                                          // Kochmütze
     g.fillStyle(0xffffff); g.fillCircle(-3, -11, 3.5); g.fillCircle(3, -11, 3.5); g.fillCircle(0, -13, 3.5); g.fillRect(-4, -9, 8, 5);
     g.lineStyle(1, 0x9e9e9e); g.strokeRect(-4, -6, 8, 2);
+  },
+
+  /* ─── Verarbeitung ─── */
+
+  // Käserei: Käse-Schild im Giebel, Milchkannen vor der Tür
+  kaeserei(g) {
+    BA.shadow(g, 104);
+    BA.wall(g, 0, -2, 38, BA_GROUND, 0xfff0b8, 'h');
+    BA.gable(g, 0, -2, 38, -36, 0xe08a2e);
+    BA.sign(g, 0, -14, 10, 0xffd23f);
+    g.fillStyle(0xe09f00); g.fillCircle(-3, -16, 2.2); g.fillCircle(4, -12, 1.8); g.fillCircle(2, -19, 1.4);
+    BA.door(g, 0, BA_GROUND, 18, 26, 0x8d5a3b, { arch: true });
+    BA.window(g, -30, 12, 13, 13, 0xe08a2e); BA.window(g, 17, 12, 13, 13, 0xe08a2e);
+    for (const x of [44, 53]) {                                                              // Milchkannen
+      g.fillStyle(0xcfd8dc); g.fillRoundedRect(x - 4, BA_GROUND - 12, 8, 12, 2); g.fillRect(x - 2.5, BA_GROUND - 15, 5, 4);
+      g.fillStyle(0xffffff, 0.6); g.fillRect(x - 3, BA_GROUND - 11, 1.5, 9);
+    }
+  },
+
+  // Bäckerei: Schaufenster mit Broten, Markise, Törtchen-Schild
+  baeckerei(g) {
+    BA.shadow(g, 104);
+    BA.chimney(g, 24, -12, 0x7a4a30);
+    BA.wall(g, 0, -2, 38, BA_GROUND, 0xffe3e8, '');
+    BA.gable(g, 0, -2, 38, -36, 0x8d5a3b);
+    BA.sign(g, 0, -14, 10);
+    g.fillStyle(0xd9a066); g.fillRoundedRect(-4.5, -13, 9, 6, 1.5);
+    g.fillStyle(0xff8fab); g.fillCircle(-2.5, -15, 3.2); g.fillCircle(2.5, -15, 3.2); g.fillCircle(0, -18, 3.2);
+    g.fillStyle(0xe53935); g.fillCircle(0, -21.5, 1.5);
+    BA.door(g, -22, BA_GROUND, 15, 24, 0x8d5a3b);
+    BA.window(g, -4, 16, 32, 18);
+    g.fillStyle(0xc68642); g.fillEllipse(4, 31, 10, 5); g.fillEllipse(15, 31, 10, 5); g.fillEllipse(9.5, 26.5, 10, 5);   // Brote
+    g.fillStyle(0xe0a458); g.fillEllipse(23, 30, 7, 6);
+    BA.awning(g, 0, 5, 36, 7, 0xf06292);
+  },
+
+  // Spinnerei: Wollknäuel-Schild, Korb mit bunter Wolle
+  spinnerei(g) {
+    BA.shadow(g, 104);
+    BA.wall(g, 0, -2, 38, BA_GROUND, 0xdbeafe, 'v');
+    BA.gable(g, 0, -2, 38, -36, 0x5b6b8c);
+    BA.sign(g, 0, -14, 10);
+    g.fillStyle(0xb388ff); g.fillCircle(0, -14, 6.5);
+    g.lineStyle(1.2, 0x7e57c2); g.strokeEllipse(0, -14, 13, 5); g.strokeEllipse(0, -14, 5, 13);
+    BA.door(g, 0, BA_GROUND, 18, 26, 0x6d4c41, { arch: true });
+    BA.window(g, -30, 12, 13, 13, 0x5b6b8c); BA.window(g, 17, 12, 13, 13, 0x5b6b8c);
+    g.fillStyle(0xff8a65); g.fillCircle(45, 33, 4.5); g.fillStyle(0x4fc3f7); g.fillCircle(52, 32, 4.5); g.fillStyle(0xfff176); g.fillCircle(48.5, 29, 4);
+    g.fillStyle(0xa1887f); g.fillRoundedRect(39, 34, 19, 8, 2);                              // Korb
+    g.lineStyle(1, 0x6d4c41, 0.7); g.lineBetween(39, 37, 58, 37);
+  },
+
+  // Windmühle — die Flügel drehen sich als eigenes Bild (siehe GridRenderer);
+  // ihre Nabe sitzt bei y = −30 × s
+  windmuehle(g, level) {
+    const s = 0.8 + level * 0.1;
+    const top = -22 * s;
+    const half = y => 20 * s - (BA_GROUND - y) / (BA_GROUND - top) * 8 * s;                  // halbe Turmbreite auf Höhe y
+    BA.shadow(g, 70 * s + (level >= 2 ? 34 : 0));
+    if (level >= 2) {                                                                        // Müllerhaus
+      BA.wall(g, 37, 18, 15, BA_GROUND, 0xf3e5c8, 'h'); BA.gable(g, 37, 18, 15, 4, 0x8d5a3b, 4);
+      BA.door(g, 37, BA_GROUND, 10, 16, 0x6d4c41);
+    }
+    if (level >= 3) {                                                                        // Lager mit Mehlsäcken
+      BA.wall(g, -39, 22, 13, BA_GROUND, 0xf3e5c8, 'h'); BA.gable(g, -39, 22, 13, 10, 0x8d5a3b, 4);
+      g.fillStyle(0xfff8e1); g.fillRoundedRect(-58, BA_GROUND - 9, 9, 9, 3); g.fillRoundedRect(-52, BA_GROUND - 8, 9, 8, 3);
+    }
+    const tower = [{ x: -20 * s, y: BA_GROUND }, { x: 20 * s, y: BA_GROUND }, { x: 12 * s, y: top }, { x: -12 * s, y: top }];
+    g.fillStyle(0xf7efe0); g.fillPoints(tower, true);
+    g.fillStyle(0x000000, 0.07); g.fillPoints([{ x: 0, y: BA_GROUND }, { x: 20 * s, y: BA_GROUND }, { x: 12 * s, y: top }, { x: 0, y: top }], true);
+    g.fillStyle(0xbdb5a6); g.fillPoints([{ x: -20 * s, y: BA_GROUND }, { x: 20 * s, y: BA_GROUND }, { x: half(31), y: 31 }, { x: -half(31), y: 31 }], true);   // Sockel aus Stein
+    g.lineStyle(1.5, BA_OUTLINE, 0.5); g.strokePoints(tower, true);
+    g.fillStyle(0x8d6e63); g.fillRect(-half(12) - 4, 12, half(12) * 2 + 8, 3);               // Galerie
+    g.lineStyle(1.2, 0x6d4c41); for (let x = -half(12) - 3; x <= half(12) + 3.1; x += (half(12) * 2 + 6) / 6) g.lineBetween(x, 12, x, 6);
+    g.lineBetween(-half(12) - 4, 6, half(12) + 4, 6);
+    g.fillStyle(0x8d5a3b); g.fillTriangle(-16 * s, top, 16 * s, top, 0, -40 * s);            // Haube
+    g.fillStyle(0xffffff, 0.16); g.fillTriangle(-16 * s, top, 0, top, 0, -40 * s);
+    g.lineStyle(2, baShade(0x8d5a3b, 0.6)); g.lineBetween(-16 * s, top, 16 * s, top);
+    BA.door(g, 0, BA_GROUND, 12, 18, 0x6d4c41, { arch: true });
+    BA.window(g, -5, -8, 10, 10);
+  },
+
+  /* ─── Bauprojekte: wachsen mit jeder Stufe ─── */
+
+  streichelzoo(g, level) {
+    BA.shadow(g, 116);
+    g.fillStyle(0xa9d77f); g.fillEllipse(0, 26, 106, 46);                                    // Gehege
+    g.fillStyle(0xc8e6a0); g.fillEllipse(0, 24, 96, 38);
+    g.lineStyle(1.5, 0xfff8e1); g.strokeEllipse(0, 22, 104, 44); g.strokeEllipse(0, 26, 104, 44);
+    g.fillStyle(0xfff8e1);
+    for (let i = 0; i < 14; i++) { const a = (i / 14) * Math.PI * 2; g.fillRoundedRect(Math.cos(a) * 52 - 1.5, 26 + Math.sin(a) * 22 - 9, 3, 11, 1.5); }
+    BA.wall(g, -22, -4, 15, 22, 0xffe0b2, 'v');                                              // Häuschen
+    BA.gable(g, -22, -4, 15, -22, 0xe53935, 4);
+    BA.door(g, -22, 22, 11, 15, 0x6d4c41, { open: true });
+    BA.hay(g, -2, 30, 0.8);
+    g.fillStyle(0x90a4ae); g.fillRoundedRect(-44, 30, 14, 5, 2); g.fillStyle(0x4fc3f7); g.fillRect(-42, 31, 10, 2);   // Tränke
+    g.fillStyle(0x8a5a2b); g.fillRect(12.5, -14, 3, 38); g.fillRect(44.5, -14, 3, 38);       // Eingang mit Wimpeln
+    g.fillStyle(0xffd54f); g.fillRoundedRect(9, -25, 42, 13, 5);
+    g.lineStyle(1.5, 0xe0a800); g.strokeRoundedRect(9, -25, 42, 13, 5);
+    [0xe53935, 0x43a047, 0x1e88e5, 0xfb8c00].forEach((c, i) => { g.fillStyle(c); g.fillTriangle(13 + i * 9, -12, 21 + i * 9, -12, 17 + i * 9, -4); });
+    const balloon = (x, y, color, toX, toY) => {
+      g.lineStyle(1, 0x555555, 0.8); g.lineBetween(x, y + 7, toX, toY);
+      g.fillStyle(color); g.fillEllipse(x, y, 13, 15); g.fillStyle(0xffffff, 0.45); g.fillCircle(x - 2.5, y - 3, 2);
+    };
+    if (level >= 2) { balloon(-45, -26, 0xff7043, -38, -4); balloon(-35, -34, 0x42a5f5, -38, -4); }
+    if (level >= 3) { BA.flag(g, -22, -22, 0x1e88e5); BA.flag(g, 30, -25, 0x43a047); balloon(54, -36, 0xab47bc, 46, -14); }
+  },
+
+  reithalle(g, level) {
+    const w = 40 + level * 6;
+    BA.shadow(g, w * 2.3);
+    g.fillStyle(0x5b7fa6); g.fillEllipse(0, -4, w * 2 + 10, 54);                             // gewölbtes Dach
+    g.fillStyle(0xffffff, 0.15); g.fillEllipse(-w * 0.35, -16, w * 0.9, 14);
+    g.lineStyle(1, baShade(0x5b7fa6, 0.75), 0.7); for (const k of [0.5, 0.8]) g.strokeEllipse(0, -4, (w * 2 + 10) * k, 54);
+    BA.wall(g, 0, -4, w, BA_GROUND, 0xe8edf2, 'v');
+    g.lineStyle(2.5, baShade(0x5b7fa6, 0.6)); g.lineBetween(-w - 5, -4, w + 5, -4);
+    BA.door(g, -9, BA_GROUND, 18, 28, 0x8d6e63, { cross: true });
+    BA.door(g, 9, BA_GROUND, 18, 28, 0x8d6e63, { cross: true });
+    for (let x = -w + 8; x <= w - 19; x += 16) { if (Math.abs(x + 5.5) > 26) BA.window(g, x, 6, 11, 10); }
+    BA.sign(g, 0, -17, 8);
+    g.lineStyle(2.5, 0xb8860b); g.beginPath(); g.arc(0, -16, 4.5, Math.PI * 0.15, Math.PI * 0.85, true); g.strokePath();   // Hufeisen
+    if (level >= 2) BA.flag(g, -w + 4, -20, 0xe53935);
+    if (level >= 3) {
+      BA.flag(g, w - 4, -20, 0x1e88e5);
+      g.fillStyle(0xffd54f); g.fillCircle(0, -36, 5); g.fillStyle(0xb8860b); g.fillRect(-2, -32, 4, 5);              // Pokal
+    }
+  },
+
+  ferienhof(g, level) {
+    const tall = level >= 2;
+    const top = tall ? -16 : -2;
+    BA.shadow(g, 112);
+    BA.wall(g, 0, top, 40, BA_GROUND, 0xfff8e1, '');
+    BA.gable(g, 0, top, 40, top - 32, 0x2e7d32);
+    BA.door(g, 0, BA_GROUND, 16, 25, 0x6d4c41, { arch: true });
+    BA.window(g, -31, 16, 12, 13, 0x2e7d32); BA.window(g, 19, 16, 12, 13, 0x2e7d32);
+    if (tall) {
+      for (const x of [-31, -6, 19]) BA.window(g, x, -10, 12, 12);
+      BA.flowerBox(g, -37, 6, 74, [0xe53935, 0xffb300, 0xe91e63, 0xff7043, 0xffffff]);     // Balkon mit Blumen
+      g.fillStyle(0x8d6e63); g.fillRect(-39, 9, 78, 2.5);
+    } else {
+      BA.flowerBox(g, -32, 30, 14); BA.flowerBox(g, 18, 30, 14);
+    }
+    g.lineStyle(2, 0x6d4c41); g.lineBetween(53, BA_GROUND, 53, 18);                           // Sonnenschirm
+    g.fillStyle(0xff7043); g.fillTriangle(40, 21, 66, 21, 53, 9);
+    g.fillStyle(0xffffff); g.fillTriangle(48.5, 21, 57.5, 21, 53, 9);
+    if (level >= 3) {                                                                        // Pool
+      g.fillStyle(0xd9c896); g.fillRoundedRect(-63, 28, 30, 18, 7);
+      g.fillStyle(0x5ec3f5); g.fillRoundedRect(-60, 31, 24, 12, 5);
+      g.fillStyle(0xffffff, 0.6); g.fillRoundedRect(-56, 34, 8, 2, 1);
+    }
   },
 });

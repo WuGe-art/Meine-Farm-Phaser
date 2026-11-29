@@ -28,6 +28,7 @@ import { addChimneySmoke, animateConstruction } from './effects.js';
 import { LAND_HAS_OWN_GROUND, groundDetailTexture, landTexture, paintFence, wildTexture } from './landArt.js';
 import { almWildTexture, paintAlmFrame } from './almArt.js';
 import { buildingImage, farmhouseImage, millBladesImage } from './buildingGraphics.js';
+import { FARMHOUSE_SMOKE } from './buildingArt.js';
 import { AnimalActor } from './AnimalActor.js';
 
 export const GRID_OFFSET = 50; // Rand links/oben in Welt-Pixeln
@@ -429,7 +430,7 @@ export class GridRenderer {
     const fhLevel = G.farmhouse?.level || 1;
     this.renderGroundUnderBuilding(cell, row, col);
     cell.sprites.building = farmhouseImage(this.scene, fhLevel, cx, cy - 10, this.tw, this.th);
-    addChimneySmoke(this.scene, cell.sprites.building);
+    addChimneySmoke(this.scene, cell.sprites.building, FARMHOUSE_SMOKE[fhLevel]);
     this.addLabel(cell, cx, y, FARMHOUSE_LEVELS[fhLevel]?.name || 'Farmhaus', 15);
   }
 

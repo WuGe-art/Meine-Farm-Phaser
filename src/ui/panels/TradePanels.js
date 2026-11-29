@@ -51,21 +51,22 @@ export function openSellPanel(farm) {
     totalAll += total;
 
     panel.text(15, y, `${pc.emoji} ${withEnglish(pc.name, key)}: ${amount}x`, { size: 14 });
-    panel.button(width - 130, y, `1x (${price}€)`, {
-      bg: UI.css.blue, size: 11, padX: 6, padY: 3,
-      onClick: () => {
-        farm.animalSystem.sellProduct(key, 1);
-        farm.showToast(`💰 1x ${pc.emoji} für ${price}€ verkauft!`);
-        reopen();
-      },
-    });
-    panel.button(width - 15, y, `Alle (${total}€)`, {
+    const sellAll = panel.button(width - 15, y, `Alle (${total}€)`, {
       size: 11, padX: 6, padY: 3, origin: [1, 0],
       onClick: () => {
         farm.withUndo(`${amount}x ${pc.name} verkauft`, () => {
           farm.animalSystem.sellProduct(key);
           farm.showToast(`💰 ${amount}x ${pc.emoji} für ${total}€ verkauft!`);
         });
+        reopen();
+      },
+    });
+    // „1x" steht links neben „Alle", egal wie breit dessen Betrag ist
+    panel.button(width - 15 - sellAll.width - 6, y, `1x (${price}€)`, {
+      bg: UI.css.blue, size: 11, padX: 6, padY: 3, origin: [1, 0],
+      onClick: () => {
+        farm.animalSystem.sellProduct(key, 1);
+        farm.showToast(`💰 1x ${pc.emoji} für ${price}€ verkauft!`);
         reopen();
       },
     });

@@ -482,14 +482,13 @@ export class SaveManager {
     if (!Array.isArray(savedGrid)) return null;
     const seen = new Set();
     let n = 0;
-    return savedGrid.map(row => (Array.isArray(row) ? row : []).map(cell => {
+    const grid = savedGrid.map(row => (Array.isArray(row) ? row : []).map(cell => {
       if (!cell || typeof cell !== 'object') return { type: 'empty', landType: 'gras', building: null };
       const out = {
         type: cell.type || 'empty',
         landType: cell.type === 'locked' ? (cell.landType || null) : (LAND_CONFIG[cell.landType] ? cell.landType : 'gras'),
         building: null,
       };
-      if (cell.farmhouseSection) out.farmhouseSection = cell.farmhouseSection;
       if (Number(cell.fished) > 0) out.fished = Math.floor(Number(cell.fished));   // Bergsee: an diesem Tag geangelt
       const b = cell.building;
       if (b && typeof b === 'object' && BUILDING_CONFIG[b.key]) {
@@ -517,6 +516,29 @@ export class SaveManager {
       }
       return out;
     }));
+    SaveManager.mergeOldFarmhouse(grid);
+    return grid;
+  }
+
+  // Sehr frühe Spielstände hatten ein Farmhaus aus vier Feldern (2×2). Heute
+  // ist es ein Gebäude auf einem Feld. Das erste der vier Felder behält das
+  // Haus, die anderen drei werden freie Wiese.
+  static mergeOldFarmhouse(grid) {
+    const cells = grid.flat();
+    let hasHouse = cells.some(cell => cell.building && cell.building.key === 'farmhouse');
+    for (const cell of cells) {
+      if (cell.type !== 'farmhouse') continue;
+      if (cell.building) {
+        cell.type = 'building';
+      } else if (!hasHouse) {
+        cell.type = 'building';
+        cell.building = { key: 'farmhouse', id: 'farmhouse_1', animals: [], constructing: false, buildDaysLeft: 0, paused: false };
+        hasHouse = true;
+      } else {
+        cell.type = 'empty';
+        cell.landType = 'gras';
+      }
+    }
   }
 
   // ─── Save in Game State übernehmen ───
@@ -601,7 +623,6 @@ export class SaveManager {
         type: cell.type || 'empty',
         landType: cell.landType || (cell.type === 'locked' ? null : 'gras'),
         building: cell.building ? { ...cell.building } : null,
-        farmhouseSection: cell.farmhouseSection,
         fished: cell.fished || 0,
         sprites: {},
         baseTile: null,

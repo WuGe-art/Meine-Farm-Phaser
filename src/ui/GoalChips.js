@@ -91,7 +91,7 @@ export class GoalChips {
 
   chip(x, y, { title, sub, fill, stroke, ratio, pulse, onClick }) {
     const w = this.width, h = 42;
-    const bg = this.add(this.ui.add.rectangle(x + w / 2, y + h / 2, w, h, fill, 0.92).setStrokeStyle(2, stroke));
+    const bg = this.add(this.ui.add.rectangle(x + w / 2, y + h / 2, w, h, fill, 0.95).setStrokeStyle(2, stroke).setRounded(10));
     if (onClick) uiOnClick(bg, onClick); else bg.setInteractive();
     if (pulse) this.ui.tweens.add({ targets: bg, alpha: 0.6, duration: 600, yoyo: true, repeat: -1 });
 

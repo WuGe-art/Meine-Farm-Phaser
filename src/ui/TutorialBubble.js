@@ -7,7 +7,7 @@
    ══════════════════════════════════════ */
 
 import { animalTextureKey } from '../render/animalArt.js';
-import { UI, uiOnClick } from './kit.js';
+import { UI, uiOnClick, uiShadow } from './kit.js';
 
 export class TutorialBubble {
   constructor(ui, farm) {
@@ -32,7 +32,8 @@ export class TutorialBubble {
     const width = 440, height = 86;
     const left = 12, top = ui.H - 60 - height;
 
-    const bg = this.add(ui.add.rectangle(left + width / 2, top + height / 2, width, height, 0xffffff, 0.97).setStrokeStyle(3, UI.color.orange));
+    this.add(uiShadow(ui, left, top, width, height, UI.radius.card));
+    const bg = this.add(ui.add.rectangle(left + width / 2, top + height / 2, width, height, 0xffffff, 0.97).setStrokeStyle(3, UI.color.orange).setRounded(UI.radius.card));
     bg.setInteractive();
     this.add(ui.add.image(left + 8, top + 10, animalTextureKey('hund', 'm', 'braun')).setOrigin(0, 0).setDisplaySize(62, 62));
     this.add(ui.add.text(left + 78, top + 8, `Bello hilft dir · Schritt ${step.number} von ${step.total}`, { font: 'bold 11px Arial', color: UI.css.orange }));

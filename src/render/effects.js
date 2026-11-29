@@ -85,14 +85,14 @@ export function animateConstruction(scene, sprite) {
   });
 }
 
-export function addChimneySmoke(scene, buildingSprite) {
+export function addChimneySmoke(scene, buildingSprite, at = { x: 15, y: -25 }) {
   // Der Timer endet mit dem Gebäude-Bild, sonst sammeln sich Timer an
   const timer = scene.time.addEvent({
     delay: 2000, loop: true,
     callback: () => {
       if (!buildingSprite || !buildingSprite.active) return;
       const smoke = scene.add.circle(
-        buildingSprite.x + 15, buildingSprite.y - 25,
+        buildingSprite.x + at.x, buildingSprite.y + at.y,
         3, 0xffffff, 0.5
       ).setDepth((buildingSprite.depth || 5) + 1);
       scene.tweens.add({
@@ -363,7 +363,7 @@ export function spawnConfetti(scene) {
   for (let i = 0; i < 40; i++) {
     const x = randInt(0, w);
     const size = randInt(4, 10);
-    const piece = ui.add.rectangle(x, -10, size, size, colors[randInt(0, colors.length - 1)])
+    const piece = ui.add.rectangle(x, -10, size, size, colors[randInt(0, colors.length - 1)]).setRounded(0)
       .setDepth(UI.depth.confetti);
     ui.tweens.add({
       targets: piece,

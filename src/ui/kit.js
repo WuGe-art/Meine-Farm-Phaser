@@ -22,6 +22,7 @@ export const UI = {
     grey: '#aaaaaa', text: '#333333', soft: '#666666', muted: '#888888', white: '#ffffff',
   },
   depth: { side: 150, modal: 200, toast: 300, transition: 400, confetti: 500 },
+  radius: { panel: 18, card: 14, box: 8 },   // Rundung der Ecken: Fenster, Karten, kleine Kästen
   BASE_WIDTH: 1920,   // für diese Breite sind alle festen Maße des Spiels gedacht
   font(size, bold) { return `${bold ? 'bold ' : ''}${size}px Arial`; },
 
@@ -104,7 +105,82 @@ export const UI = {
     const styled = Object.assign({ resolution }, style);
     if (typeof styled.font === 'string') styled.font = styled.font.replace('Arial', GAME_FONT);
     if (typeof styled.fontFamily === 'string') styled.fontFamily = styled.fontFamily.replace('Arial', GAME_FONT);
-    return original.call(this, x, y, text, styled);
+    const obj = original.call(this, x, y, text, styled);
+    roundTextBackground(obj, styled);
+    return obj;
+  };
+})();
+
+/* ─── Runde Ecken ───
+   Knöpfe und Schilder sind Texte mit farbigem Hintergrund. Phaser malt
+   diesen Hintergrund als eckigen Kasten. Hier bekommt jeder Text stattdessen
+   einen Kasten mit runden Ecken; deckende Farben bekommen unten einen
+   dunkleren Rand, damit der Knopf aussieht, als stünde er etwas hervor.
+   Im Stil eines Textes lässt sich das steuern:
+     radius: Zahl — Rundung (sonst nach Höhe) · lip: false — ohne Rand unten */
+function roundedPath(ctx, w, h, r) {
+  r = Math.max(0, Math.min(r, w / 2, h / 2));
+  ctx.beginPath();
+  ctx.moveTo(r, 0);
+  ctx.lineTo(w - r, 0); ctx.quadraticCurveTo(w, 0, w, r);
+  ctx.lineTo(w, h - r); ctx.quadraticCurveTo(w, h, w - r, h);
+  ctx.lineTo(r, h); ctx.quadraticCurveTo(0, h, 0, h - r);
+  ctx.lineTo(0, r); ctx.quadraticCurveTo(0, 0, r, 0);
+  ctx.closePath();
+}
+
+// Dunklere Variante einer Farbe wie '#24a56a' oder '#aaa'; null bei durchscheinenden Farben
+function darkerCss(color, factor) {
+  if (typeof color !== 'string') return null;
+  let hex = null;
+  if (/^#[0-9a-f]{6}$/i.test(color)) hex = color.slice(1);
+  else if (/^#[0-9a-f]{3}$/i.test(color)) hex = color.slice(1).split('').map(c => c + c).join('');
+  if (!hex) return null;
+  const ch = i => Math.round(parseInt(hex.slice(i, i + 2), 16) * factor).toString(16).padStart(2, '0');
+  return `#${ch(0)}${ch(2)}${ch(4)}`;
+}
+
+function roundTextBackground(text, style) {
+  const ctx = text.context;
+  if (!ctx || typeof ctx.quadraticCurveTo !== 'function') return;
+  const plainFill = ctx.fillRect.bind(ctx);
+  ctx.fillRect = (x, y, w, h) => {
+    const canvas = text.canvas;
+    // Nur der Hintergrund füllt die ganze Fläche des Textes
+    if (x !== 0 || y !== 0 || w < canvas.width - 1 || h < canvas.height - 1) { plainFill(x, y, w, h); return; }
+    const res = text.style.resolution || 1;
+    const W = canvas.width / res, H = canvas.height / res;
+    const radius = style.radius !== undefined ? style.radius : Math.min(10, H * 0.34);
+    const color = ctx.fillStyle;
+    const dark = style.lip === false ? null : darkerCss(text.style.backgroundColor, 0.78);
+    const lip = dark ? Math.max(2, Math.round(H * 0.09)) : 0;
+    if (dark) {
+      ctx.fillStyle = dark;
+      roundedPath(ctx, W, H, radius);
+      ctx.fill();
+      ctx.fillStyle = color;
+    }
+    roundedPath(ctx, W, H - lip, radius);
+    ctx.fill();
+  };
+  if (text.style.backgroundColor) text.updateText();
+}
+
+/* Kästen (Karten, Zeilen, Balken) in der Bedienung bekommen ebenfalls runde
+   Ecken. Ausnahme: alles, was über die ganze Breite geht (Leisten, Abdunkeln).
+   Wer es anders will, ruft danach setRounded(…) selbst auf. */
+(function roundBoxes() {
+  if (typeof Phaser === 'undefined') return;
+  const factory = Phaser.GameObjects.GameObjectFactory.prototype;
+  const original = factory.rectangle;
+  factory.rectangle = function (x, y, width, height, color, alpha) {
+    const rect = original.call(this, x, y, width, height, color, alpha);
+    const scene = this.scene;
+    if (scene.uiScale && rect.setRounded) {
+      const screen = UI.size(scene).w;
+      if (width < screen - 1 && Math.min(width, height) >= 3) rect.setRounded(Math.min(UI.radius.box, Math.min(width, height) / 2));
+    }
+    return rect;
   };
 })();
 
@@ -144,10 +220,20 @@ export function uiButton(scene, x, y, label, opts = {}) {
   }).setOrigin(origin[0], origin[1]);
   if (onClick) {
     uiOnClick(btn, onClick);
-    btn.on('pointerover', () => btn.setAlpha(0.85));
+    btn.on('pointerover', () => btn.setAlpha(0.88));
     btn.on('pointerout', () => btn.setAlpha(1));
   }
   return btn;
+}
+
+// Weicher Schatten unter einem Kasten (drei Lagen, nach außen heller)
+export function uiShadow(scene, left, top, width, height, radius = UI.radius.panel) {
+  const g = scene.add.graphics();
+  for (const [grow, alpha] of [[12, 0.04], [7, 0.06], [3, 0.09]]) {
+    g.fillStyle(0x000000, alpha);
+    g.fillRoundedRect(left - grow, top - grow + 7, width + grow * 2, height + grow * 2, radius + grow);
+  }
+  return g;
 }
 
 export class UIPanel {
@@ -182,13 +268,23 @@ export class UIPanel {
       else uiOnClick(overlay, () => this.close());
       overlay.input.cursor = 'default';
       this.items.push(overlay);
+      // Abdunkeln blendet sanft ein
+      const dim = overlay.fillAlpha;
+      overlay.setFillStyle(0x000000, 0);
+      scene.tweens.addCounter({ from: 0, to: dim, duration: 160, onUpdate: tween => { if (overlay.active) overlay.setFillStyle(0x000000, tween.getValue()); } });
     }
 
+    this.items.push(uiShadow(scene, this.left, this.top, this.width, this.height).setDepth(this.depth + 0.5));
+
     // Hintergrund ist interaktiv: Klicks auf das Fenster treffen nichts dahinter
-    this.bg = scene.add.rectangle(this.left + this.width / 2, this.top + this.height / 2, this.width, this.height, 0xffffff, 0.96)
+    this.bg = scene.add.rectangle(this.left + this.width / 2, this.top + this.height / 2, this.width, this.height, 0xffffff, 0.97)
       .setStrokeStyle(opts.strokeWidth || 3, opts.stroke !== undefined ? opts.stroke : UI.color.green)
+      .setRounded(UI.radius.panel)
       .setDepth(this.depth + 1).setInteractive();
     this.items.push(this.bg);
+    // Das Fenster „springt" beim Öffnen ganz leicht auf
+    this.bg.setScale(0.965);
+    scene.tweens.add({ targets: this.bg, scaleX: 1, scaleY: 1, duration: 170, ease: 'Back.easeOut' });
 
     if (opts.title) {
       this.title = this.text(this.width / 2, 20, opts.title, { size: 18, bold: true, origin: [0.5, 0.5] });
@@ -319,7 +415,7 @@ export class UIScrollList {
       this.fixedItems.push(panel.button(bx, this.y + this.height, '▼', {
         bg: '#eeeeee', color: UI.css.soft, size: 14, padX: 6, padY: 2, origin: [1, 1], onClick: () => this.scrollBy(3),
       }));
-      this.thumb = panel.add(scene.add.rectangle(0, 0, 4, 10, 0x999999, 0.8), 3);
+      this.thumb = panel.add(scene.add.rectangle(0, 0, 4, 10, 0x999999, 0.8).setRounded(2), 3);
 
       const inside = p => {
         const { x: px, y: py } = UI.point(scene, p);
@@ -428,7 +524,7 @@ export function uiAskText(scene, { title, value = '', maxLength = 40, okLabel = 
   el.setAttribute('autocapitalize', 'words');
   Object.assign(el.style, {
     position: 'fixed', zIndex: '1000', boxSizing: 'border-box', margin: '0',
-    border: '2px solid #24a56a', borderRadius: '6px', background: '#ffffff', color: '#333333',
+    border: '2px solid #24a56a', borderRadius: '10px', background: '#ffffff', color: '#333333',
     fontFamily: 'Arial, sans-serif', fontWeight: 'bold', textAlign: 'center', outline: 'none',
     userSelect: 'text', webkitUserSelect: 'text',
   });

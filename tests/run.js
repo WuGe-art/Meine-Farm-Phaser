@@ -167,6 +167,30 @@ test('Läden: altes Café-Gebäude zählt als Stufe 1, Hofladen erscheint auf de
   assert.strictEqual(game.run('scene.buildingSystem.syncServiceBuildings()'), false);
 });
 
+test('Sehr alter Stand: Farmhaus aus vier Feldern wird ein Haus und drei freie Felder', () => {
+  const game = loadGame();
+  const grid = get(game, `(() => {
+    const cell = (type, extra) => Object.assign({ type, landType: type === 'locked' ? null : 'gras', building: null }, extra);
+    const old = [
+      [cell('locked'), cell('empty'), cell('empty'), cell('locked')],
+      [cell('empty'), cell('farmhouse', { farmhouseSection: 'tl' }), cell('farmhouse', { farmhouseSection: 'tr' }), cell('empty')],
+      [cell('empty'), cell('farmhouse', { farmhouseSection: 'bl' }), cell('farmhouse', { farmhouseSection: 'br' }), cell('building', { building: { key: 'huehnerstall', id: 'bldg_1', animals: [] } })],
+    ];
+    return SaveManager.migrateGrid(old);
+  })()`);
+  const cells = grid.flat();
+  const houses = cells.filter(c => c.building && c.building.key === 'farmhouse');
+  assert.strictEqual(houses.length, 1, 'genau ein Farmhaus');
+  assert.strictEqual(grid[1][1].type, 'building', 'das Haus steht auf dem ersten der vier Felder');
+  assert.strictEqual(grid[1][1].building.id, 'farmhouse_1');
+  for (const c of [grid[1][2], grid[2][1], grid[2][2]]) assert.deepStrictEqual([c.type, c.landType, c.building], ['empty', 'gras', null], 'die anderen drei Felder sind frei');
+  assert.ok(!cells.some(c => c.type === 'farmhouse' || 'farmhouseSection' in c), 'nichts vom alten Aufbau bleibt');
+  assert.strictEqual(grid[2][3].building.key, 'huehnerstall', 'andere Gebäude bleiben');
+  // Ein heutiger Stand bleibt, wie er ist
+  const again = get(game, `SaveManager.migrateGrid(${JSON.stringify(grid)})`);
+  assert.deepStrictEqual(again, grid);
+});
+
 test('Alle drei alten Farmen: laden, 30 Tage spielen, speichern, wieder laden', () => {
   for (const [storageId, slot] of [['autosave', null], ['slot_1', 'slot_1'], ['slot_2', 'slot_2'], ['slot_3', 'slot_3']]) {
     const game = gameWithOldStorage();
