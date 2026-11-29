@@ -3,7 +3,23 @@
    Overlay über FarmScene
    ══════════════════════════════════════ */
 
-class ShopScene extends Phaser.Scene {
+import { formatNumber } from '../utils/helpers.js';
+import { ANIMAL_CONFIG } from '../config/animals.js';
+import { BUILDING_CONFIG } from '../config/buildings.js';
+import { FARMHOUSE_LEVELS, RESEARCH_CONFIG } from '../config/levels.js';
+import { MAX_ACTIVE_ORDERS, PROJECT_CONFIG } from '../config/content.js';
+import { BEAUTY_MAX } from '../config/life.js';
+import { MATH_LEVELS } from '../config/learn.js';
+import { AUTO_DAY_OPTIONS } from '../config/farmwork.js';
+import { G } from '../utils/SaveManager.js';
+import { SERVICE_CONFIG } from '../systems/EconomySystem.js';
+import { UI } from '../ui/kit.js';
+import { describeService } from '../ui/panels/InfoPanels.js';
+import { DayReportSetting } from '../ui/panels/DayReportPanel.js';
+import { openStatsPanel, takeFarmPhoto } from '../ui/panels/ExtrasPanels.js';
+import { openHelperPanel, openMailSendPanel } from '../ui/panels/FarmworkPanels.js';
+
+export class ShopScene extends Phaser.Scene {
   constructor() {
     super('ShopScene');
   }

@@ -5,7 +5,11 @@
    Dafür hat jede Art eine Aufgabe (Daten: src/config/life.js).
    ══════════════════════════════════════ */
 
-class JobSystem {
+import { BUILDING_CONFIG } from '../config/buildings.js';
+import { BEAUTY_MAX, JOB_RULES } from '../config/life.js';
+import { G } from '../utils/SaveManager.js';
+
+export class JobSystem {
   constructor(scene) {
     this.scene = scene;
   }

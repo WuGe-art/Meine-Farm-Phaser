@@ -6,17 +6,11 @@
    überall gleich gelten.
    ══════════════════════════════════════ */
 
-// Level, das zu einer XP-Zahl gehört (eine Tabelle: LEVELS)
-function levelForXp(xp) {
-  let level = 1;
-  for (const lv of LEVELS) {
-    if (xp >= lv.xp) level = lv.level;
-    else break;
-  }
-  return level;
-}
+import { FARMHOUSE_LEVELS, LEVELS, levelForXp } from '../config/levels.js';
+import { G } from '../utils/SaveManager.js';
+import { showLevelBanner, showMoneyFloat, spawnConfetti } from '../render/effects.js';
 
-class ProgressionSystem {
+export class ProgressionSystem {
   constructor(scene) {
     this.scene = scene;
   }

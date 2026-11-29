@@ -5,7 +5,9 @@
    in einem Feld von 128 × 128.
    ══════════════════════════════════════ */
 
-function paintDecorShadow(g, y, w) {
+import { EXTRA_PAINTERS } from './buildingGraphics.js';
+
+export function paintDecorShadow(g, y, w) {
   g.fillStyle(0x000000, 0.12);
   g.fillEllipse(0, y, w, 10);
 }

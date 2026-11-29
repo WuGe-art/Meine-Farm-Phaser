@@ -2,14 +2,14 @@
    Konstanten — Wetter, Jahreszeiten
    ══════════════════════════════════════ */
 
-const WEATHER_TYPES = {
+export const WEATHER_TYPES = {
   sonnig:   { name: 'Sonnig',   emoji: '☀️', prodMult: 1.0 },
   regen:    { name: 'Regen',    emoji: '🌧️', prodMult: 0.9 },
   perfekt:  { name: 'Super!',   emoji: '🌈', prodMult: 1.3 },
   schlecht: { name: 'Sturm',    emoji: '⛈️', prodMult: 0.8 },
 };
 
-const SEASON_CONFIG = {
+export const SEASON_CONFIG = {
   fruehling: { name: 'Frühling', emoji: '🌸', bgColor: 0x87CEEB, grassColor: 0x7BC67E,
     weatherChances: { sonnig: 0.40, regen: 0.25, perfekt: 0.25, schlecht: 0.10 } },
   sommer:    { name: 'Sommer',   emoji: '☀️', bgColor: 0x4CA5FF, grassColor: 0x5DB33F,
@@ -20,10 +20,10 @@ const SEASON_CONFIG = {
     weatherChances: { sonnig: 0.20, regen: 0.15, perfekt: 0.15, schlecht: 0.50 } },
 };
 
-const SEASON_ORDER = ['fruehling', 'sommer', 'herbst', 'winter'];
-const DAYS_PER_SEASON = 6;
+export const SEASON_ORDER = ['fruehling', 'sommer', 'herbst', 'winter'];
+export const DAYS_PER_SEASON = 6;
 
-const LAND_CONFIG = {
+export const LAND_CONFIG = {
   gras:       { name: 'Weidefläche',  emoji: '🟩', price: 100,  minLevel: 1, color: 0x7BC67E, desc: 'Normales Feld zum Bauen', income: 0 },
   wald:       { name: 'Wald',         emoji: '🌲', price: 200,  minLevel: 3, color: 0x2E7D32, desc: '+10€/Tag Holzverkauf', income: 10 },
   steinbruch: { name: 'Steinbruch',   emoji: '⛏️', price: 300,  minLevel: 4, color: 0x9E9E9E, desc: '+15€/Tag Steinverkauf', income: 15 },

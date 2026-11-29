@@ -2,7 +2,12 @@
    WeatherSystem — Wetter & Jahreszeiten
    ══════════════════════════════════════ */
 
-class WeatherSystem {
+import { DAYS_PER_SEASON, SEASON_CONFIG, SEASON_ORDER, WEATHER_TYPES } from '../config/constants.js';
+import { SEASON_EFFECTS } from '../config/life.js';
+import { G } from '../utils/SaveManager.js';
+import { addSeasonalDecoration } from '../render/effects.js';
+
+export class WeatherSystem {
   constructor(scene) {
     this.scene = scene;
   }

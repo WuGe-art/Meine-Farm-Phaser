@@ -5,49 +5,27 @@
    Alle folgen demselben Aufbau: Titel, ein paar Zeilen, Knöpfe unten.
    ══════════════════════════════════════ */
 
-// Gemeinsamer Aufbau.
-//   lines:   [{ text, size, bold, color }] — von oben nach unten
-//   buttons: [{ label, bg, onClick }] — nebeneinander über „Schließen"
-function openInfoPanel(farm, { name, title, stroke, width = 340, lines, buttons = [] }) {
-  const ui = farm.ui();
-  if (!ui) return null;
-  const lineH = 26;
-  const height = 58 + lines.length * lineH + (buttons.length ? 44 : 0) + 40;
-  const panel = new UIPanel(ui, { name, width, height, title, stroke, dim: 0.4 });
+import { formatNumber } from '../../utils/helpers.js';
+import { PRODUCT_CONFIG } from '../../config/animals.js';
+import { BUILDING_CONFIG } from '../../config/buildings.js';
+import { FARMHOUSE_LEVELS, RESEARCH_BUILDING_INCOME, RESEARCH_BUILDING_INCOME_DESC, RESEARCH_CONFIG, RESEARCH_EFFECTS } from '../../config/levels.js';
+import { HORSE_SKILL_MAX, PROCESSING_CONFIG, PROJECT_CONFIG } from '../../config/content.js';
+import { BEAUTY_MAX } from '../../config/life.js';
+import { CAFE_MENU } from '../../config/farmwork.js';
+import { G } from '../../utils/SaveManager.js';
+import { SERVICE_CONFIG } from '../../systems/EconomySystem.js';
+import { hasResearch, researchIdForBuilding } from '../../systems/ResearchSystem.js';
+import { UI, UIPanel, openInfoPanel, uiAskText, uiConfirm } from '../kit.js';
+import { openTournamentPanel } from './TournamentPanel.js';
+import { openCafeMenuPanel, openShelfPanel } from './FarmworkPanels.js';
 
-  let y = 56;
-  for (const line of lines) {
-    panel.text(width / 2, y, line.text, {
-      size: line.size || 13, bold: !!line.bold, color: line.color || UI.css.soft,
-      origin: [0.5, 0.5], wrap: width - 30, align: 'center',
-    });
-    y += lineH;
-  }
-
-  if (buttons.length) {
-    const gap = Math.min(150, (width - 40) / buttons.length);
-    const startX = width / 2 - (buttons.length - 1) * gap / 2;
-    buttons.forEach((b, i) => {
-      panel.button(startX + i * gap, y + 10, b.label, {
-        bg: b.bg || UI.css.blue, padX: 10, padY: 6, origin: [0.5, 0.5],
-        onClick: () => { panel.close(); b.onClick(); },
-      });
-    });
-  }
-
-  panel.button(width / 2, height - 22, '❌ Schließen', {
-    bg: null, color: UI.css.red, size: 13, bold: false, origin: [0.5, 0.5], onClick: () => panel.close(),
-  });
-  return panel;
-}
-
-const moveButton = (farm, row, col) => ({
+export const moveButton = (farm, row, col) => ({
   label: '🔄 Verschieben', bg: UI.css.blue, onClick: () => farm.buildingSystem.startDrag(row, col),
 });
 
 /* ─── Forschungs-Gebäude ─── */
 
-function openResearchPanel(farm, row, col) {
+export function openResearchPanel(farm, row, col) {
   const key = farm.grid[row][col].building.key;
   const rCfg = RESEARCH_CONFIG[researchIdForBuilding(key)];
   if (!rCfg) return null;
@@ -66,7 +44,7 @@ function openResearchPanel(farm, row, col) {
 /* ─── Läden: Hofladen, Café, Bauernladen ─── */
 
 // Was ein Laden auf einer Stufe leistet, in einem Satz
-function describeService(serviceKey, level) {
+export function describeService(serviceKey, level) {
   const svc = SERVICE_CONFIG[serviceKey];
   const cfg = svc.levels[level];
   if (!cfg) return 'Noch nicht gebaut';
@@ -82,7 +60,7 @@ function describeService(serviceKey, level) {
   return `bis zu ${cap} Produkte/Tag zum ${String(cfg.priceMult).replace('.', ',')}-fachen Preis`;
 }
 
-function openServicePanel(farm, row, col) {
+export function openServicePanel(farm, row, col) {
   const bCfg = BUILDING_CONFIG[farm.grid[row][col].building.key];
   const svc = SERVICE_CONFIG[bCfg.service];
   const state = G[svc.stateKey];
@@ -116,7 +94,7 @@ function openServicePanel(farm, row, col) {
 
 /* ─── Reitplatz / Springplatz ─── */
 
-function openRidingPlacePanel(farm, row, col) {
+export function openRidingPlacePanel(farm, row, col) {
   const building = farm.grid[row][col].building;
   const config = BUILDING_CONFIG[building.key];
   const riders = farm.ridingSystem.getRiders(building.id);
@@ -144,7 +122,7 @@ function openRidingPlacePanel(farm, row, col) {
 
 /* ─── Käserei, Bäckerei, Spinnerei ─── */
 
-function openProcessingPanel(farm, row, col) {
+export function openProcessingPanel(farm, row, col) {
   const building = farm.grid[row][col].building;
   const config = BUILDING_CONFIG[building.key];
   const sys = farm.processingSystem;
@@ -174,7 +152,7 @@ function openProcessingPanel(farm, row, col) {
 
 /* ─── Dekoration ─── */
 
-function openDecorPanel(farm, row, col) {
+export function openDecorPanel(farm, row, col) {
   const ui = farm.ui();
   const building = farm.grid[row][col].building;
   const config = BUILDING_CONFIG[building.key];
@@ -208,7 +186,7 @@ function openDecorPanel(farm, row, col) {
 
 /* ─── Bauprojekte ─── */
 
-function openProjectPanel(farm, row, col) {
+export function openProjectPanel(farm, row, col) {
   const key = BUILDING_CONFIG[farm.grid[row][col].building.key].project;
   const cfg = PROJECT_CONFIG[key];
   const sys = farm.projectSystem;
@@ -240,7 +218,7 @@ function openProjectPanel(farm, row, col) {
 /* ─── Auswahl: auf welchen Reitplatz? ─── */
 
 // Je Platz zwei Möglichkeiten: nur heute, oder ab jetzt jeden Tag.
-function openRidingChoicePanel(farm, animal, onDone) {
+export function openRidingChoicePanel(farm, animal, onDone) {
   const ui = farm.ui();
   if (!ui) return null;
   const riding = farm.ridingSystem;
@@ -292,7 +270,7 @@ function openRidingChoicePanel(farm, animal, onDone) {
 
 /* ─── Farmhaus ─── */
 
-function openFarmhousePanel(farm) {
+export function openFarmhousePanel(farm) {
   const ui = farm.ui();
   if (!ui) return null;
   const level = G.farmhouse?.level || 1;

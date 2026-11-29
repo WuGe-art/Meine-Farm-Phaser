@@ -12,7 +12,7 @@
      meineFarm_music = 'on'   → Musik an (Standard: aus)
    ══════════════════════════════════════ */
 
-const Sound = (() => {
+export const Sound = (() => {
   const hasWindow = typeof window !== 'undefined';
   const store = {
     get(key, fallback) {

@@ -4,8 +4,20 @@
    Alle drei sind rollbare Listen (Mausrad, Wischen oder Pfeile).
    ══════════════════════════════════════ */
 
+import { formatNumber } from '../../utils/helpers.js';
+import { ANIMAL_CONFIG, PRODUCT_CONFIG } from '../../config/animals.js';
+import { BUILDING_CONFIG } from '../../config/buildings.js';
+import { LAND_CONFIG } from '../../config/constants.js';
+import { ANIMAL_JOBS } from '../../config/life.js';
+import { G } from '../../utils/SaveManager.js';
+import { withEnglish } from '../../systems/LearnSystem.js';
+import { buildingTexture } from '../../render/buildingGraphics.js';
+import { animalTextureKey } from '../../render/animalArt.js';
+import { describeLand } from '../../render/GridRenderer.js';
+import { UI, UIPanel, UIScrollList, uiOnClick } from '../kit.js';
+
 // Gemeinsamer Rahmen: Titel, optionaler Hinweis, Liste, Schließen-Knopf
-function openListPanel(farm, { name, title, subtitle, width, rowHeight, count, renderRow, closeLabel = '❌ Schließen' }) {
+export function openListPanel(farm, { name, title, subtitle, width, rowHeight, count, renderRow, closeLabel = '❌ Schließen' }) {
   const ui = farm.ui();
   if (!ui) return null;
   const height = Math.min(ui.H - 80, 600);
@@ -29,14 +41,14 @@ function openListPanel(farm, { name, title, subtitle, width, rowHeight, count, r
    Drei Gruppen: Ställe, Betriebe, Deko. Jede Zeile zeigt ein Bild des
    Gebäudes, den Preis und in einem Satz, wozu es gut ist. */
 
-const BUILD_GROUPS = [
+export const BUILD_GROUPS = [
   { key: 'stalls', label: '🐾 Ställe',   title: '🏗️ Stall bauen',   test: c => c.cap > 0 },
   { key: 'works',  label: '🏭 Betriebe', title: '🏗️ Betrieb bauen', test: c => c.cap === 0 && !c.isDecor },
   { key: 'decor',  label: '🌷 Deko',     title: '🌷 Hof schmücken', test: c => !!c.isDecor },
 ];
 
 // Ein Satz: Wozu ist das Gebäude gut?
-function describeBuilding(farm, key, config) {
+export function describeBuilding(farm, key, config) {
   const parts = [];
   if (config.isDecor) {
     parts.push(`Schönheit +${config.beauty}: Besucher zahlen mehr`);
@@ -61,7 +73,7 @@ function describeBuilding(farm, key, config) {
   return parts.join(' · ');
 }
 
-function openBuildMenu(farm, row, col, group = 'stalls') {
+export function openBuildMenu(farm, row, col, group = 'stalls') {
   const ui = farm.ui();
   if (!ui) return null;
   const current = BUILD_GROUPS.find(g => g.key === group) || BUILD_GROUPS[0];
@@ -119,7 +131,7 @@ function openBuildMenu(farm, row, col, group = 'stalls') {
 
 /* ─── Land kaufen (ein gesperrtes Feld freischalten) ─── */
 
-function openLandMenu(farm, row, col) {
+export function openLandMenu(farm, row, col) {
   // Auf der Alm gibt es andere Felder als auf der Farm
   const region = farm.almSystem.regionOf(col);
   const entries = Object.entries(LAND_CONFIG)
@@ -160,7 +172,7 @@ function openLandMenu(farm, row, col) {
 
 /* ─── Tier kaufen ─── */
 
-function openAnimalShop(farm) {
+export function openAnimalShop(farm) {
   const entries = Object.entries(ANIMAL_CONFIG)
     .sort((a, b) => a[1].minLevel - b[1].minLevel || a[1].buyCost - b[1].buyCost);
   const width = 380;

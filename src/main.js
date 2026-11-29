@@ -12,6 +12,15 @@
    nicht — sonst würde die Bedienung zu flach.
    ══════════════════════════════════════ */
 
+import * as parts from './all.js';
+import { clamp } from './utils/helpers.js';
+import { UI } from './ui/kit.js';
+import { BootScene } from './scenes/BootScene.js';
+import { MenuScene } from './scenes/MenuScene.js';
+import { FarmScene } from './scenes/FarmScene.js';
+import { UIScene } from './scenes/UIScene.js';
+import { ShopScene } from './scenes/ShopScene.js';
+
 const BASE_HEIGHT = 1080;
 const MAX_ASPECT = 16 / 9;     // breiter wird die Fläche nicht (dann bleiben links und rechts Ränder)
 const MIN_GAME_WIDTH = 960;
@@ -54,6 +63,9 @@ const config = {
 };
 
 const game = new Phaser.Game(config);
+
+// Zum Nachsehen in der Konsole des Browsers: MeineFarm.game, MeineFarm.G, MeineFarm.SaveManager …
+window.MeineFarm = { game, ...parts };
 
 // Fenster vergrößert, verkleinert, gedreht oder auf einen anderen Bildschirm
 // geschoben: Zeichenfläche wieder an die echten Pixel anpassen

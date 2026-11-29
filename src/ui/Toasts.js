@@ -3,7 +3,9 @@
    Höchstens vier gleichzeitig, die älteste weicht.
    ══════════════════════════════════════ */
 
-class UIToasts {
+import { UI } from './kit.js';
+
+export class UIToasts {
   constructor(scene) {
     this.scene = scene;
     this.items = [];

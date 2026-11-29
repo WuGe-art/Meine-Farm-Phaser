@@ -14,7 +14,11 @@
    Krankheiten.
    ══════════════════════════════════════ */
 
-class CareSystem {
+import { RAIN_WEATHER, SICK_CHANCE, SICK_CHANCE_NEGLECTED, SICK_CURE_COST, SICK_UNHAPPY, STORM_SCARE, STORM_WEATHER, VET_SICK_MULT } from '../config/farmwork.js';
+import { G } from '../utils/SaveManager.js';
+import { hasResearch } from './ResearchSystem.js';
+
+export class CareSystem {
   constructor(scene) {
     this.scene = scene;
     this.sickChance = 1;     // Faktor; Tests stellen ihn auf 0

@@ -4,9 +4,20 @@
    Regeln: BedSystem, EconomySystem, HelperSystem, MailSystem
    ══════════════════════════════════════ */
 
+import { formatNumber } from '../../utils/helpers.js';
+import { ANIMAL_CONFIG, PRODUCT_CONFIG } from '../../config/animals.js';
+import { COAT_RARITY, getCoat } from '../../config/content.js';
+import { CAFE_EURO_PER_GUEST, CAFE_MENU, CROP_CONFIG, HELPER_CONFIG, MAIL_MONEY } from '../../config/farmwork.js';
+import { G } from '../../utils/SaveManager.js';
+import { withEnglish } from '../../systems/LearnSystem.js';
+import { spawnConfetti } from '../../render/effects.js';
+import { animalTextureKey } from '../../render/animalArt.js';
+import { UI, UIPanel, UIScrollList, openInfoPanel, uiConfirm } from '../kit.js';
+import { openBuildMenu } from './ListMenus.js';
+
 /* ─── Gemüsebeet: säen, gießen, ernten ─── */
 
-function openBedPanel(farm, row, col) {
+export function openBedPanel(farm, row, col) {
   const ui = farm.ui();
   if (!ui) return null;
   const bed = farm.grid[row][col].building;
@@ -108,7 +119,7 @@ function openBedPanel(farm, row, col) {
 
 /* ─── Café: Speisekarte ─── */
 
-function openCafeMenuPanel(farm) {
+export function openCafeMenuPanel(farm) {
   const ui = farm.ui();
   if (!ui) return null;
   const econ = farm.economySystem;
@@ -145,7 +156,7 @@ function openCafeMenuPanel(farm) {
 
 /* ─── Laden-Regal: Was verkaufen Hofladen und Bauernladen? ─── */
 
-function openShelfPanel(farm) {
+export function openShelfPanel(farm) {
   const ui = farm.ui();
   if (!ui) return null;
   const keys = Object.keys(PRODUCT_CONFIG);
@@ -179,7 +190,7 @@ function openShelfPanel(farm) {
 
 /* ─── Helfer ─── */
 
-function openHelperPanel(farm) {
+export function openHelperPanel(farm) {
   const ui = farm.ui();
   if (!ui) return null;
   const sys = farm.helperSystem;
@@ -216,13 +227,13 @@ function openHelperPanel(farm) {
 
 /* ─── Post: Geschenk an eine andere Farm auf diesem Gerät ─── */
 
-const MAIL_TABS = [
+export const MAIL_TABS = [
   { key: 'money', label: '💰 Geld' },
   { key: 'animal', label: '🐾 Tier' },
   { key: 'product', label: '📦 Ware' },
 ];
 
-function openMailSendPanel(farm, toSlot, tab = 'money') {
+export function openMailSendPanel(farm, toSlot, tab = 'money') {
   const ui = farm.ui();
   if (!ui) return null;
   const mail = farm.mailSystem;
@@ -318,7 +329,7 @@ function openMailSendPanel(farm, toSlot, tab = 'money') {
 }
 
 // Briefkasten: Geschenke der anderen Farmen annehmen
-function openInboxPanel(farm) {
+export function openInboxPanel(farm) {
   const ui = farm.ui();
   if (!ui) return null;
   const mail = farm.mailSystem;
@@ -356,7 +367,7 @@ function openInboxPanel(farm) {
 
 /* ─── Bergsee: einmal am Tag angeln ─── */
 
-function openLakePanel(farm, row, col) {
+export function openLakePanel(farm, row, col) {
   const cell = farm.grid[row][col];
   const canFish = farm.almSystem.canFish(cell);
   return openInfoPanel(farm, {

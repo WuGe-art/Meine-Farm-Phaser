@@ -4,7 +4,17 @@
    Sichern/Laden als Datei
    ══════════════════════════════════════ */
 
-class MenuScene extends Phaser.Scene {
+import { formatNumber, randInt } from '../utils/helpers.js';
+import { MATH_LEVELS } from '../config/learn.js';
+import { GAME_VERSION, NewsSetting } from '../config/version.js';
+import { G, MAX_IMPORT_BYTES, SaveManager } from '../utils/SaveManager.js';
+import { Sound } from '../audio/Sound.js';
+import { paintMenuBackdrop } from '../render/menuArt.js';
+import { ANIMAL_ORIGIN_Y, animalTextureList } from '../render/animalArt.js';
+import { UI, UIPanel, uiAskText, uiConfirm, uiOnClick } from '../ui/kit.js';
+import { openNewsPanel } from '../ui/panels/NewsPanel.js';
+
+export class MenuScene extends Phaser.Scene {
   constructor() {
     super('MenuScene');
   }

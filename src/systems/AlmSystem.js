@@ -5,7 +5,12 @@
    Daten: src/config/alm.js
    ══════════════════════════════════════ */
 
-class AlmSystem {
+import { randInt } from '../utils/helpers.js';
+import { LAND_CONFIG } from '../config/constants.js';
+import { ALM_MIN_LEVEL, FARM_COLS, FISH_BIG_CATCH } from '../config/alm.js';
+import { G } from '../utils/SaveManager.js';
+
+export class AlmSystem {
   constructor(scene) {
     this.scene = scene;
   }

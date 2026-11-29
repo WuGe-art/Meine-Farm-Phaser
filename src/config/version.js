@@ -6,9 +6,9 @@
    selbst, danach über den Knopf unten links.
    ══════════════════════════════════════ */
 
-const GAME_VERSION = '9';
+export const GAME_VERSION = '9';
 
-const CHANGELOG = [
+export const CHANGELOG = [
   {
     version: '9', date: 'November 2026', title: 'Die Alm und neue Gebäude',
     items: [
@@ -111,7 +111,7 @@ const CHANGELOG = [
   },
 ];
 
-const NewsSetting = {
+export const NewsSetting = {
   seen() {
     try { return localStorage.getItem('meineFarm_seenVersion') === GAME_VERSION; } catch (e) { return true; }
   },

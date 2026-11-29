@@ -6,7 +6,11 @@
    und den Systemen. So lässt sich ein Tag auch im Test durchrechnen.
    ══════════════════════════════════════ */
 
-class DaySystem {
+import { HISTORY_LENGTH, defaultRecords } from '../config/learn.js';
+import { RAIN_WEATHER } from '../config/farmwork.js';
+import { G } from '../utils/SaveManager.js';
+
+export class DaySystem {
   constructor(scene) {
     this.scene = scene;
     this.lastReport = null;

@@ -8,7 +8,10 @@
    Zustand: G.tutorial = { step, done }
    ══════════════════════════════════════ */
 
-class TutorialSystem {
+import { TUTORIAL_REWARD, TUTORIAL_STEPS, defaultTutorial } from '../config/learn.js';
+import { G } from '../utils/SaveManager.js';
+
+export class TutorialSystem {
   constructor(scene) {
     this.scene = scene;
   }
@@ -29,7 +32,7 @@ class TutorialSystem {
   update() {
     if (!this.active()) return false;
     let changed = false;
-    while (G.tutorial.step < TUTORIAL_STEPS.length && TUTORIAL_STEPS[G.tutorial.step].done(this.scene.grid)) {
+    while (G.tutorial.step < TUTORIAL_STEPS.length && TUTORIAL_STEPS[G.tutorial.step].done(G)) {
       G.tutorial.step++;
       changed = true;
     }

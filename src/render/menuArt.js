@@ -6,7 +6,10 @@
    Alles gezeichnet, keine Bilddateien.
    ══════════════════════════════════════ */
 
-function paintMenuBackdrop(scene, w, h) {
+import { seededRandom } from './landArt.js';
+import { buildingTexture, farmhouseImage, millBladesImage } from './buildingGraphics.js';
+
+export function paintMenuBackdrop(scene, w, h) {
   const horizon = Math.round(h * 0.70);
 
   // Himmel: oben kräftig blau, zum Horizont heller

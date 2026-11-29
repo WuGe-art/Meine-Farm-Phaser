@@ -6,7 +6,10 @@
    (siehe EconomySystem.processRidingIncome) und das Pferd ist zurück.
    ══════════════════════════════════════ */
 
-class RidingSystem {
+import { BUILDING_CONFIG } from '../config/buildings.js';
+import { G } from '../utils/SaveManager.js';
+
+export class RidingSystem {
   constructor(scene) {
     this.scene = scene;
   }

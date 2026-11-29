@@ -8,7 +8,22 @@
    iPad-kompatibel mit Safe Area
    ══════════════════════════════════════ */
 
-class UIScene extends Phaser.Scene {
+import { clamp, formatNumber } from '../utils/helpers.js';
+import { FOOD_CONFIG, PRODUCT_CONFIG } from '../config/animals.js';
+import { DAYS_PER_SEASON, WEATHER_TYPES } from '../config/constants.js';
+import { G, SaveManager } from '../utils/SaveManager.js';
+import { Sound } from '../audio/Sound.js';
+import { WeatherFx } from '../render/WeatherFx.js';
+import { UI, uiAskText, uiOnClick } from '../ui/kit.js';
+import { UIToasts } from '../ui/Toasts.js';
+import { GoalChips } from '../ui/GoalChips.js';
+import { TutorialBubble } from '../ui/TutorialBubble.js';
+import { openFoodShopPanel, openSellPanel } from '../ui/panels/TradePanels.js';
+import { openAnimalShop } from '../ui/panels/ListMenus.js';
+import { openAnimalListPanel } from '../ui/panels/AnimalListPanel.js';
+import { openAlbumPanel } from '../ui/panels/AlbumPanel.js';
+
+export class UIScene extends Phaser.Scene {
   constructor() {
     super('UIScene');
     this.ready = false;

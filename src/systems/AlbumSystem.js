@@ -8,12 +8,17 @@
               G.retired = [{ name, type, coat, day }, …] (die letzten RETIRED_MAX)
    ══════════════════════════════════════ */
 
-function albumKey(type, coat) {
+import { ANIMAL_CONFIG } from '../config/animals.js';
+import { ANIMAL_COATS, COAT_RARITY, RETIRED_MAX, getCoat } from '../config/content.js';
+import { BOND_TRUSTING } from '../config/life.js';
+import { G } from '../utils/SaveManager.js';
+
+export function albumKey(type, coat) {
   return `${type}:${getCoat(type, coat).key}`;
 }
 
 // Alle Farben, die es gibt: [{ type, key, name, rarity }]
-function allAlbumCoats() {
+export function allAlbumCoats() {
   const out = [];
   for (const [type, coats] of Object.entries(ANIMAL_COATS)) {
     for (const [key, name, rarity] of coats) out.push({ type, key, name, rarity });
@@ -22,7 +27,7 @@ function allAlbumCoats() {
 }
 
 // Abzeichen: value() liefert den aktuellen Stand, ab target ist es geschafft
-const BADGES = [
+export const BADGES = [
   { id: 'baby1',    emoji: '🐣', name: 'Erstes Baby',        hint: 'Züchte ein Baby',                     value: () => G.stats.babies, target: 1 },
   { id: 'baby50',   emoji: '🍼', name: 'Kinderstube',        hint: 'Züchte 50 Babys',                     value: () => G.stats.babies, target: 50 },
   { id: 'arten',    emoji: '🐾', name: 'Arche',              hint: 'Habe jede der 13 Tierarten im Album', value: a => a.totals().species, target: Object.keys(ANIMAL_COATS).length },
@@ -47,7 +52,7 @@ const BADGES = [
   { id: 'level20',  emoji: '⭐', name: 'Ganz oben',          hint: 'Erreiche Level 20',                   value: () => G.level, target: 20 },
 ];
 
-class AlbumSystem {
+export class AlbumSystem {
   constructor(scene) {
     this.scene = scene;
   }

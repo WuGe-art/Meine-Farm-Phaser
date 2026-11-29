@@ -6,8 +6,15 @@
    der UIScene, damit sie nicht mit der Farm zoomen.
    ══════════════════════════════════════ */
 
+import { clamp, formatNumber, randInt } from '../utils/helpers.js';
+import { BUILDING_CONFIG } from '../config/buildings.js';
+import { G } from '../utils/SaveManager.js';
+import { Sound } from '../audio/Sound.js';
+import { bakeTexture } from './landArt.js';
+import { UI } from '../ui/kit.js';
+
 // Die Bedien-Szene zu einer Farm-Szene (oder null, solange sie nicht läuft)
-function getUiScene(scene) {
+export function getUiScene(scene) {
   if (!scene || !scene.scene) return null;
   if (scene.scene.key === 'UIScene') return scene.ready ? scene : null;
   const ui = scene.scene.get('UIScene');
@@ -15,25 +22,25 @@ function getUiScene(scene) {
 }
 
 // Ton spielen (siehe src/audio/Sound.js)
-function playSound(name) {
+export function playSound(name) {
   if (typeof Sound !== 'undefined') Sound.play(name);
 }
 
 // Welcher Ton zu einer Meldung passt, erkennt man am ersten Zeichen
-const TOAST_SOUNDS = [
+export const TOAST_SOUNDS = [
   ['💸', 'error'], ['⚠️', 'error'], ['❌', 'error'], ['🔒', 'error'],
   ['🍼', 'born'], ['🌿', 'feed'], ['💕', 'love'], ['💾', 'save'],
   ['🏗️', 'build'], ['🛒', 'spend'], ['🗺️', 'spend'], ['🎯', 'born'], ['✨', 'born'],
   ['❤️', 'love'], ['💖', 'born'],
 ];
-function playToastSound(message) {
+export function playToastSound(message) {
   const hit = TOAST_SOUNDS.find(([prefix]) => message.startsWith(prefix));
   if (hit) playSound(hit[1]);
 }
 
 /* ─── Welt ─── */
 
-function animateAnimal(scene, sprite, baseX, baseY) {
+export function animateAnimal(scene, sprite, baseX, baseY) {
   const pattern = randInt(0, 2);
   if (pattern === 0) {
     scene.tweens.add({
@@ -58,7 +65,7 @@ function animateAnimal(scene, sprite, baseX, baseY) {
 
 // Aufploppen beim Bauen. Die Bilder sind in doppelter Auflösung gespeichert
 // und deshalb verkleinert: Die Animation endet bei genau dieser Größe.
-function animateBuildingPlace(scene, sprite) {
+export function animateBuildingPlace(scene, sprite) {
   const sx = sprite.scaleX, sy = sprite.scaleY;
   sprite.setScale(0);
   scene.tweens.add({
@@ -70,7 +77,7 @@ function animateBuildingPlace(scene, sprite) {
   });
 }
 
-function animateConstruction(scene, sprite) {
+export function animateConstruction(scene, sprite) {
   scene.tweens.add({
     targets: sprite, alpha: 0.6,
     duration: 800, yoyo: true, repeat: -1,
@@ -78,7 +85,7 @@ function animateConstruction(scene, sprite) {
   });
 }
 
-function addChimneySmoke(scene, buildingSprite) {
+export function addChimneySmoke(scene, buildingSprite) {
   // Der Timer endet mit dem Gebäude-Bild, sonst sammeln sich Timer an
   const timer = scene.time.addEvent({
     delay: 2000, loop: true,
@@ -99,7 +106,7 @@ function addChimneySmoke(scene, buildingSprite) {
 }
 
 // Bäume am Rand und Frühlingsblumen, passend zur Jahreszeit
-function addSeasonalDecoration(scene) {
+export function addSeasonalDecoration(scene) {
   for (const d of scene._seasonDecor || []) {
     scene.tweens.killTweensOf(d);
     d.destroy();
@@ -146,7 +153,7 @@ function addSeasonalDecoration(scene) {
 }
 
 // Herzchen über glücklichen und trächtigen Tieren (actors: Tier-ID → AnimalActor)
-function spawnAnimalHearts(scene, actors) {
+export function spawnAnimalHearts(scene, actors) {
   const byId = new Map(G.animals.map(a => [a.id, a]));
   for (const actor of Object.values(actors)) {
     const animal = byId.get(actor.id);
@@ -170,7 +177,7 @@ function spawnAnimalHearts(scene, actors) {
 }
 
 // Herzen über Tieren, die gerade gestreichelt wurden
-function petHearts(farm, animalIds) {
+export function petHearts(farm, animalIds) {
   const actors = (farm.gridRenderer && farm.gridRenderer.actors) || {};
   for (const id of animalIds) {
     const actor = actors[id];
@@ -190,7 +197,7 @@ function petHearts(farm, animalIds) {
 
 // Tageswechsel: Abendrot, Nacht mit Mond, Sternen und Licht in den Fenstern,
 // dann Morgensonne. callback läuft, wenn der neue Tag beginnt.
-function playDayTransition(scene, callback) {
+export function playDayTransition(scene, callback) {
   const ui = getUiScene(scene);
   if (!ui) { if (callback) callback(); return; }
   playSound('night');
@@ -255,7 +262,7 @@ function playDayTransition(scene, callback) {
 }
 
 // Schwebende „+12€" / „-80€" unter der Kopfzeile
-function showMoneyFloat(scene, amount) {
+export function showMoneyFloat(scene, amount) {
   const ui = getUiScene(scene);
   if (!ui) return;
   playSound(amount > 0 ? 'coin' : 'spend');
@@ -275,7 +282,7 @@ function showMoneyFloat(scene, amount) {
 }
 
 // Münzen fliegen von der Mitte zur Geldanzeige, die kurz aufleuchtet
-function flyCoins(ui, amount) {
+export function flyCoins(ui, amount) {
   if (!ui.moneyText) return;
   const { w } = UI.size(ui);
   const key = bakeTexture(ui, 'fx_coin', 16, 16, g => {
@@ -299,7 +306,7 @@ function flyCoins(ui, amount) {
 }
 
 // Großes Banner beim Level-Aufstieg: Sterne fliegen auseinander
-function showLevelBanner(scene, level, title) {
+export function showLevelBanner(scene, level, title) {
   const ui = getUiScene(scene);
   if (!ui) return;
   const { w, h } = UI.size(ui);
@@ -328,7 +335,7 @@ function showLevelBanner(scene, level, title) {
 
 // Funkeln über einem neugeborenen Tier (mehrmals, damit man es nach dem
 // Tagesbericht noch sieht)
-function birthSparkle(farm, animalIds) {
+export function birthSparkle(farm, animalIds) {
   const actors = (farm.gridRenderer && farm.gridRenderer.actors) || {};
   for (const id of animalIds) {
     const actor = actors[id];
@@ -347,7 +354,7 @@ function birthSparkle(farm, animalIds) {
 }
 
 // Konfetti beim Level-Aufstieg
-function spawnConfetti(scene) {
+export function spawnConfetti(scene) {
   const ui = getUiScene(scene);
   if (!ui) return;
   playSound('levelup');

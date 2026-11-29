@@ -6,6 +6,9 @@
    TournamentSystem.
    ══════════════════════════════════════ */
 
+import { PRODUCT_CONFIG } from './animals.js';
+import { BUILDING_CONFIG } from './buildings.js';
+
 /* ─── Verarbeitete Produkte ─── */
 // Entstehen in Käserei, Bäckerei und Spinnerei und bringen deutlich mehr
 // als die Zutaten.
@@ -18,7 +21,7 @@ Object.assign(PRODUCT_CONFIG, {
 // Rezepte: aus den Zutaten wird 1 Produkt, höchstens perDay-mal am Tag.
 //   products: so viele Stück aus dieser Gruppe (die zuerst genannten zuerst)
 //   food:     so viel Futter aus dem Lager
-const PROCESSING_CONFIG = {
+export const PROCESSING_CONFIG = {
   kaeserei:  { product: 'kaese',    perDay: 5, products: { from: ['milch', 'ziegenmilch'], amount: 2 } },
   baeckerei: { product: 'kuchen',   perDay: 6, products: { from: ['ei'], amount: 3 }, food: { key: 'getreide', amount: 5 } },
   spinnerei: { product: 'pullover', perDay: 4, products: { from: ['wolle', 'lamawolle', 'alpakawolle'], amount: 2 } },
@@ -33,7 +36,7 @@ Object.assign(BUILDING_CONFIG, {
 /* ─── Große Bauprojekte ─── */
 // Teuer, drei Stufen, jede bringt dauerhaft etwas. Gebaut wird im Menü
 // „Projekte"; das Gebäude erscheint dann von selbst auf dem Hof.
-const PROJECT_CONFIG = {
+export const PROJECT_CONFIG = {
   windmuehle: {
     name: 'Windmühle', emoji: '🌬️', building: 'windmuehle', minLevel: 8,
     levels: [null,
@@ -80,7 +83,7 @@ for (const [key, p] of Object.entries(PROJECT_CONFIG)) {
 // rarity: 1 gewöhnlich, 2 besonders, 3 selten, 4 legendär.
 // Die erste Farbe einer Art ist die Standardfarbe. Gekaufte Tiere haben
 // eine gewöhnliche Farbe; seltenere entstehen nur bei der Zucht.
-const COAT_RARITY = {
+export const COAT_RARITY = {
   1: { name: 'gewöhnlich', stars: '',    sellMult: 1 },
   2: { name: 'besonders',  stars: '★',   sellMult: 1.5 },
   3: { name: 'selten',     stars: '★★',  sellMult: 3 },
@@ -88,9 +91,9 @@ const COAT_RARITY = {
 };
 
 // Chance, dass ein Baby eine Stufe seltener wird als die Farbe, die es erbt
-const COAT_UPGRADE_CHANCE = { 1: 0.10, 2: 0.06, 3: 0.03 };
+export const COAT_UPGRADE_CHANCE = { 1: 0.10, 2: 0.06, 3: 0.03 };
 
-const ANIMAL_COATS = {
+export const ANIMAL_COATS = {
   huhn:      [['weiss', 'Weiß', 1], ['braun', 'Braun', 1], ['schwarz', 'Schwarz', 2], ['gold', 'Gold', 3]],
   hund:      [['braun', 'Braun', 1], ['schwarz', 'Schwarz', 1], ['weiss', 'Weiß', 2], ['gold', 'Golden', 3]],
   kaninchen: [['weiss', 'Weiß', 1], ['grau', 'Grau', 1], ['braun', 'Braun', 2], ['schwarz', 'Schwarz', 2], ['rosa', 'Zuckerwatte', 4]],
@@ -107,34 +110,34 @@ const ANIMAL_COATS = {
 };
 
 // Angaben zu einer Fellfarbe: { key, name, rarity } (unbekannt → Standardfarbe)
-function getCoat(type, coatKey) {
+export function getCoat(type, coatKey) {
   const list = ANIMAL_COATS[type] || [];
   const hit = list.find(c => c[0] === coatKey) || list[0];
   return hit ? { key: hit[0], name: hit[1], rarity: hit[2] } : { key: 'standard', name: '', rarity: 1 };
 }
 
-function coatsOfRarity(type, rarity) {
+export function coatsOfRarity(type, rarity) {
   return (ANIMAL_COATS[type] || []).filter(c => c[2] === rarity).map(c => c[0]);
 }
 
 /* ─── Reitturniere ─── */
-const TOURNAMENT_EVERY_DAYS = 6;     // am letzten Tag jeder Jahreszeit
-const TOURNAMENT_FIELD = 5;          // so viele Gegner treten an
+export const TOURNAMENT_EVERY_DAYS = 6;     // am letzten Tag jeder Jahreszeit
+export const TOURNAMENT_FIELD = 5;          // so viele Gegner treten an
 
-const TOURNAMENT_LEAGUES = {
+export const TOURNAMENT_LEAGUES = {
   dorf:  { name: 'Dorfturnier',         emoji: '🎀', minLevel: 5,  fee: 50,  prizes: [300, 150, 75],     rivals: [10, 35] },
   kreis: { name: 'Kreisturnier',        emoji: '🏵️', minLevel: 8,  fee: 200, prizes: [1200, 600, 300],   rivals: [35, 65] },
   land:  { name: 'Landesmeisterschaft', emoji: '🏆', minLevel: 12, fee: 800, prizes: [5000, 2500, 1000], rivals: [65, 95] },
 };
 
-const TOURNAMENT_RIVALS = ['Sternschnuppe', 'Donnerhuf', 'Wirbelwind', 'Morgentau', 'Feuerpfeil', 'Silbermond',
+export const TOURNAMENT_RIVALS = ['Sternschnuppe', 'Donnerhuf', 'Wirbelwind', 'Morgentau', 'Feuerpfeil', 'Silbermond',
   'Nordwind', 'Goldregen', 'Sausewind', 'Kleiner Prinz', 'Mondschein', 'Wildfang', 'Kastanie', 'Sommernacht'];
 
 // Reitplätze trainieren die Pferde nebenbei: Können pro Reitstunde
 BUILDING_CONFIG.reitplatz.training = 2;
 BUILDING_CONFIG.springplatz.training = 3;
-const HORSE_SKILL_MAX = 100;
+export const HORSE_SKILL_MAX = 100;
 
 /* ─── Aufträge, Gnadenhof ─── */
-const MAX_ACTIVE_ORDERS = 3;         // so viele Aufträge kann man gleichzeitig annehmen
-const RETIRED_MAX = 40;              // so viele Tiere merkt sich der Gnadenhof
+export const MAX_ACTIVE_ORDERS = 3;         // so viele Aufträge kann man gleichzeitig annehmen
+export const RETIRED_MAX = 40;              // so viele Tiere merkt sich der Gnadenhof

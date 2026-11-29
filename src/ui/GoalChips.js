@@ -7,7 +7,15 @@
    Mit dem 🎯-Knopf lässt sich die Leiste ein- und ausklappen.
    ══════════════════════════════════════ */
 
-class GoalChips {
+import { formatNumber } from '../utils/helpers.js';
+import { PRODUCT_CONFIG } from '../config/animals.js';
+import { spawnConfetti } from '../render/effects.js';
+import { uiOnClick } from './kit.js';
+import { openTournamentPanel } from './panels/TournamentPanel.js';
+import { openAnimalListPanel } from './panels/AnimalListPanel.js';
+import { openInboxPanel } from './panels/FarmworkPanels.js';
+
+export class GoalChips {
   constructor(ui, farm) {
     this.ui = ui;
     this.farm = farm;

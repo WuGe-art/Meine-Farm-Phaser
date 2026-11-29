@@ -6,7 +6,9 @@
    der letzte Schritt und nur am selben Spieltag.
    ══════════════════════════════════════ */
 
-class UndoSystem {
+import { G, SaveManager } from '../utils/SaveManager.js';
+
+export class UndoSystem {
   constructor(scene) {
     this.scene = scene;
     this.entry = null;   // { label, day, data }

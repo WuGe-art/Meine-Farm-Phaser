@@ -8,14 +8,57 @@
    - Fenster, Meldungen, Kopfzeile: UIScene und src/ui/
    ══════════════════════════════════════ */
 
+import { applyEmojiFallbacks, clamp } from '../utils/helpers.js';
+import { BUILDING_CONFIG } from '../config/buildings.js';
+import { MATH_LEVELS } from '../config/learn.js';
+import { ALM_MIN_LEVEL } from '../config/alm.js';
+import { G, SaveManager } from '../utils/SaveManager.js';
+import { GRID_COLS, GRID_ROWS, createStartGrid, padGrid, resetGameState } from '../systems/FarmSetup.js';
+import { AnimalSystem } from '../systems/AnimalSystem.js';
+import { EconomySystem } from '../systems/EconomySystem.js';
+import { BuildingSystem } from '../systems/BuildingSystem.js';
+import { WeatherSystem } from '../systems/WeatherSystem.js';
+import { ProgressionSystem } from '../systems/ProgressionSystem.js';
+import { OrderSystem } from '../systems/OrderSystem.js';
+import { ResearchSystem } from '../systems/ResearchSystem.js';
+import { RidingSystem } from '../systems/RidingSystem.js';
+import { ProcessingSystem } from '../systems/ProcessingSystem.js';
+import { ProjectSystem } from '../systems/ProjectSystem.js';
+import { TournamentSystem } from '../systems/TournamentSystem.js';
+import { GoalSystem } from '../systems/GoalSystem.js';
+import { AlbumSystem } from '../systems/AlbumSystem.js';
+import { RoutineSystem } from '../systems/RoutineSystem.js';
+import { JobSystem } from '../systems/JobSystem.js';
+import { EventSystem } from '../systems/EventSystem.js';
+import { LearnSystem } from '../systems/LearnSystem.js';
+import { TutorialSystem } from '../systems/TutorialSystem.js';
+import { UndoSystem } from '../systems/UndoSystem.js';
+import { BedSystem } from '../systems/BedSystem.js';
+import { CareSystem } from '../systems/CareSystem.js';
+import { HelperSystem } from '../systems/HelperSystem.js';
+import { MailSystem } from '../systems/MailSystem.js';
+import { AlmSystem } from '../systems/AlmSystem.js';
+import { DaySystem } from '../systems/DaySystem.js';
+import { Sound } from '../audio/Sound.js';
+import { birthSparkle, getUiScene, playDayTransition, playToastSound, spawnAnimalHearts } from '../render/effects.js';
+import { GridRenderer } from '../render/GridRenderer.js';
+import { FarmLife } from '../render/FarmLife.js';
+import { UI } from '../ui/kit.js';
+import { closeStallPanel, openBuildingPanel } from '../ui/panels/StallPanel.js';
+import { openFarmhousePanel } from '../ui/panels/InfoPanels.js';
+import { openSavePickerPanel } from '../ui/panels/TradePanels.js';
+import { openBuildMenu, openLandMenu } from '../ui/panels/ListMenus.js';
+import { DayReportSetting, openDayReport } from '../ui/panels/DayReportPanel.js';
+import { openLakePanel } from '../ui/panels/FarmworkPanels.js';
+
 // Zoom und Tipp-Strecke gelten für eine 1920 Pixel breite Zeichenfläche und
 // werden auf die echte Breite umgerechnet (UI.px).
-const ZOOM_MIN = 0.4;
-const ZOOM_MAX = 3.0;
-const TAP_MAX_DISTANCE = 10;   // mehr Bewegung = Schieben statt Tippen
-const LONG_PRESS_MS = 400;     // so lange halten = Gebäude verschieben
+export const ZOOM_MIN = 0.4;
+export const ZOOM_MAX = 3.0;
+export const TAP_MAX_DISTANCE = 10;   // mehr Bewegung = Schieben statt Tippen
+export const LONG_PRESS_MS = 400;     // so lange halten = Gebäude verschieben
 
-class FarmScene extends Phaser.Scene {
+export class FarmScene extends Phaser.Scene {
   constructor() {
     super('FarmScene');
     this.GRID_COLS = GRID_COLS;

@@ -2,10 +2,16 @@
    Extras — Rechenaufgabe, Statistik, Foto der Farm
    ══════════════════════════════════════ */
 
+import { formatNumber } from '../../utils/helpers.js';
+import { defaultRecords } from '../../config/learn.js';
+import { G } from '../../utils/SaveManager.js';
+import { spawnConfetti } from '../../render/effects.js';
+import { GAME_FONT, UI, UIPanel } from '../kit.js';
+
 /* ─── Rechenaufgabe ───
    Richtig gelöst: heute 10 % mehr beim Verkauf von Hand.
    after() läuft, wenn das Fenster zugeht (z. B. Verkaufs-Fenster wieder öffnen). */
-function openMathPanel(farm, after) {
+export function openMathPanel(farm, after) {
   const ui = farm.ui();
   if (!ui) return null;
   const learn = farm.learnSystem;
@@ -43,7 +49,7 @@ function openMathPanel(farm, after) {
 }
 
 /* ─── Statistik: Geldverlauf und Rekorde ─── */
-function openStatsPanel(farm) {
+export function openStatsPanel(farm) {
   const ui = farm.ui();
   if (!ui) return null;
   const width = 620, height = Math.min(ui.H - 20, 470);
@@ -116,7 +122,7 @@ function openStatsPanel(farm) {
 /* ─── Foto der Farm ───
    Zeigt kurz die ganze Farm ohne Bedienung, macht ein Bild davon, schreibt
    Name und Tag darunter und speichert es als Datei. */
-function takeFarmPhoto(farm) {
+export function takeFarmPhoto(farm) {
   const ui = farm.ui();
   if (!ui) return;
   ui.closeAllPanels();

@@ -2,7 +2,7 @@
    BUILDING_CONFIG — Gebäude-Definitionen
    ══════════════════════════════════════ */
 
-const BUILDING_CONFIG = {
+export const BUILDING_CONFIG = {
   farmhouse:     { name: 'Farmhaus',       emoji: '🏠', cap: 0,  types: [],          price: 0,    minLevel: 1,  buildDays: 0, asset: 'woodWallDoorClosed' },
   huehnerstall:  { name: 'Hühnerstall',    emoji: '🐔', cap: 5,  types: ['huhn'],    price: 80,   minLevel: 1,  buildDays: 0, asset: 'fenceHigh' },
   hundehuette:   { name: 'Hundehütte',     emoji: '🐕', cap: 2,  types: ['hund'],    price: 60,   minLevel: 1,  buildDays: 0, asset: 'woodWallWindow' },

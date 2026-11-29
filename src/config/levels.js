@@ -2,7 +2,7 @@
    Levels, Hofladen, Café, Forschung
    ══════════════════════════════════════ */
 
-const LEVELS = [
+export const LEVELS = [
   { level:1,  xp:0,      title:'🌱 Anfänger',         badge:'🌱 Lv1' },
   { level:2,  xp:150,    title:'🌿 Lehrling',         badge:'🌿 Lv2' },
   { level:3,  xp:400,    title:'🌾 Bauer',            badge:'🌾 Lv3' },
@@ -25,28 +25,28 @@ const LEVELS = [
   { level:20, xp:280000, title:'🦄 Einhorn-Status',   badge:'🦄 Lv20' },
 ];
 
-const HOFLADEN_LEVELS = [
+export const HOFLADEN_LEVELS = [
   null,
   { level:1, name:'Marktstand',   priceMult:2.0, capacity:10, cost:200,  buildDays:0, reqTypes:2 },
   { level:2, name:'Hofladen',     priceMult:2.5, capacity:20, cost:800,  buildDays:1, reqTypes:3 },
   { level:3, name:'Bio-Hofladen', priceMult:3.0, capacity:40, cost:2500, buildDays:2, reqTypes:4 },
 ];
 
-const CAFE_LEVELS = [
+export const CAFE_LEVELS = [
   null,
   { level:1, name:'Imbissbude',       income:50,  reqProducts:{ei:2},            cost:1000,  buildDays:2 },
   { level:2, name:'Hofcafé',          income:120, reqProducts:{ei:3,milch:2},    cost:3000,  buildDays:3 },
   { level:3, name:'Bauernrestaurant', income:250, reqProducts:{ei:5,milch:3},    cost:8000,  buildDays:5 },
 ];
 
-const SHOP_LEVELS = [
+export const SHOP_LEVELS = [
   null,
   { level:1, name:'Marktstand',      priceMult:2.0, capacity:15, cost:5000,  buildDays:5 },
   { level:2, name:'Dorfladen',       priceMult:2.5, capacity:30, cost:10000, buildDays:6 },
   { level:3, name:'Bio-Feinkost',    priceMult:3.5, capacity:50, cost:20000, buildDays:8 },
 ];
 
-const RESEARCH_CONFIG = {
+export const RESEARCH_CONFIG = {
   premium_futter:   { name:'Premium-Futter',    emoji:'🥗', cost:600,  days:3, desc:'Milch +25%, Eier +20%' },
   brutkasten:       { name:'Brutkasten',         emoji:'🥚', cost:800,  days:3, desc:'Tragezeit -30%' },
   tierarzt:         { name:'Tierarzt-Station',   emoji:'🏥', cost:1000, days:4, desc:'Tiere leben 20% länger' },
@@ -56,7 +56,7 @@ const RESEARCH_CONFIG = {
 };
 
 // Wirkung der Forschungen — eine Stelle für alle Zahlen
-const RESEARCH_EFFECTS = {
+export const RESEARCH_EFFECTS = {
   premiumMilk: 1.25,      // premium_futter: Milch & Ziegenmilch
   premiumEggs: 1.20,      // premium_futter: Eier
   breedDaysMult: 0.70,    // brutkasten
@@ -66,33 +66,43 @@ const RESEARCH_EFFECTS = {
   twinChance: 0.25,       // genetik
   rareCoatMult: 2,        // genetik: seltene Fellfarben doppelt so oft
 };
-const HUNGER_PER_DAY = 15;
+export const HUNGER_PER_DAY = 15;
 
 // Tägliches Einkommen der Forschungs-Gebäude
-const RESEARCH_BUILDING_INCOME = {
+export const RESEARCH_BUILDING_INCOME = {
   tierarzt: 30, brutkasten: 15, auto_fuetterung: 10,
   marketing_buero: 40, genetik_labor: 50, premium_kueche: 25,
 };
-const RESEARCH_BUILDING_INCOME_DESC = {
+export const RESEARCH_BUILDING_INCOME_DESC = {
   tierarzt: 'Behandlungen für Nachbar-Höfe', brutkasten: 'Brut-Service für andere Farmer',
   auto_fuetterung: 'Futter-Effizienz-Beratung', marketing_buero: 'Werbung für andere Höfe',
   genetik_labor: 'Genetik-Beratung', premium_kueche: 'Premium-Futter verkaufen',
 };
 
 // Verkaufspreis eines Tiers je Altersstufe (Anteil vom Grundpreis)
-const SELL_PRICE_BY_STAGE = { baby: 0.5, young: 0.5, adult: 1.0, senior: 0.3, old: 0.3 };
+export const SELL_PRICE_BY_STAGE = { baby: 0.5, young: 0.5, adult: 1.0, senior: 0.3, old: 0.3 };
 
 // Titel ohne führendes Emoji, z. B. für die Spielstand-Liste
-function getLevelTitleText(level) {
+export function getLevelTitleText(level) {
   const lv = LEVELS.find(l => l.level === level);
   if (!lv) return `Level ${level}`;
   return lv.title.replace(/^\S+\s+/, '');
 }
 
-const FARMHOUSE_LEVELS = [
+export const FARMHOUSE_LEVELS = [
   null,
   { level:1, name:'Holzhaus',   emoji:'🏠', cost:0,     buildDays:0, xpBonus:0,    capBonus:0 },
   { level:2, name:'Steinhaus',  emoji:'🏡', cost:800,   buildDays:2, xpBonus:0.10, capBonus:0 },
   { level:3, name:'Gutshof',    emoji:'🏘️', cost:2500,  buildDays:3, xpBonus:0.20, capBonus:0 },
   { level:4, name:'Herrenhaus', emoji:'🏰', cost:8000,  buildDays:5, xpBonus:0.30, capBonus:1 },
 ];
+
+// Level, das zu einer XP-Zahl gehört (eine Tabelle: LEVELS)
+export function levelForXp(xp) {
+  let level = 1;
+  for (const lv of LEVELS) {
+    if (xp >= lv.xp) level = lv.level;
+    else break;
+  }
+  return level;
+}

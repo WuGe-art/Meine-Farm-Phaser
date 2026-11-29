@@ -2,7 +2,12 @@
    BuildingSystem — Gebäude-Verwaltung
    ══════════════════════════════════════ */
 
-class BuildingSystem {
+import { ANIMAL_CONFIG } from '../config/animals.js';
+import { BUILDING_CONFIG } from '../config/buildings.js';
+import { G } from '../utils/SaveManager.js';
+import { animateBuildingPlace } from '../render/effects.js';
+
+export class BuildingSystem {
   constructor(scene) {
     this.scene = scene;
     this.buildMode = null;    // null oder { key: 'huehnerstall' }

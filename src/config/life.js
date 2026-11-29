@@ -7,17 +7,20 @@
    EventSystem, DecorSystem.
    ══════════════════════════════════════ */
 
+import { PRODUCT_CONFIG } from './animals.js';
+import { BUILDING_CONFIG } from './buildings.js';
+
 /* ─── Haustiere mit Aufgabe ─── */
 // Diese fünf Tierarten geben kein Produkt. Dafür haben sie eine Aufgabe.
 // Es arbeiten nur erwachsene Tiere, die satt genug sind (Hunger ab 30 %).
-const JOB_RULES = {
+export const JOB_RULES = {
   catGrain: 3, catMax: 5,            // je Katze 3 Getreide am Tag, bis 5 Katzen
   donkeyBonus: 0.10, donkeyMax: 3,   // je Esel +10 % auf Aufträge, bis 3 Esel
   truffleChance: 0.10,               // je Schwein und Tag
   rabbitIncome: 5, rabbitMax: 10,    // je Kaninchen 5 € am Tag, bis 10 Kaninchen
 };
 
-const ANIMAL_JOBS = {
+export const ANIMAL_JOBS = {
   hund:      { title: 'Wachhund',      text: 'Verjagt den Fuchs und findet Tiere, die ausgebüxt sind.' },
   katze:     { title: 'Mäusejägerin',  text: `Hält die Mäuse fern: +${JOB_RULES.catGrain} Getreide am Tag (bis ${JOB_RULES.catMax} Katzen).` },
   esel:      { title: 'Lastenträger',  text: `Trägt Lieferungen: Aufträge bringen +${Math.round(JOB_RULES.donkeyBonus * 100)} % (bis ${JOB_RULES.donkeyMax} Esel).` },
@@ -31,30 +34,30 @@ PRODUCT_CONFIG.trueffel = { name: 'Trüffel', emoji: '🍄', sellPrice: 80, foun
 /* ─── Streicheln ─── */
 // Jedes Tier kann einmal am Tag gestreichelt werden. Nach 10-mal ist es
 // zutraulich: Es gibt 20 % mehr, Pferde lernen schneller.
-const BOND_PER_PET = 5;
-const BOND_TRUSTING = 50;
-const BOND_MAX = 100;
-const PET_HAPPY = 10;                // so viel Glück bringt einmal Streicheln
-const TRUSTING_PRODUCE_MULT = 1.2;
-const TRUSTING_TRAINING = 1;         // zusätzliches Können je Reitstunde
+export const BOND_PER_PET = 5;
+export const BOND_TRUSTING = 50;
+export const BOND_MAX = 100;
+export const PET_HAPPY = 10;                // so viel Glück bringt einmal Streicheln
+export const TRUSTING_PRODUCE_MULT = 1.2;
+export const TRUSTING_TRAINING = 1;         // zusätzliches Können je Reitstunde
 
 /* ─── Jahreszeiten mit Wirkung ─── */
-const WOOL_PRODUCTS = ['wolle', 'lamawolle', 'alpakawolle'];
-const SEASON_EFFECTS = {
+export const WOOL_PRODUCTS = ['wolle', 'lamawolle', 'alpakawolle'];
+export const SEASON_EFFECTS = {
   fruehling: { title: 'Schafschur',  text: 'Schafe, Lamas und Alpakas geben doppelt so viel Wolle.', woolMult: 2 },
   sommer:    { title: 'Ferienzeit',  text: 'Reitstunden und Café bringen 50 % mehr.', holidayMult: 1.5 },
   herbst:    { title: 'Erntezeit',   text: 'Felder, Heuwiesen und Obstgärten bringen doppelt. Schweine finden öfter Trüffel.', harvestMult: 2, truffleMult: 2 },
   winter:    { title: 'Wintermarkt', text: 'Käse, Kuchen und Pullover bringen im Laden 50 % mehr.', processedMult: 1.5 },
 };
-const HARVEST_LANDS = ['feld', 'heuwiese', 'obstgarten'];
+export const HARVEST_LANDS = ['feld', 'heuwiese', 'obstgarten'];
 
 /* ─── Ereignisse ─── */
-const EVENT_CHANCE = 0.25;           // an jedem vierten Tag passiert etwas
-const EVENT_FIRST_DAY = 4;           // in den ersten Tagen noch nichts
-const MARKET_PRICE_MULT = 1.5;       // Markttag: Verkauf von Hand bringt 50 % mehr
+export const EVENT_CHANCE = 0.25;           // an jedem vierten Tag passiert etwas
+export const EVENT_FIRST_DAY = 4;           // in den ersten Tagen noch nichts
+export const MARKET_PRICE_MULT = 1.5;       // Markttag: Verkauf von Hand bringt 50 % mehr
 
 // harsh: kann etwas kosten — kommt im einfachen Modus nicht vor
-const EVENT_INFO = {
+export const EVENT_INFO = {
   fuchs:        { emoji: '🦊', title: 'Der Fuchs war da', harsh: true },
   schulklasse:  { emoji: '🚌', title: 'Eine Schulklasse kommt zu Besuch' },
   markt:        { emoji: '🎪', title: 'Heute ist Markttag' },
@@ -67,15 +70,15 @@ const EVENT_INFO = {
 };
 
 // Tierarten, die als Findelkind vor der Tür sitzen können
-const FOUNDLINGS = { katze: 'ein Kätzchen', hund: 'ein Welpe', kaninchen: 'ein kleines Kaninchen', huhn: 'ein Küken' };
+export const FOUNDLINGS = { katze: 'ein Kätzchen', hund: 'ein Welpe', kaninchen: 'ein kleines Kaninchen', huhn: 'ein Küken' };
 
 /* ─── Dekoration ─── */
 // Macht den Hof schöner. Jeder Schönheits-Punkt bringt 1 % mehr von allen
 // Besuchern (Café, Streichelzoo, Ferienhof, Pinguine, Kaninchen,
 // Schulklasse), höchstens BEAUTY_MAX %.
-const BEAUTY_MAX = 50;
+export const BEAUTY_MAX = 50;
 
-const DECOR_CONFIG = {
+export const DECOR_CONFIG = {
   blumenbeet: { name: 'Blumenbeet',  emoji: '🌷', price: 150,   minLevel: 2,  beauty: 1 },
   bank:       { name: 'Gartenbank',  emoji: '💺', price: 300,   minLevel: 3,  beauty: 1 },
   vogelhaus:  { name: 'Vogelhaus',   emoji: '🐦', price: 500,   minLevel: 4,  beauty: 2 },

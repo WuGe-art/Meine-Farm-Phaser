@@ -8,7 +8,10 @@
    Daten: TOURNAMENT_LEAGUES in src/config/content.js.
    ══════════════════════════════════════ */
 
-class TournamentSystem {
+import { HORSE_SKILL_MAX, TOURNAMENT_EVERY_DAYS, TOURNAMENT_FIELD, TOURNAMENT_LEAGUES, TOURNAMENT_RIVALS } from '../config/content.js';
+import { G } from '../utils/SaveManager.js';
+
+export class TournamentSystem {
   constructor(scene) {
     this.scene = scene;
   }

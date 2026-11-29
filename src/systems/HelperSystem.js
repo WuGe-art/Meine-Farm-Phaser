@@ -8,7 +8,11 @@
    Zustand: G.helpers = { stall: bool, sales: bool, care: bool }
    ══════════════════════════════════════ */
 
-class HelperSystem {
+import { MAX_ACTIVE_ORDERS } from '../config/content.js';
+import { HELPER_CONFIG } from '../config/farmwork.js';
+import { G } from '../utils/SaveManager.js';
+
+export class HelperSystem {
   constructor(scene) {
     this.scene = scene;
   }

@@ -6,7 +6,10 @@
    Bilddatei geladen.
    ══════════════════════════════════════ */
 
-class BootScene extends Phaser.Scene {
+import { applyEmojiFallbacks } from '../utils/helpers.js';
+import { loadAnimalTextures } from '../render/animalArt.js';
+
+export class BootScene extends Phaser.Scene {
   constructor() {
     super('BootScene');
   }

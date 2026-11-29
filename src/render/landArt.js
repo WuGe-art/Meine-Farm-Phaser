@@ -9,10 +9,10 @@
 // Doppelte Auflösung → scharf auch im Zoom. Felder (128) werden so 256 Pixel
 // groß: eine Zweierpotenz, nur dafür berechnet die Grafikkarte Zwischenstufen
 // zum sauberen Verkleinern.
-const LAND_TEX_SCALE = 2;
+export const LAND_TEX_SCALE = 2;
 
 // Zeichnet mit paint(g) in ein Bild der Größe w × h und meldet es unter key an.
-function bakeTexture(scene, key, w, h, paint, scale = LAND_TEX_SCALE) {
+export function bakeTexture(scene, key, w, h, paint, scale = LAND_TEX_SCALE) {
   if (scene.textures.exists(key)) return key;
   const g = scene.make.graphics({ x: 0, y: 0, add: false });
   g.scaleCanvas(scale, scale);
@@ -23,7 +23,7 @@ function bakeTexture(scene, key, w, h, paint, scale = LAND_TEX_SCALE) {
 }
 
 // Fester Zufall: gleiche Zahl → gleiche Folge. So sieht ein Feld immer gleich aus.
-function seededRandom(seed) {
+export function seededRandom(seed) {
   let t = seed >>> 0;
   return () => {
     t += 0x6D2B79F5;
@@ -35,7 +35,7 @@ function seededRandom(seed) {
 
 /* ─── Bausteine ─── */
 
-function paintRoundTree(g, x, y, s, colors) {
+export function paintRoundTree(g, x, y, s, colors) {
   g.fillStyle(0x000000, 0.12); g.fillEllipse(x, y + 1, 26 * s, 8 * s);          // Schatten
   g.fillStyle(0x7a5230); g.fillRoundedRect(x - 3 * s, y - 15 * s, 6 * s, 15 * s, 2);
   g.fillStyle(colors[0]); g.fillCircle(x, y - 25 * s, 15 * s);
@@ -43,7 +43,7 @@ function paintRoundTree(g, x, y, s, colors) {
   g.fillStyle(colors[2], 0.9); g.fillCircle(x - 3 * s, y - 32 * s, 6 * s);
 }
 
-function paintFir(g, x, y, s) {
+export function paintFir(g, x, y, s) {
   g.fillStyle(0x000000, 0.12); g.fillEllipse(x, y + 1, 22 * s, 7 * s);
   g.fillStyle(0x6d4c2e); g.fillRect(x - 2.5 * s, y - 8 * s, 5 * s, 8 * s);
   const tiers = [[16, 8, 22], [13, 20, 20], [9, 31, 16]];                           // Breite, Höhe ab Boden, Höhe der Stufe
@@ -53,19 +53,19 @@ function paintFir(g, x, y, s) {
   });
 }
 
-function paintBush(g, x, y, s, color, alpha = 1) {
+export function paintBush(g, x, y, s, color, alpha = 1) {
   g.fillStyle(color, alpha);
   g.fillCircle(x - 6 * s, y, 7 * s); g.fillCircle(x + 6 * s, y, 7 * s); g.fillCircle(x, y - 5 * s, 8 * s);
 }
 
-function paintFlower(g, x, y, color) {
+export function paintFlower(g, x, y, color) {
   g.lineStyle(1.5, 0x3d8b40); g.lineBetween(x, y, x, y + 9);
   g.fillStyle(color);
   g.fillCircle(x - 3, y, 3); g.fillCircle(x + 3, y, 3); g.fillCircle(x, y - 3, 3); g.fillCircle(x, y + 3, 3);
   g.fillStyle(0xffe066); g.fillCircle(x, y, 2);
 }
 
-function paintHayBale(g, x, y) {
+export function paintHayBale(g, x, y) {
   g.fillStyle(0x000000, 0.12); g.fillEllipse(x, y + 12, 38, 8);
   g.fillStyle(0xe7c45e); g.fillRoundedRect(x - 18, y - 11, 32, 22, 10);
   g.fillStyle(0xd3a742); g.fillEllipse(x + 12, y, 13, 22);
@@ -73,7 +73,7 @@ function paintHayBale(g, x, y) {
   g.lineStyle(1, 0xc9a23c, 0.8); g.lineBetween(x - 12, y - 6, x + 4, y - 6); g.lineBetween(x - 14, y + 2, x + 4, y + 2);
 }
 
-function paintRock(g, x, y, s, light) {
+export function paintRock(g, x, y, s, light) {
   g.fillStyle(0x000000, 0.14); g.fillEllipse(x, y + 5 * s, 26 * s, 7 * s);
   g.fillStyle(light ? 0xa9a39b : 0x8e8880);
   g.fillPoints([{ x: x - 12 * s, y: y + 5 * s }, { x: x - 9 * s, y: y - 5 * s }, { x: x - 1 * s, y: y - 10 * s }, { x: x + 9 * s, y: y - 6 * s }, { x: x + 13 * s, y: y + 5 * s }], true);
@@ -85,7 +85,7 @@ function paintRock(g, x, y, s, light) {
 // Felder mit eigenem Boden bekommen eine abgerundete Fläche, damit an den
 // Ecken die Wiese durchscheint und das Ganze wie gewachsen aussieht.
 
-const LAND_PAINTERS = {
+export const LAND_PAINTERS = {
   wald(g) {
     const rnd = seededRandom(11);
     g.fillStyle(0x3f8f46); g.fillRoundedRect(3, 3, 122, 122, 16);
@@ -167,7 +167,7 @@ const LAND_PAINTERS = {
 };
 
 // Wasser verbindet sich mit Nachbarn. mask: Bit 1 = oben, 2 = rechts, 4 = unten, 8 = links.
-function paintWater(g, kind, mask) {
+export function paintWater(g, kind, mask) {
   const c = 64;
   const arms = mask || (kind === 'bach' ? 10 : 0);         // Bach ohne Nachbarn: von links nach rechts
   const width = kind === 'bach' ? 30 : 26;
@@ -208,7 +208,7 @@ function paintWater(g, kind, mask) {
 }
 
 // Wildes Land (noch nicht gekauft): Büsche und Bäume, je nach Variante
-function paintWild(g, variant) {
+export function paintWild(g, variant) {
   const rnd = seededRandom(100 + variant * 17);
   for (let i = 0; i < 9; i++) { g.fillStyle(0x1f3d22, 0.16); g.fillEllipse(10 + rnd() * 108, 10 + rnd() * 108, 26, 12); }
   const items = [];
@@ -220,7 +220,7 @@ function paintWild(g, variant) {
 }
 
 // Boden-Struktur: Grasbüschel und Tupfen, halb durchsichtig (wird gekachelt)
-function paintGroundDetail(g, size) {
+export function paintGroundDetail(g, size) {
   const rnd = seededRandom(7);
   for (let i = 0; i < 46; i++) {
     const x = 10 + rnd() * (size - 20), y = 10 + rnd() * (size - 20);
@@ -236,7 +236,7 @@ function paintGroundDetail(g, size) {
 
 /* ─── Bild-Namen ─── */
 
-function landTexture(scene, landType, mask) {
+export function landTexture(scene, landType, mask) {
   if (landType === 'bach' || landType === 'teich') {
     return bakeTexture(scene, `land_${landType}_${mask}`, 128, 128, g => paintWater(g, landType, mask));
   }
@@ -244,20 +244,20 @@ function landTexture(scene, landType, mask) {
   return paint ? bakeTexture(scene, 'land_' + landType, 128, 128, paint) : null;
 }
 
-function wildTexture(scene, variant) {
+export function wildTexture(scene, variant) {
   return bakeTexture(scene, 'wild_' + variant, 128, 128, g => paintWild(g, variant));
 }
 
-function groundDetailTexture(scene) {
+export function groundDetailTexture(scene) {
   return bakeTexture(scene, 'ground_detail', 256, 256, g => paintGroundDetail(g, 256), 1);
 }
 
 // Felder mit eigenem, deckendem Boden (die anderen stehen auf der Wiese)
-const LAND_HAS_OWN_GROUND = { wald: true, feld: true, heuwiese: true, steinbruch: true };
+export const LAND_HAS_OWN_GROUND = { wald: true, feld: true, heuwiese: true, steinbruch: true };
 
 /* ─── Zaun um das eigene Land ─── */
 // edges: [{ x1, y1, x2, y2 }] in Welt-Pixeln, waagerecht oder senkrecht
-function paintFence(g, edges) {
+export function paintFence(g, edges) {
   g.clear();
   const rail = 0xb07a45, post = 0x8a5a2b, shadow = 0x000000;
   for (const e of edges) {

@@ -2,7 +2,17 @@
    AnimalSystem — Tiere verwalten
    ══════════════════════════════════════ */
 
-class AnimalSystem {
+import { randInt } from '../utils/helpers.js';
+import { ANIMAL_CONFIG, ANIMAL_NAMES, FOOD_CONFIG, PRODUCT_CONFIG } from '../config/animals.js';
+import { BUILDING_CONFIG } from '../config/buildings.js';
+import { HUNGER_PER_DAY, RESEARCH_EFFECTS, SELL_PRICE_BY_STAGE } from '../config/levels.js';
+import { COAT_RARITY, COAT_UPGRADE_CHANCE, coatsOfRarity, getCoat } from '../config/content.js';
+import { BOND_MAX, BOND_PER_PET, BOND_TRUSTING, PET_HAPPY, TRUSTING_PRODUCE_MULT, WOOL_PRODUCTS } from '../config/life.js';
+import { ALM_PRODUCE_MULT } from '../config/alm.js';
+import { G } from '../utils/SaveManager.js';
+import { hasResearch } from './ResearchSystem.js';
+
+export class AnimalSystem {
   constructor(scene) {
     this.scene = scene;
   }

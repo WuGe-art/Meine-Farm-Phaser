@@ -6,7 +6,16 @@
    schaltet ihn ab (Menü → Extras schaltet ihn wieder an).
    ══════════════════════════════════════ */
 
-const DayReportSetting = {
+import { formatNumber } from '../../utils/helpers.js';
+import { FOOD_CONFIG, PRODUCT_CONFIG } from '../../config/animals.js';
+import { DAYS_PER_SEASON, SEASON_CONFIG, WEATHER_TYPES } from '../../config/constants.js';
+import { LEVELS } from '../../config/levels.js';
+import { COAT_RARITY, getCoat } from '../../config/content.js';
+import { EVENT_INFO } from '../../config/life.js';
+import { HELPER_CONFIG } from '../../config/farmwork.js';
+import { UI, UIPanel } from '../kit.js';
+
+export const DayReportSetting = {
   isOn() {
     try { return localStorage.getItem('meineFarm_report') !== 'off'; } catch (e) { return true; }
   },
@@ -15,7 +24,7 @@ const DayReportSetting = {
   },
 };
 
-const REPORT_INCOME_LABELS = {
+export const REPORT_INCOME_LABELS = {
   hofladen: '🏪 Hofladen', shop: '🛍️ Bauernladen', cafe: '☕ Café', riding: '🏇 Reitstunden',
   land: '🗺️ Land', projects: '🏛️ Projekte', research: '🔬 Forschung', penguins: '🐧 Pinguin-Besucher',
   pets: '🐰 Streichel-Ecke', event: '🎪 Ereignis', orders: '📋 Aufträge (Verkäuferin)',
@@ -23,22 +32,22 @@ const REPORT_INCOME_LABELS = {
 };
 
 // Meldungen, die der Bericht schon auf andere Weise zeigt
-const REPORT_COVERED_PREFIXES = ['📦', '🍼', '✨', '🌻', '🏪', '🛍️', '☕', '🔬 Forschungs-Einkommen', '🗺️', '🌾', '🏇', '🏛️', '🏭', '🎉', '🏗️',
+export const REPORT_COVERED_PREFIXES = ['📦', '🍼', '✨', '🌻', '🏪', '🛍️', '☕', '🔬 Forschungs-Einkommen', '🗺️', '🌾', '🏇', '🏛️', '🏭', '🎉', '🏗️',
   '🐰', '🐱', '🍄', '🥕', '💧', '🤒', '🏥', ...Object.values(EVENT_INFO).map(e => e.emoji), ...Object.values(SEASON_CONFIG).map(s => s.emoji)];
 
 // Liste von Namen, höchstens max, der Rest als „und N weitere"
-function reportNames(items, max, format = it => it.name) {
+export function reportNames(items, max, format = it => it.name) {
   const shown = items.slice(0, max).map(format).join(', ');
   return items.length > max ? `${shown} und ${items.length - max} weitere` : shown;
 }
 
 // Mengen als „16 🥚  2 🥛"
-function reportAmounts(amounts, config) {
+export function reportAmounts(amounts, config) {
   return Object.entries(amounts).filter(([, n]) => n > 0).map(([key, n]) => `${n} ${config[key]?.emoji || key}`).join('   ');
 }
 
 // Baut die Zeilen des Berichts: [{ text, right, size, bold, color, gap }]
-function buildDayReportLines(farm, report, notes) {
+export function buildDayReportLines(farm, report, notes) {
   const lines = [];
   const season = farm.weatherSystem.getSeasonConfig();
   const weather = WEATHER_TYPES[report.weather] || WEATHER_TYPES.sonnig;
@@ -110,7 +119,7 @@ function buildDayReportLines(farm, report, notes) {
   return lines;
 }
 
-function openDayReport(farm, report, notes = []) {
+export function openDayReport(farm, report, notes = []) {
   const ui = farm.ui();
   if (!ui) return null;
   const lines = buildDayReportLines(farm, report, notes);

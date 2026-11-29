@@ -7,12 +7,17 @@
    wieder. Gibt es Felder, fährt ab und zu ein Traktor am Hof vorbei.
    ══════════════════════════════════════ */
 
-const LIFE_MAX_VISITORS = 6;
-const LIFE_SPEED = 55;               // Welt-Pixel pro Sekunde
-const LIFE_SHIRTS = [0xe53935, 0x1e88e5, 0xfdd835, 0x8e24aa, 0x43a047, 0xfb8c00];
+import { randInt } from '../utils/helpers.js';
+import { BUILDING_CONFIG } from '../config/buildings.js';
+import { G } from '../utils/SaveManager.js';
+import { bakeTexture } from './landArt.js';
+
+export const LIFE_MAX_VISITORS = 6;
+export const LIFE_SPEED = 55;               // Welt-Pixel pro Sekunde
+export const LIFE_SHIRTS = [0xe53935, 0x1e88e5, 0xfdd835, 0x8e24aa, 0x43a047, 0xfb8c00];
 
 // Kleine Figur: Kopf, Körper, Beine. kid = kleiner (Kinder gehen zum Reitplatz)
-function paintVisitor(g, shirt, kid) {
+export function paintVisitor(g, shirt, kid) {
   const s = kid ? 0.78 : 1;
   g.fillStyle(0x000000, 0.15); g.fillEllipse(12, 33, 16 * s, 5);
   g.fillStyle(0x455a64); g.fillRect(12 - 5 * s, 33 - 12 * s, 4 * s, 12 * s); g.fillRect(12 + 1 * s, 33 - 12 * s, 4 * s, 12 * s);   // Beine
@@ -21,7 +26,7 @@ function paintVisitor(g, shirt, kid) {
   g.fillStyle(kid ? 0x8d5524 : 0x5d4037); g.fillEllipse(12, 33 - 34 * s, 12 * s, 6 * s);                                         // Haare
 }
 
-function paintTractor(g) {
+export function paintTractor(g) {
   g.fillStyle(0x000000, 0.15); g.fillEllipse(32, 44, 60, 8);
   g.fillStyle(0xd32f2f); g.fillRoundedRect(6, 20, 40, 16, 4);            // Motorhaube
   g.fillStyle(0xb71c1c); g.fillRoundedRect(30, 6, 22, 30, 4);            // Kabine
@@ -31,7 +36,7 @@ function paintTractor(g) {
   g.fillStyle(0xfdd835); g.fillCircle(44, 36, 5); g.fillCircle(14, 39, 3.5);
 }
 
-class FarmLife {
+export class FarmLife {
   constructor(farm) {
     this.farm = farm;
     this.visitors = 0;

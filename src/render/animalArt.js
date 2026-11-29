@@ -9,11 +9,13 @@
    Stil: von vorn, runder Körper, großer Kopf, dunkle Umrisslinie.
    ══════════════════════════════════════ */
 
-const ANIMAL_ART_SIZE = 128;
-const ANIMAL_TEXTURE_SIZE = 256;      // doppelt gerastert; 256 ist eine Zweierpotenz → saubere Kanten beim Verkleinern
-const ANIMAL_ORIGIN_Y = 0.94;         // Füße des Tiers im Bild
+import { ANIMAL_COATS, getCoat } from '../config/content.js';
 
-const A = (() => {
+export const ANIMAL_ART_SIZE = 128;
+export const ANIMAL_TEXTURE_SIZE = 256;      // doppelt gerastert; 256 ist eine Zweierpotenz → saubere Kanten beim Verkleinern
+export const ANIMAL_ORIGIN_Y = 0.94;         // Füße des Tiers im Bild
+
+export const A = (() => {
   const LINE = '#4b3a2e';
   const O = `stroke="${LINE}" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"`;
   const thin = `stroke="${LINE}" stroke-width="2" stroke-linecap="round" fill="none"`;
@@ -65,7 +67,7 @@ const A = (() => {
 })();
 
 // Jede Funktion liefert die Formen eines Tiers (von hinten nach vorn).
-const ANIMAL_ART = {
+export const ANIMAL_ART = {
   huhn(gender, c) {
     const rooster = gender === 'm';
     const { body, wing } = { body: '#fff8ea', wing: '#f1e3c6', ...c };
@@ -310,7 +312,7 @@ const ANIMAL_ART = {
 
 // Farben je Fellfarbe. Fehlt ein Eintrag, gelten die Standardfarben der
 // Zeichnung. Namen und Seltenheit stehen in ANIMAL_COATS (src/config/content.js).
-const ANIMAL_COAT_COLORS = {
+export const ANIMAL_COAT_COLORS = {
   huhn: {
     braun: { body: '#c9622e', wing: '#a84e22' }, schwarz: { body: '#45454d', wing: '#2a2a31' }, gold: { body: '#f5c542', wing: '#dba520' },
   },
@@ -358,7 +360,7 @@ const ANIMAL_COAT_COLORS = {
 };
 
 // Fertiges SVG für ein Tier (gender nur beim Huhn sichtbar: Henne / Hahn)
-function animalSvg(type, gender, coat, pixelSize = ANIMAL_TEXTURE_SIZE) {
+export function animalSvg(type, gender, coat, pixelSize = ANIMAL_TEXTURE_SIZE) {
   const draw = ANIMAL_ART[type];
   if (!draw) return null;
   const colors = (ANIMAL_COAT_COLORS[type] || {})[getCoat(type, coat).key] || {};
@@ -367,12 +369,12 @@ function animalSvg(type, gender, coat, pixelSize = ANIMAL_TEXTURE_SIZE) {
 }
 
 // Name des Bildes zu einem Tier (Art, Henne/Hahn, Fellfarbe)
-function animalTextureKey(type, gender, coat) {
+export function animalTextureKey(type, gender, coat) {
   return `animal_${type}_${getCoat(type, coat).key}${type === 'huhn' && gender === 'm' ? '_m' : ''}`;
 }
 
 // Alle Bilder: jede Art in jeder Fellfarbe, Hühner zusätzlich als Hahn
-function animalTextureList() {
+export function animalTextureList() {
   const list = [];
   for (const type of Object.keys(ANIMAL_ART)) {
     for (const [coat] of ANIMAL_COATS[type]) {
@@ -385,7 +387,7 @@ function animalTextureList() {
 
 // Wandelt ein SVG in ein Bild der Größe size × size um (über eine Zeichenfläche,
 // das klappt in allen Browsern) und meldet es bei Phaser an.
-function svgToTexture(scene, key, svg, size) {
+export function svgToTexture(scene, key, svg, size) {
   return new Promise((resolve) => {
     if (scene.textures.exists(key)) { resolve(true); return; }
     const img = new Image();
@@ -403,7 +405,7 @@ function svgToTexture(scene, key, svg, size) {
 }
 
 // Alle Tier-Bilder erzeugen. Rückgabe: Promise, erfüllt wenn alle fertig sind.
-function loadAnimalTextures(scene) {
+export function loadAnimalTextures(scene) {
   return Promise.all(animalTextureList().map(t =>
     svgToTexture(scene, t.key, animalSvg(t.type, t.gender, t.coat), ANIMAL_TEXTURE_SIZE)
   ));

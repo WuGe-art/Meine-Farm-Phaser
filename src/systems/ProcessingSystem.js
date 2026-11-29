@@ -6,7 +6,11 @@
    Rezepte: PROCESSING_CONFIG in src/config/content.js.
    ══════════════════════════════════════ */
 
-class ProcessingSystem {
+import { FOOD_CONFIG, PRODUCT_CONFIG } from '../config/animals.js';
+import { PROCESSING_CONFIG } from '../config/content.js';
+import { G } from '../utils/SaveManager.js';
+
+export class ProcessingSystem {
   constructor(scene) {
     this.scene = scene;
   }

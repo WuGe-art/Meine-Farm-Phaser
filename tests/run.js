@@ -2105,4 +2105,7 @@ for (const t of tests) {
   }
 }
 console.log(`\n${tests.length - failed} von ${tests.length} Tests bestanden`);
-process.exit(failed ? 1 : 0);
+
+// Zum Schluss: Passen die Module zusammen? (eigener Lauf, siehe tests/modules.mjs)
+const modules = require('child_process').spawnSync(process.execPath, [path.join(__dirname, 'modules.mjs')], { stdio: 'inherit' });
+process.exit(failed || modules.status !== 0 ? 1 : 0);

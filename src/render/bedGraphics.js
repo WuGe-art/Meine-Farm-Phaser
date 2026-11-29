@@ -5,7 +5,9 @@
    Siehe BedSystem.visualLevel.
    ══════════════════════════════════════ */
 
-function paintCrop(g, crop, stage, x, y) {
+import { EXTRA_PAINTERS } from './buildingGraphics.js';
+
+export function paintCrop(g, crop, stage, x, y) {
   if (stage === 1) {                                   // Keim: zwei kleine Blätter
     g.lineStyle(2, 0x66bb6a); g.lineBetween(x, y, x, y - 6);
     g.fillStyle(0x81c784); g.fillEllipse(x - 3, y - 7, 7, 4); g.fillEllipse(x + 3, y - 7, 7, 4);

@@ -8,11 +8,14 @@
    Koordinaten in einem Fenster zählen von dessen linker oberer Ecke.
    ══════════════════════════════════════ */
 
+import { clamp } from '../utils/helpers.js';
+import { Sound } from '../audio/Sound.js';
+
 // Schrift des Spiels: rund und gut lesbar. Fehlt die Datei, gilt Arial.
 // (Ohne Leerzeichen, weil Phaser die Angabe an Leerzeichen trennt.)
-const GAME_FONT = 'Nunito,Arial,sans-serif';
+export const GAME_FONT = 'Nunito,Arial,sans-serif';
 
-const UI = {
+export const UI = {
   color: { green: 0x24a56a, orange: 0xFF6B35, blue: 0x4C97FF, red: 0xE74C3C, purple: 0x9B59B6, grey: 0xaaaaaa },
   css: {
     green: '#24a56a', orange: '#FF6B35', blue: '#4C97FF', red: '#E74C3C', purple: '#9B59B6',
@@ -108,7 +111,7 @@ const UI = {
 // Klick = drücken und loslassen auf demselben Objekt, ohne zu wischen.
 // So löst weder ein Wisch durch eine Liste noch das Loslassen über einem
 // gerade erst geöffneten Fenster versehentlich etwas aus.
-function uiOnClick(obj, handler) {
+export function uiOnClick(obj, handler) {
   obj.setInteractive({ useHandCursor: true });
   let armed = false;
   obj.on('pointerdown', () => { armed = true; });
@@ -127,7 +130,7 @@ function uiOnClick(obj, handler) {
 // Knopf als Text mit farbigem Hintergrund.
 //   bg / color: Farben · size: Schriftgröße · origin: [x, y]
 //   enabled: false → grau; onClick wird trotzdem aufgerufen (für Hinweise)
-function uiButton(scene, x, y, label, opts = {}) {
+export function uiButton(scene, x, y, label, opts = {}) {
   const {
     bg = UI.css.green, color = UI.css.white, size = 12, bold = true,
     padX = 10, padY = 5, origin = [0, 0], enabled = true, onClick,
@@ -147,7 +150,7 @@ function uiButton(scene, x, y, label, opts = {}) {
   return btn;
 }
 
-class UIPanel {
+export class UIPanel {
   // Optionen:
   //   name      — unter diesem Namen merkt sich die Szene das Fenster
   //               (ein neues Fenster mit gleichem Namen ersetzt das alte)
@@ -291,7 +294,7 @@ class UIPanel {
    renderRow(index, y, list) baut eine Zeile; y ist die Oberkante der Zeile
    im Fenster. Alles, was dabei über das Fenster angelegt wird, gehört zur
    Liste und wird beim Rollen ersetzt. */
-class UIScrollList {
+export class UIScrollList {
   constructor(panel, opts) {
     this.panel = panel;
     this.x = opts.x;
@@ -381,7 +384,7 @@ class UIScrollList {
 
 /* ─── Rückfrage: Ja oder Nein ───
    Liegt über allen anderen Fenstern. onYes läuft nur bei „Ja". */
-function uiConfirm(scene, { title, text = '', yes = '✅ Ja', no = '❌ Nein', danger = false, onYes }) {
+export function uiConfirm(scene, { title, text = '', yes = '✅ Ja', no = '❌ Nein', danger = false, onYes }) {
   const width = 430;
   const body = scene.add.text(0, 0, text, { font: UI.font(14), wordWrap: { width: width - 50 } });
   const textH = text ? body.height : 0;
@@ -408,7 +411,7 @@ function uiConfirm(scene, { title, text = '', yes = '✅ Ja', no = '❌ Nein', d
    echtes Feld des Browsers, das genau darüber liegt. Nur so erscheint auf
    dem iPad die Bildschirm-Tastatur.
    onDone(text) läuft nur, wenn etwas eingegeben und bestätigt wurde. */
-function uiAskText(scene, { title, value = '', maxLength = 40, okLabel = '✅ OK', onDone }) {
+export function uiAskText(scene, { title, value = '', maxLength = 40, okLabel = '✅ OK', onDone }) {
   const width = 440, height = 178;
   const panel = new UIPanel(scene, {
     name: 'asktext', width, height, dim: 0.55, closeOnOverlay: false, depth: UI.depth.modal + 20,
@@ -476,5 +479,41 @@ function uiAskText(scene, { title, value = '', maxLength = 40, okLabel = '✅ OK
   });
 
   try { el.focus(); el.select(); } catch (e) { /* ignore */ }
+  return panel;
+}
+
+/* ─── Kleines Fenster mit Textzeilen und Knöpfen ───
+   lines:   [{ text, size, bold, color }] — von oben nach unten
+   buttons: [{ label, bg, onClick }] — nebeneinander über „Schließen" */
+export function openInfoPanel(farm, { name, title, stroke, width = 340, lines, buttons = [] }) {
+  const ui = farm.ui();
+  if (!ui) return null;
+  const lineH = 26;
+  const height = 58 + lines.length * lineH + (buttons.length ? 44 : 0) + 40;
+  const panel = new UIPanel(ui, { name, width, height, title, stroke, dim: 0.4 });
+
+  let y = 56;
+  for (const line of lines) {
+    panel.text(width / 2, y, line.text, {
+      size: line.size || 13, bold: !!line.bold, color: line.color || UI.css.soft,
+      origin: [0.5, 0.5], wrap: width - 30, align: 'center',
+    });
+    y += lineH;
+  }
+
+  if (buttons.length) {
+    const gap = Math.min(150, (width - 40) / buttons.length);
+    const startX = width / 2 - (buttons.length - 1) * gap / 2;
+    buttons.forEach((b, i) => {
+      panel.button(startX + i * gap, y + 10, b.label, {
+        bg: b.bg || UI.css.blue, padX: 10, padY: 6, origin: [0.5, 0.5],
+        onClick: () => { panel.close(); b.onClick(); },
+      });
+    });
+  }
+
+  panel.button(width / 2, height - 22, '❌ Schließen', {
+    bg: null, color: UI.css.red, size: 13, bold: false, origin: [0.5, 0.5], onClick: () => panel.close(),
+  });
   return panel;
 }

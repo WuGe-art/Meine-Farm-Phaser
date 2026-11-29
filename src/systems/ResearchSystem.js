@@ -2,8 +2,11 @@
    ResearchSystem — Forschung
    ══════════════════════════════════════ */
 
+import { RESEARCH_CONFIG } from '../config/levels.js';
+import { G } from '../utils/SaveManager.js';
+
 // Mapping: Forschungs-ID → Gebäude-Key
-const RESEARCH_BUILDING_MAP = {
+export const RESEARCH_BUILDING_MAP = {
   tierarzt:       'tierarzt',
   brutkasten:     'brutkasten',
   auto_fuetterung:'auto_fuetterung',
@@ -13,16 +16,16 @@ const RESEARCH_BUILDING_MAP = {
 };
 
 // Ist eine Forschung abgeschlossen? Überall im Spiel nutzbar.
-function hasResearch(id) {
+export function hasResearch(id) {
   return !!(G.research && G.research.completed && G.research.completed.includes(id));
 }
 
 // Gebäude-Key → Forschungs-ID
-function researchIdForBuilding(buildingKey) {
+export function researchIdForBuilding(buildingKey) {
   return Object.keys(RESEARCH_BUILDING_MAP).find(id => RESEARCH_BUILDING_MAP[id] === buildingKey) || null;
 }
 
-class ResearchSystem {
+export class ResearchSystem {
   constructor(scene) {
     this.scene = scene;
   }

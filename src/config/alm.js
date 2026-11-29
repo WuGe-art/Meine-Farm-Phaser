@@ -8,11 +8,15 @@
    Regeln: src/systems/AlmSystem.js · Zeichnungen: src/render/almArt.js
    ══════════════════════════════════════ */
 
-const FARM_COLS = 12;                // Spalten 0–11: die Farm
-const ALM_COLS = 6;                  // Spalten 12–17: die Alm
-const ALM_MIN_LEVEL = 10;
-const ALM_PRODUCE_MULT = 1.25;       // Tiere in einem Stall auf der Alm geben 25 % mehr
-const FISH_BIG_CATCH = 0.1;          // Chance auf einen dicken Fang (+3 Fische)
+import { PRODUCT_CONFIG } from './animals.js';
+import { LAND_CONFIG } from './constants.js';
+import { ENGLISH_WORDS } from './learn.js';
+
+export const FARM_COLS = 12;                // Spalten 0–11: die Farm
+export const ALM_COLS = 6;                  // Spalten 12–17: die Alm
+export const ALM_MIN_LEVEL = 10;
+export const ALM_PRODUCE_MULT = 1.25;       // Tiere in einem Stall auf der Alm geben 25 % mehr
+export const FISH_BIG_CATCH = 0.1;          // Chance auf einen dicken Fang (+3 Fische)
 
 // Felder der Alm (region: 'alm'). Alle anderen Felder gehören zur Farm.
 //   yields: Ware pro Tag · beauty: Schönheits-Punkte (wie Dekoration)

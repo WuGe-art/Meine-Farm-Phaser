@@ -4,46 +4,47 @@
    Regeln dazu: src/systems/TutorialSystem.js, LearnSystem.js
    ══════════════════════════════════════ */
 
+
 /* ─── Start-Hilfe: fünf Schritte für eine neue Farm ─── */
 // target: worauf der Pfeil zeigt (Knopf der unteren Leiste, „Nächster Tag" oder die Ziele)
-// done(): ist der Schritt geschafft?
-const TUTORIAL_STEPS = [
+// done(farm): ist der Schritt geschafft? farm ist der Spielstand (G).
+export const TUTORIAL_STEPS = [
   { id: 'huhn',    target: 'buy',     text: 'Dein Hühnerstall ist noch leer. Tippe unten auf „Neues Tier" und kaufe eine Henne (♀).',
-    done: () => G.animals.some(a => a.type === 'huhn' && a.gender === 'f') },
+    done: farm => farm.animals.some(a => a.type === 'huhn' && a.gender === 'f') },
   { id: 'ziel',    target: 'goals',   text: 'Geschafft! Links oben wartet eine Belohnung. Tippe auf das grüne Ziel.',
-    done: () => !!G.goals && G.goals.done.length > 0 },
+    done: farm => !!farm.goals && farm.goals.done.length > 0 },
   { id: 'runde',   target: 'round',   text: 'Deine Henne hat Hunger. Tippe unten auf „Morgen-Runde".',
-    done: () => G.animals.length > 0 && G.animals.every(a => a.hunger >= 95) },
+    done: farm => farm.animals.length > 0 && farm.animals.every(a => a.hunger >= 95) },
   { id: 'tag',     target: 'nextday', text: 'Jetzt ist Schlafenszeit. Tippe oben auf „Nächster Tag".',
-    done: () => G.day >= 2 },
+    done: farm => farm.day >= 2 },
   { id: 'verkauf', target: 'sell',    text: 'Über Nacht gab es Eier! Tippe unten auf „Verkauf" und verkaufe sie.',
-    done: () => (G.stats.soldByHand || 0) > 0 },
+    done: farm => (farm.stats.soldByHand || 0) > 0 },
 ];
-const TUTORIAL_REWARD = 100;
+export const TUTORIAL_REWARD = 100;
 
 // done = true: Farm braucht keine Start-Hilfe (alle Farmen, die es schon gab)
-function defaultTutorial(done) {
+export function defaultTutorial(done) {
   return { step: done ? TUTORIAL_STEPS.length : 0, done: !!done };
 }
 
 /* ─── Rechnen ─── */
 // Wer eine Aufgabe löst, bekommt an diesem Tag mehr Geld beim Verkauf von Hand.
-const MATH_LEVELS = {
+export const MATH_LEVELS = {
   off:    { name: 'aus' },
   leicht: { name: 'leicht (Plus und Minus bis 20)' },
   mittel: { name: 'mittel (Einmaleins)' },
   schwer: { name: 'schwer (große Zahlen)' },
 };
-const MATH_BONUS = 1.1;          // +10 % beim Verkauf von Hand
-const MATH_TRIES_PER_DAY = 3;
+export const MATH_BONUS = 1.1;          // +10 % beim Verkauf von Hand
+export const MATH_TRIES_PER_DAY = 3;
 
 // bonusDay: Tag mit gelöster Aufgabe · triesDay/tries: Versuche an einem Tag
-function defaultLearn() {
+export function defaultLearn() {
   return { math: 'leicht', english: false, bonusDay: 0, triesDay: 0, tries: 0 };
 }
 
 /* ─── Englisch ─── */
-const ENGLISH_WORDS = {
+export const ENGLISH_WORDS = {
   huhn: 'chicken', hund: 'dog', kaninchen: 'rabbit', schwein: 'pig', kuh: 'cow', esel: 'donkey',
   schaf: 'sheep', pferd: 'horse', ziege: 'goat', lama: 'llama', katze: 'cat', alpaka: 'alpaca', pinguin: 'penguin',
   ei: 'eggs', milch: 'milk', wolle: 'wool', ziegenmilch: 'goat milk', lamawolle: 'llama wool',
@@ -52,7 +53,7 @@ const ENGLISH_WORDS = {
 };
 
 /* ─── Steckbriefe: drei Sätze je Tierart ─── */
-const ANIMAL_FACTS = {
+export const ANIMAL_FACTS = {
   huhn: [
     'Hühner stammen von einem wilden Huhn aus Asien ab.',
     'Eine Henne kann fast jeden Tag ein Ei legen.',
@@ -121,8 +122,8 @@ const ANIMAL_FACTS = {
 };
 
 /* ─── Statistik ─── */
-const HISTORY_LENGTH = 60;        // so viele Tage merkt sich der Geldverlauf
+export const HISTORY_LENGTH = 60;        // so viele Tage merkt sich der Geldverlauf
 
-function defaultRecords() {
+export function defaultRecords() {
   return { bestIncome: 0, bestIncomeDay: 0, maxAnimals: 0, maxMoney: 0 };
 }

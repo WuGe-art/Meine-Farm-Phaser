@@ -8,7 +8,14 @@
    Ein Geschenk: { from, day, kind: 'money' | 'animal' | 'product', … }
    ══════════════════════════════════════ */
 
-class MailSystem {
+import { clamp, formatNumber } from '../utils/helpers.js';
+import { ANIMAL_CONFIG, PRODUCT_CONFIG } from '../config/animals.js';
+import { HORSE_SKILL_MAX, getCoat } from '../config/content.js';
+import { BOND_MAX } from '../config/life.js';
+import { MAIL_MAX } from '../config/farmwork.js';
+import { FARM_SLOTS, G, SaveManager } from '../utils/SaveManager.js';
+
+export class MailSystem {
   constructor(scene) {
     this.scene = scene;
   }

@@ -5,23 +5,23 @@
    vom Server — neue Versionen des Spiels sind also sofort da. Nur wenn
    das Netz fehlt, kommt die zuletzt gespeicherte Kopie.
 
-   Beim Einrichten wird das ganze Spiel einmal gespeichert: index.html
-   und alle Dateien, die dort eingebunden sind.
+   Beim Einrichten wird das ganze Spiel einmal gespeichert: index.html,
+   Phaser und alle Dateien des Spiels (die Liste steht in src/all.js).
    Spielstände liegen woanders (im Speicher des Browsers) und sind davon
    nicht betroffen.
    ══════════════════════════════════════ */
 
-const CACHE = 'meine-farm-v1';
-const EXTRA_FILES = ['fonts/Nunito.ttf', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png'];
+const CACHE = 'meine-farm-v2';
+const EXTRA_FILES = ['src/phaser.min.js', 'src/main.js', 'src/all.js', 'fonts/Nunito.ttf', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png'];
 
 async function saveWholeGame() {
   const cache = await caches.open(CACHE);
   const page = await fetch('./index.html', { cache: 'no-cache' });
   if (!page.ok) return;
-  const html = await page.clone().text();
   await cache.put('./index.html', page.clone());
   await cache.put('./', page);
-  const scripts = [...html.matchAll(/<script src="([^"]+)"/g)].map(m => m[1]);
+  const list = await fetch('./src/all.js', { cache: 'no-cache' });
+  const scripts = list.ok ? [...(await list.text()).matchAll(/from '\.\/([^']+)'/g)].map(m => 'src/' + m[1]) : [];
   // Fehlt eine einzelne Datei, soll das Einrichten trotzdem gelingen
   await Promise.all([...scripts, ...EXTRA_FILES].map(url => cache.add(url).catch(() => {})));
 }

@@ -3,14 +3,23 @@
    Regeln: src/systems/AlbumSystem.js
    ══════════════════════════════════════ */
 
-const ALBUM_TABS = [
+import { formatNumber } from '../../utils/helpers.js';
+import { ANIMAL_CONFIG, PRODUCT_CONFIG } from '../../config/animals.js';
+import { ANIMAL_COATS, COAT_RARITY } from '../../config/content.js';
+import { ANIMAL_JOBS } from '../../config/life.js';
+import { ANIMAL_FACTS, ENGLISH_WORDS } from '../../config/learn.js';
+import { G } from '../../utils/SaveManager.js';
+import { animalTextureKey } from '../../render/animalArt.js';
+import { UI, UIPanel, uiOnClick } from '../kit.js';
+
+export const ALBUM_TABS = [
   { key: 'coats',   label: '🎨 Farben' },
   { key: 'facts',   label: '📚 Steckbriefe' },
   { key: 'badges',  label: '🏅 Abzeichen' },
   { key: 'retired', label: '🌻 Gnadenhof' },
 ];
 
-function openAlbumPanel(farm, tab = 'coats', species = 'huhn') {
+export function openAlbumPanel(farm, tab = 'coats', species = 'huhn') {
   const ui = farm.ui();
   if (!ui) return null;
   const album = farm.albumSystem;
@@ -35,7 +44,7 @@ function openAlbumPanel(farm, tab = 'coats', species = 'huhn') {
 }
 
 // Farben: je Tierart eine Reihe. Nicht entdeckte Farben sind nur ein Schatten.
-function albumCoats(panel, album, width, height) {
+export function albumCoats(panel, album, width, height) {
   const totals = album.totals();
   panel.text(width - 16, 44, `${totals.have} von ${totals.total} Farben · ${totals.species} von ${totals.speciesTotal} Tierarten`, {
     size: 12, bold: true, color: UI.css.purple, origin: [1, 0],
@@ -85,7 +94,7 @@ function albumCoats(panel, album, width, height) {
 }
 
 // Steckbriefe: links die Tierarten, rechts drei Sätze zur gewählten Art
-function albumFacts(farm, panel, width, height, species) {
+export function albumFacts(farm, panel, width, height, species) {
   const types = Object.keys(ANIMAL_FACTS);
   const type = types.includes(species) ? species : types[0];
   const cfg = ANIMAL_CONFIG[type];
@@ -121,7 +130,7 @@ function albumFacts(farm, panel, width, height, species) {
 }
 
 // Abzeichen: zwei Spalten, geschaffte sind grün
-function albumBadges(panel, album, width, height) {
+export function albumBadges(panel, album, width, height) {
   const badges = album.badges();
   const done = badges.filter(b => b.done).length;
   panel.text(width - 16, 44, `${done} von ${badges.length} Abzeichen`, { size: 12, bold: true, color: UI.css.purple, origin: [1, 0] });
@@ -143,7 +152,7 @@ function albumBadges(panel, album, width, height) {
 }
 
 // Gnadenhof: die zuletzt eingezogenen Tiere
-function albumRetired(panel, width, height) {
+export function albumRetired(panel, width, height) {
   const all = [...(G.retired || [])].reverse();
   const total = Math.max(G.stats.retired || 0, all.length);
   panel.text(width - 16, 44, `${total} ${total === 1 ? 'Tier lebt' : 'Tiere leben'} hier`, { size: 12, bold: true, color: UI.css.purple, origin: [1, 0] });

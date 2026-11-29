@@ -15,10 +15,25 @@
    aufgefrischt und laufen dabei ungestört weiter.
    ══════════════════════════════════════ */
 
-const GRID_OFFSET = 50; // Rand links/oben in Welt-Pixeln
-const WATER_LANDS = { bach: true, teich: true };
+import { clamp } from '../utils/helpers.js';
+import { FOOD_CONFIG, PRODUCT_CONFIG } from '../config/animals.js';
+import { BUILDING_CONFIG } from '../config/buildings.js';
+import { LAND_CONFIG } from '../config/constants.js';
+import { FARMHOUSE_LEVELS } from '../config/levels.js';
+import { PROJECT_CONFIG } from '../config/content.js';
+import { ALM_MIN_LEVEL, FARM_COLS } from '../config/alm.js';
+import { G } from '../utils/SaveManager.js';
+import { SERVICE_CONFIG } from '../systems/EconomySystem.js';
+import { addChimneySmoke, animateConstruction } from './effects.js';
+import { LAND_HAS_OWN_GROUND, groundDetailTexture, landTexture, paintFence, wildTexture } from './landArt.js';
+import { almWildTexture, paintAlmFrame } from './almArt.js';
+import { buildingImage, farmhouseImage, millBladesImage } from './buildingGraphics.js';
+import { AnimalActor } from './AnimalActor.js';
 
-class GridRenderer {
+export const GRID_OFFSET = 50; // Rand links/oben in Welt-Pixeln
+export const WATER_LANDS = { bach: true, teich: true };
+
+export class GridRenderer {
   constructor(scene) {
     this.scene = scene;
     this.actors = {};          // Tier-ID → AnimalActor
@@ -577,20 +592,13 @@ class GridRenderer {
 
 /* ─── Kleine Helfer ─── */
 
-function shadeColor(color, factor) {
+export function shadeColor(color, factor) {
   const ch = shift => clamp(Math.round(((color >> shift) & 0xff) * factor), 0, 255);
   return (ch(16) << 16) | (ch(8) << 8) | ch(0);
 }
 
-// Ampelfarbe für den Hunger: grün satt, gelb hungrig, rot sehr hungrig
-function hungerColor(hunger) {
-  if (hunger > 60) return 0x24a56a;
-  if (hunger > 30) return 0xFFD700;
-  return 0xE74C3C;
-}
-
 // Kurzer Text, was ein Feld pro Tag bringt (leer bei normaler Wiese)
-function describeLand(landType, sep = ': ') {
+export function describeLand(landType, sep = ': ') {
   const cfg = LAND_CONFIG[landType];
   if (!cfg || !landType || landType === 'gras') return '';
   const parts = [];

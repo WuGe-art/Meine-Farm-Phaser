@@ -2,7 +2,7 @@
    Tier-Konfiguration
    ══════════════════════════════════════ */
 
-const ANIMAL_CONFIG = {
+export const ANIMAL_CONFIG = {
   huhn:      { name:'Huhn',      plural:'Hühner',    emoji:'🐔', food:'getreide', foodAmt:2, produces:'ei',          produceAmt:[2,4], gender:true, breedDays:4,  buyCost:15,  sellBase:8,   maxAge:80,  minLevel:1 },
   hund:      { name:'Hund',      plural:'Hunde',     emoji:'🐕', food:'getreide', foodAmt:3, produces:null,          produceAmt:[0],   gender:true, breedDays:6,  buyCost:40,  sellBase:20,  maxAge:80,  minLevel:1 },
   kaninchen: { name:'Kaninchen', plural:'Kaninchen',  emoji:'🐰', food:'heu',      foodAmt:1, produces:null,          produceAmt:[0],   gender:true, breedDays:3,  buyCost:20,  sellBase:10,  maxAge:40,  minLevel:2 },
@@ -18,7 +18,7 @@ const ANIMAL_CONFIG = {
   pinguin:   { name:'Pinguin',   plural:'Pinguine',   emoji:'🐧', food:'getreide', foodAmt:3, produces:null,          produceAmt:[0],   gender:true, breedDays:8,  buyCost:300, sellBase:150, maxAge:100, minLevel:8 },
 };
 
-const ANIMAL_NAMES = {
+export const ANIMAL_NAMES = {
   huhn: {
     m:['Hugo','Karl','Fritz','Max','Rudi','Gockel','Hahn','Kiki','Koko','Erwin','Gustav','Helmut','Otto','Werner','Siggi','Alois','Theo','Fiete','Hansi','Pepe','Gacker','Kikeriki','Seppl','Waldo','Ewald'],
     f:['Piepsi','Goldie','Hilde','Berta','Frieda','Gerda','Trude','Erna','Helga','Klara','Rosi','Liesel','Gundel','Elfriede','Magda','Anneliese','Dörte','Brunhilde','Hedwig','Gertrud','Luise','Marga','Ilse','Ursel','Hannelore']
@@ -73,13 +73,13 @@ const ANIMAL_NAMES = {
   },
 };
 
-const FOOD_CONFIG = {
+export const FOOD_CONFIG = {
   heu:      { name: 'Heu',      emoji: '🌿', buyPrice: 1,  buyAmount: 30 },
   getreide: { name: 'Getreide', emoji: '🌾', buyPrice: 1,  buyAmount: 40 },
   schrot:   { name: 'Schrot',   emoji: '🫘', buyPrice: 1,  buyAmount: 30 },
 };
 
-const PRODUCT_CONFIG = {
+export const PRODUCT_CONFIG = {
   ei:          { name: 'Eier',        emoji: '🥚', sellPrice: 6 },
   milch:       { name: 'Milch',       emoji: '🥛', sellPrice: 15 },
   wolle:       { name: 'Wolle',       emoji: '🧶', sellPrice: 10 },

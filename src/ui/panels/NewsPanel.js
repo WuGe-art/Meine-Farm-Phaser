@@ -3,7 +3,10 @@
    Wird im Startmenü geöffnet (einmal von selbst nach einer neuen Version).
    ══════════════════════════════════════ */
 
-function openNewsPanel(scene) {
+import { CHANGELOG, NewsSetting } from '../../config/version.js';
+import { UI, UIPanel, UIScrollList } from '../kit.js';
+
+export function openNewsPanel(scene) {
   const { h } = UI.size(scene);
   const width = 560, height = Math.min(h - 20, 470);
   const panel = new UIPanel(scene, { name: 'news', width, height, title: '🆕 Was ist neu?', stroke: UI.color.orange, dim: 0.6 });

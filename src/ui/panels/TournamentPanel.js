@@ -3,10 +3,17 @@
    Regeln: src/systems/TournamentSystem.js
    ══════════════════════════════════════ */
 
-const PLACE_MEDALS = ['🥇', '🥈', '🥉'];
+import { formatNumber } from '../../utils/helpers.js';
+import { HORSE_SKILL_MAX, TOURNAMENT_LEAGUES } from '../../config/content.js';
+import { G } from '../../utils/SaveManager.js';
+import { spawnConfetti } from '../../render/effects.js';
+import { animalTextureKey } from '../../render/animalArt.js';
+import { UI, UIPanel } from '../kit.js';
+
+export const PLACE_MEDALS = ['🥇', '🥈', '🥉'];
 
 // Einschätzung für Kinder: wie stehen die Chancen in dieser Liga?
-function tournamentChance(skill, league) {
+export function tournamentChance(skill, league) {
   const [lo, hi] = league.rivals;
   if (skill >= hi) return { text: 'sehr gute Chancen', color: UI.css.green };
   if (skill >= (lo + hi) / 2) return { text: 'gute Chancen', color: UI.css.green };
@@ -14,7 +21,7 @@ function tournamentChance(skill, league) {
   return { text: 'noch zu schwer', color: UI.css.red };
 }
 
-function trophyLine() {
+export function trophyLine() {
   return Object.entries(TOURNAMENT_LEAGUES).map(([key, league]) => {
     const [g, s, b] = G.trophies[key];
     return `${league.emoji} ${g}🥇 ${s}🥈 ${b}🥉`;
@@ -22,7 +29,7 @@ function trophyLine() {
 }
 
 // Übersicht: Pferde mit Können; am Turniertag kann man eines auswählen
-function openTournamentPanel(farm, selectedId) {
+export function openTournamentPanel(farm, selectedId) {
   const ui = farm.ui();
   if (!ui) return null;
   const sys = farm.tournamentSystem;
@@ -96,7 +103,7 @@ function openTournamentPanel(farm, selectedId) {
 }
 
 // Ergebnis: Rangliste mit sechs Pferden
-function openTournamentResult(farm, result) {
+export function openTournamentResult(farm, result) {
   const ui = farm.ui();
   if (!ui) return null;
   const league = TOURNAMENT_LEAGUES[result.league];

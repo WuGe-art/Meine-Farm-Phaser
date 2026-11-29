@@ -4,7 +4,9 @@
    wildes Bergland, Bergkette und Felsgrat zwischen Farm und Alm.
    ══════════════════════════════════════ */
 
-function paintRock(g, x, y, w, h) {
+import { LAND_PAINTERS, bakeTexture, paintFir, seededRandom } from './landArt.js';
+
+export function paintAlmRock(g, x, y, w, h) {
   g.fillStyle(0x000000, 0.12); g.fillEllipse(x, y + h * 0.35, w * 1.1, h * 0.5);
   g.fillStyle(0x8d979e); g.fillEllipse(x, y, w, h);
   g.fillStyle(0xb0bac1); g.fillEllipse(x - w * 0.12, y - h * 0.18, w * 0.6, h * 0.5);
@@ -15,7 +17,7 @@ Object.assign(LAND_PAINTERS, {
   almwiese(g) {
     const rnd = seededRandom(31);
     for (let i = 0; i < 6; i++) { g.fillStyle(0xc5e8b0, 0.5); g.fillEllipse(16 + rnd() * 96, 16 + rnd() * 96, 30, 14); }
-    paintRock(g, 100, 28, 18, 12); paintRock(g, 24, 98, 14, 10);
+    paintAlmRock(g, 100, 28, 18, 12); paintAlmRock(g, 24, 98, 14, 10);
     for (let i = 0; i < 16; i++) {
       const x = 12 + rnd() * 104, y = 14 + rnd() * 100;
       g.lineStyle(1.5, 0x4a9a55); g.lineBetween(x, y + 5, x, y);
@@ -47,7 +49,7 @@ Object.assign(LAND_PAINTERS, {
     g.fillStyle(0x1e88e5); g.fillEllipse(60, 60, 78, 58);
     g.fillStyle(0x64b5f6, 0.7); g.fillEllipse(50, 52, 34, 16);
     g.lineStyle(1.5, 0xffffff, 0.6); g.strokeEllipse(78, 74, 16, 7); g.strokeEllipse(78, 74, 8, 3.5);   // ein Fisch zieht Kreise
-    paintRock(g, 18, 46, 16, 11); paintRock(g, 108, 84, 14, 10); paintRock(g, 96, 30, 12, 9);
+    paintAlmRock(g, 18, 46, 16, 11); paintAlmRock(g, 108, 84, 14, 10); paintAlmRock(g, 96, 30, 12, 9);
     g.fillStyle(0x8d6e63); g.fillRect(52, 92, 24, 22);                              // Steg
     g.lineStyle(1, 0x5d4037, 0.7);
     for (let y = 96; y < 114; y += 5) g.lineBetween(52, y, 76, y);
@@ -86,25 +88,25 @@ Object.assign(LAND_PAINTERS, {
 });
 
 // Wildes Bergland (noch nicht gekauft): Felsen, Tannen, Schneeflecken
-function paintAlmWild(g, variant) {
+export function paintAlmWild(g, variant) {
   const rnd = seededRandom(300 + variant * 23);
   for (let i = 0; i < 5; i++) { g.fillStyle(0xffffff, 0.35); g.fillEllipse(14 + rnd() * 100, 14 + rnd() * 100, 30, 12); }
   const items = [];
   for (let i = 0; i < 3 + variant % 2; i++) items.push({ x: 18 + rnd() * 92, y: 36 + rnd() * 80, fir: rnd() < 0.5, s: 0.7 + rnd() * 0.35 });
   items.sort((a, b) => a.y - b.y).forEach(it => {
     if (it.fir) paintFir(g, it.x, it.y, it.s);
-    else paintRock(g, it.x, it.y, 26 * it.s, 17 * it.s);
+    else paintAlmRock(g, it.x, it.y, 26 * it.s, 17 * it.s);
   });
 }
 
-function almWildTexture(scene, variant) {
+export function almWildTexture(scene, variant) {
   return bakeTexture(scene, 'almwild_' + variant, 128, 128, g => paintAlmWild(g, variant));
 }
 
 // Rahmen der Alm in Welt-Pixeln: Bergkette über der Alm und ein Felsgrat an
 // der Grenze zur Farm. x0: linke Kante der Alm, top/bottom: Ober- und
 // Unterkante des Rasters, width: Breite der Alm.
-function paintAlmFrame(g, x0, top, bottom, width) {
+export function paintAlmFrame(g, x0, top, bottom, width) {
   // Bergkette (hinter dem oberen Rand)
   const peaks = [[0.14, 150, 0.36], [0.42, 200, 0.44], [0.72, 165, 0.40], [0.93, 120, 0.26]];
   for (const [at, height, span] of peaks) {
@@ -117,6 +119,6 @@ function paintAlmFrame(g, x0, top, bottom, width) {
   // Felsgrat zwischen Farm und Alm
   const rnd = seededRandom(77);
   for (let y = top + 6; y < bottom; y += 22) {
-    paintRock(g, x0 + (rnd() - 0.5) * 8, y + rnd() * 6, 22 + rnd() * 10, 15 + rnd() * 6);
+    paintAlmRock(g, x0 + (rnd() - 0.5) * 8, y + rnd() * 6, 22 + rnd() * 10, 15 + rnd() * 6);
   }
 }

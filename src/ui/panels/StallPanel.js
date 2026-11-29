@@ -7,10 +7,22 @@
    Haben die Tiere eine Aufgabe (Wachhund, Trüffelsucher …), steht sie oben.
    ══════════════════════════════════════ */
 
-const STAGE_LABELS = { baby: 'Baby', young: 'Jungtier', adult: 'erwachsen', senior: 'Senior', old: 'alt' };
+import { formatNumber, hungerColor } from '../../utils/helpers.js';
+import { ANIMAL_CONFIG } from '../../config/animals.js';
+import { BUILDING_CONFIG } from '../../config/buildings.js';
+import { COAT_RARITY, getCoat } from '../../config/content.js';
+import { ANIMAL_JOBS, BOND_PER_PET, BOND_TRUSTING } from '../../config/life.js';
+import { G } from '../../utils/SaveManager.js';
+import { petHearts } from '../../render/effects.js';
+import { animalTextureKey } from '../../render/animalArt.js';
+import { UI, UIPanel, uiAskText, uiConfirm } from '../kit.js';
+import { openDecorPanel, openFarmhousePanel, openProcessingPanel, openProjectPanel, openResearchPanel, openRidingChoicePanel, openRidingPlacePanel, openServicePanel } from './InfoPanels.js';
+import { openBedPanel } from './FarmworkPanels.js';
+
+export const STAGE_LABELS = { baby: 'Baby', young: 'Jungtier', adult: 'erwachsen', senior: 'Senior', old: 'alt' };
 
 // Öffnet das passende Fenster für ein Gebäude
-function openBuildingPanel(farm, row, col) {
+export function openBuildingPanel(farm, row, col) {
   const cell = farm.grid[row][col];
   if (!cell.building) return;
   const config = BUILDING_CONFIG[cell.building.key];
@@ -26,12 +38,12 @@ function openBuildingPanel(farm, row, col) {
   else openStallPanel(farm, row, col);
 }
 
-function closeStallPanel(farm) {
+export function closeStallPanel(farm) {
   const ui = farm.ui();
   return ui ? ui.closePanel('stall') : false;
 }
 
-function openStallPanel(farm, row, col) {
+export function openStallPanel(farm, row, col) {
   const ui = farm.ui();
   if (!ui) return;
   const cell = farm.grid[row][col];

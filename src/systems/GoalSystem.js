@@ -8,8 +8,12 @@
    Zustand: G.goals = { done: ['huhn1', …], tiers: { earn: 2, … } }
    ══════════════════════════════════════ */
 
+import { formatNumber } from '../utils/helpers.js';
+import { getCoat } from '../config/content.js';
+import { G } from '../utils/SaveManager.js';
+
 // Kleine Zähl-Helfer über den Spielstand (grid = Raster der Farm)
-const GoalCount = {
+export const GoalCount = {
   animals: type => G.animals.filter(a => !type || a.type === type).length,
   species: () => new Set(G.animals.map(a => a.type)).size,
   owned: grid => grid.flat().filter(c => c.type !== 'locked').length,
@@ -20,7 +24,7 @@ const GoalCount = {
 };
 
 // Feste Reihe: [id, Text, (grid) => aktueller Wert, Zielwert, Belohnung in €]
-const GOAL_CHAIN = [
+export const GOAL_CHAIN = [
   ['huhn1',     '🐔 Kaufe ein Huhn',                       () => GoalCount.animals('huhn'), 1, 30],
   ['huhn3',     '🐔 Halte 3 Hühner',                       () => GoalCount.animals('huhn'), 3, 50],
   ['tiere5',    '🐾 Halte 5 Tiere',                        () => GoalCount.animals(), 5, 80],
@@ -54,7 +58,7 @@ const GOAL_CHAIN = [
 ].map(([id, text, value, target, reward]) => ({ id, text, value, target, reward }));
 
 // Dauer-Ziele: wachsen mit jeder Stufe. target(stufe) = base × factor^stufe
-const GOAL_ENDLESS = {
+export const GOAL_ENDLESS = {
   earn:     { text: n => `💰 Verdiene insgesamt ${formatNumber(n)}€`,  value: () => G.stats.earned,         base: 2000, factor: 2.5, rewardShare: 0.05 },
   babies:   { text: n => `🍼 Züchte insgesamt ${n} Babys`,             value: () => G.stats.babies,         base: 5,    factor: 2,   rewardEach: 40 },
   orders:   { text: n => `📋 Erfülle insgesamt ${n} Aufträge`,         value: () => G.completedOrders,      base: 3,    factor: 2,   rewardEach: 120 },
@@ -62,14 +66,14 @@ const GOAL_ENDLESS = {
   wins:     { text: n => `🥇 Gewinne insgesamt ${n} Turniere`,         value: () => G.stats.tournamentsWon, base: 2,    factor: 2,   rewardEach: 600 },
 };
 
-function endlessTarget(family, tier) {
+export function endlessTarget(family, tier) {
   const raw = family.base * Math.pow(family.factor, tier);
   // auf eine glatte Zahl runden (2 führende Stellen)
   const digits = Math.max(0, Math.floor(Math.log10(raw)) - 1);
   return Math.round(raw / Math.pow(10, digits)) * Math.pow(10, digits);
 }
 
-class GoalSystem {
+export class GoalSystem {
   constructor(scene) {
     this.scene = scene;
   }

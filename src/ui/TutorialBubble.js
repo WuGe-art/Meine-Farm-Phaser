@@ -6,7 +6,10 @@
    Regeln: src/systems/TutorialSystem.js
    ══════════════════════════════════════ */
 
-class TutorialBubble {
+import { animalTextureKey } from '../render/animalArt.js';
+import { UI, uiOnClick } from './kit.js';
+
+export class TutorialBubble {
   constructor(ui, farm) {
     this.ui = ui;
     this.farm = farm;

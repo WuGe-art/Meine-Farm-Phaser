@@ -1,9 +1,11 @@
 /* ══════════════════════════════════════
    Test-Gerüst: lädt die Spielregeln ohne Browser und ohne Phaser.
 
-   Die Spiel-Dateien sind einfache Skripte mit globalen Namen. Wir führen
-   sie in derselben Reihenfolge wie index.html in einem eigenen Kontext aus
-   und geben ihnen einen nachgebauten Browser-Speicher (localStorage).
+   Die Spiel-Dateien sind Module. Für die Tests nehmen wir ihnen die
+   „import"- und „export"-Angaben weg und führen sie in der Reihenfolge
+   von src/all.js in einem gemeinsamen Kontext aus — so kommen die Tests
+   an jeden Namen heran. Dazu gibt es einen nachgebauten Browser-Speicher
+   (localStorage). Ob die Module selbst zusammenpassen, prüft tests/modules.mjs.
    ══════════════════════════════════════ */
 
 const vm = require('vm');
@@ -12,46 +14,11 @@ const path = require('path');
 
 const ROOT = path.join(__dirname, '..');
 
-// Spielregel-Dateien in Lade-Reihenfolge (ohne Phaser und ohne Szenen)
-const RULE_FILES = [
-  'src/utils/helpers.js',
-  'src/config/animals.js',
-  'src/config/buildings.js',
-  'src/config/constants.js',
-  'src/config/levels.js',
-  'src/config/content.js',
-  'src/config/life.js',
-  'src/config/learn.js',
-  'src/config/farmwork.js',
-  'src/config/alm.js',
-  'src/utils/SaveManager.js',
-  'src/systems/FarmSetup.js',
-  'src/systems/AnimalSystem.js',
-  'src/systems/EconomySystem.js',
-  'src/systems/BuildingSystem.js',
-  'src/systems/WeatherSystem.js',
-  'src/systems/ProgressionSystem.js',
-  'src/systems/OrderSystem.js',
-  'src/systems/ResearchSystem.js',
-  'src/systems/RidingSystem.js',
-  'src/systems/ProcessingSystem.js',
-  'src/systems/ProjectSystem.js',
-  'src/systems/TournamentSystem.js',
-  'src/systems/GoalSystem.js',
-  'src/systems/AlbumSystem.js',
-  'src/systems/RoutineSystem.js',
-  'src/systems/JobSystem.js',
-  'src/systems/EventSystem.js',
-  'src/systems/LearnSystem.js',
-  'src/systems/TutorialSystem.js',
-  'src/systems/UndoSystem.js',
-  'src/systems/BedSystem.js',
-  'src/systems/CareSystem.js',
-  'src/systems/HelperSystem.js',
-  'src/systems/MailSystem.js',
-  'src/systems/AlmSystem.js',
-  'src/systems/DaySystem.js',
-];
+// Spielregel-Dateien in Lade-Reihenfolge: alles aus src/all.js, was Regeln
+// oder Daten enthält (ohne Phaser, ohne Zeichnungen, Fenster und Szenen)
+const RULE_FILES = [...fs.readFileSync(path.join(ROOT, 'src/all.js'), 'utf8').matchAll(/^export \* from '\.\/([^']+)';/gm)]
+  .map(match => 'src/' + match[1])
+  .filter(file => /^src\/(utils|config|systems)\//.test(file) && file !== 'src/config/version.js');
 
 function createStorage() {
   const data = new Map();
@@ -64,6 +31,11 @@ function createStorage() {
   };
 }
 
+// Aus einem Modul wieder ein einfaches Skript machen
+function asScript(source) {
+  return source.replace(/^import .*$/gm, '').replace(/^export /gm, '');
+}
+
 // readFile(relPath) liefert den Quelltext — so lässt sich auch ein alter
 // Code-Stand aus Git laden (siehe make-fixtures.js).
 function loadGame({ files = RULE_FILES, readFile } = {}) {
@@ -72,7 +44,7 @@ function loadGame({ files = RULE_FILES, readFile } = {}) {
   const sandbox = { localStorage: storage, console: { log() {}, error() {}, warn() {} } };
   const ctx = vm.createContext(sandbox);
   for (const rel of files) {
-    vm.runInContext(read(rel), ctx, { filename: rel });
+    vm.runInContext(asScript(read(rel)), ctx, { filename: rel });
   }
   const run = code => vm.runInContext(code, ctx);
   return { ctx, run, storage };

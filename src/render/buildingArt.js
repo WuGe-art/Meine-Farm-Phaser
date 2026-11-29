@@ -10,16 +10,18 @@
    aus buildingGraphics.js (dort als EXTRA_PAINTERS eingetragen).
    ══════════════════════════════════════ */
 
-const BA_OUTLINE = 0x4e342e;
-const BA_GROUND = 42;
+import { EXTRA_PAINTERS } from './buildingGraphics.js';
+
+export const BA_OUTLINE = 0x4e342e;
+export const BA_GROUND = 42;
 
 // Dunklere oder hellere Variante einer Farbe
-function baShade(color, factor) {
+export function baShade(color, factor) {
   const ch = shift => Math.max(0, Math.min(255, Math.round(((color >> shift) & 0xff) * factor)));
   return (ch(16) << 16) | (ch(8) << 8) | ch(0);
 }
 
-const BA = {
+export const BA = {
   shadow(g, w = 100, y = BA_GROUND + 3) {
     g.fillStyle(0x000000, 0.14); g.fillEllipse(0, y, w, 11);
   },

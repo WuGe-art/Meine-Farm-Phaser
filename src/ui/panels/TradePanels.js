@@ -3,9 +3,16 @@
    Speicherplatz wählen
    ══════════════════════════════════════ */
 
+import { FOOD_CONFIG, PRODUCT_CONFIG } from '../../config/animals.js';
+import { G, SaveManager } from '../../utils/SaveManager.js';
+import { withEnglish } from '../../systems/LearnSystem.js';
+import { UI, UIPanel } from '../kit.js';
+import { openMathPanel } from './ExtrasPanels.js';
+import { openShelfPanel } from './FarmworkPanels.js';
+
 /* ─── Produkte verkaufen ─── */
 
-function openSellPanel(farm) {
+export function openSellPanel(farm) {
   const ui = farm.ui();
   if (!ui) return null;
   const reopen = () => { farm.updateHUD(); openSellPanel(farm); };
@@ -94,7 +101,7 @@ function openSellPanel(farm) {
 
 /* ─── Futter kaufen ─── */
 
-function openFoodShopPanel(farm) {
+export function openFoodShopPanel(farm) {
   const ui = farm.ui();
   if (!ui) return null;
   const reopen = () => { farm.updateHUD(); openFoodShopPanel(farm); };
@@ -127,7 +134,7 @@ function openFoodShopPanel(farm) {
 
 /* ─── Wo speichern? (nur wenn die Farm noch keinen Platz hat) ─── */
 
-function openSavePickerPanel(farm) {
+export function openSavePickerPanel(farm) {
   const ui = farm.ui();
   if (!ui) return null;
   const slots = SaveManager.getFarmSlots();

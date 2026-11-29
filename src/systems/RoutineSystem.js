@@ -10,9 +10,13 @@
    Wer trotzdem mehr will, drückt „Züchten".
    ══════════════════════════════════════ */
 
-const MAX_FEEDINGS = 10;   // so oft frisst ein Tier höchstens in einer Runde
+import { formatNumber } from '../utils/helpers.js';
+import { ANIMAL_CONFIG, FOOD_CONFIG } from '../config/animals.js';
+import { G } from '../utils/SaveManager.js';
 
-class RoutineSystem {
+export const MAX_FEEDINGS = 10;   // so oft frisst ein Tier höchstens in einer Runde
+
+export class RoutineSystem {
   constructor(scene) {
     this.scene = scene;
   }

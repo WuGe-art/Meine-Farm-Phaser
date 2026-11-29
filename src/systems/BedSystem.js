@@ -9,7 +9,10 @@
    wurde oder es geregnet hat.
    ══════════════════════════════════════ */
 
-class BedSystem {
+import { CROP_CONFIG } from '../config/farmwork.js';
+import { G } from '../utils/SaveManager.js';
+
+export class BedSystem {
   constructor(scene) {
     this.scene = scene;
   }

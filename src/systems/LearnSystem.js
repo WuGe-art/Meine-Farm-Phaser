@@ -9,13 +9,17 @@
                         bonusDay: Tag mit gelöster Aufgabe, triesDay, tries }
    ══════════════════════════════════════ */
 
+import { randInt } from '../utils/helpers.js';
+import { ENGLISH_WORDS, MATH_BONUS, MATH_LEVELS, MATH_TRIES_PER_DAY } from '../config/learn.js';
+import { G } from '../utils/SaveManager.js';
+
 // Name mit englischem Wort dahinter, wenn Englisch eingeschaltet ist: „Kuh (cow)"
-function withEnglish(name, key) {
+export function withEnglish(name, key) {
   const word = ENGLISH_WORDS[key];
   return G.learn && G.learn.english && word ? `${name} (${word})` : name;
 }
 
-class LearnSystem {
+export class LearnSystem {
   constructor(scene) {
     this.scene = scene;
   }

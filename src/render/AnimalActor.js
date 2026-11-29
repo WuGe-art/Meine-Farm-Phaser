@@ -9,9 +9,12 @@
    (Hunger, Alter, Stall), wird er nur aufgefrischt, nicht neu gebaut.
    ══════════════════════════════════════ */
 
-const ANIMAL_STAGE_SCALE = { baby: 0.6, young: 0.8, adult: 1, senior: 1, old: 0.92 };
+import { hungerColor } from '../utils/helpers.js';
+import { ANIMAL_ORIGIN_Y, animalTextureKey } from './animalArt.js';
 
-class AnimalActor {
+export const ANIMAL_STAGE_SCALE = { baby: 0.6, young: 0.8, adult: 1, senior: 1, old: 0.92 };
+
+export class AnimalActor {
   constructor(scene, animal) {
     this.scene = scene;
     this.id = animal.id;

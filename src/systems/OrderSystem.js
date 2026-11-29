@@ -6,7 +6,12 @@
    gleichzeitig annehmen (G.activeOrders).
    ══════════════════════════════════════ */
 
-class OrderSystem {
+import { formatNumber, randInt } from '../utils/helpers.js';
+import { ANIMAL_CONFIG, PRODUCT_CONFIG } from '../config/animals.js';
+import { MAX_ACTIVE_ORDERS } from '../config/content.js';
+import { G } from '../utils/SaveManager.js';
+
+export class OrderSystem {
   constructor(scene) {
     this.scene = scene;
   }

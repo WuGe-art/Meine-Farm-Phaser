@@ -14,46 +14,56 @@
                       („Frühere Tage" im Menü)
    ══════════════════════════════════════ */
 
-const SAVE_PREFIX = 'meineFarm_v3_';
-const SAVE_PREFIX_OLD = 'meineFarm_';
-const SAVE_VERSION = 11;
-const HISTORY_DAYS = 5;
-const FARM_SLOTS = ['slot_1', 'slot_2', 'slot_3'];
-const LEGACY_AUTOSAVE = 'autosave';
-const SAVE_SLOTS = [LEGACY_AUTOSAVE, ...FARM_SLOTS, ...FARM_SLOTS.map(s => 'auto_' + s)];
-const LEGACY_ADOPTED_KEY = SAVE_PREFIX + 'autosave_adopted';
-const MAX_IMPORT_BYTES = 2 * 1024 * 1024;
+import { clamp } from './helpers.js';
+import { ANIMAL_CONFIG, FOOD_CONFIG, PRODUCT_CONFIG } from '../config/animals.js';
+import { BUILDING_CONFIG } from '../config/buildings.js';
+import { LAND_CONFIG, WEATHER_TYPES } from '../config/constants.js';
+import { CAFE_LEVELS, FARMHOUSE_LEVELS, HOFLADEN_LEVELS, LEVELS, RESEARCH_CONFIG, SHOP_LEVELS, getLevelTitleText, levelForXp } from '../config/levels.js';
+import { ANIMAL_COATS, HORSE_SKILL_MAX, MAX_ACTIVE_ORDERS, PROJECT_CONFIG, RETIRED_MAX, TOURNAMENT_LEAGUES, coatsOfRarity, getCoat } from '../config/content.js';
+import { BOND_MAX, EVENT_INFO } from '../config/life.js';
+import { HISTORY_LENGTH, MATH_LEVELS, TUTORIAL_STEPS, defaultLearn, defaultRecords, defaultTutorial } from '../config/learn.js';
+import { AUTO_DAY_OPTIONS, CAFE_MENU, CROP_CONFIG, defaultHelpers, defaultPrep } from '../config/farmwork.js';
 
-function defaultUpgradeState(level) {
+export const SAVE_PREFIX = 'meineFarm_v3_';
+export const SAVE_PREFIX_OLD = 'meineFarm_';
+export const SAVE_VERSION = 11;
+export const HISTORY_DAYS = 5;
+export const FARM_SLOTS = ['slot_1', 'slot_2', 'slot_3'];
+export const LEGACY_AUTOSAVE = 'autosave';
+export const SAVE_SLOTS = [LEGACY_AUTOSAVE, ...FARM_SLOTS, ...FARM_SLOTS.map(s => 'auto_' + s)];
+export const LEGACY_ADOPTED_KEY = SAVE_PREFIX + 'autosave_adopted';
+export const MAX_IMPORT_BYTES = 2 * 1024 * 1024;
+
+export function defaultUpgradeState(level) {
   return { level: level || 0, building: false, buildDaysLeft: 0, targetLevel: 0 };
 }
 
-function defaultProducts() {
+export function defaultProducts() {
   const p = {};
   for (const key of Object.keys(PRODUCT_CONFIG)) p[key] = 0;
   return p;
 }
 
 // Zähler für Ziele und Statistik
-function defaultStats() {
+export function defaultStats() {
   return { earned: 0, babies: 0, specialBorn: 0, processed: 0, tournaments: 0, tournamentsWon: 0, retired: 0, petted: 0, events: 0, truffles: 0, soldByHand: 0, mathSolved: 0, harvested: 0, cured: 0, giftsSent: 0, fish: 0 };
 }
 
-function defaultProjects() {
+export function defaultProjects() {
   const p = {};
   for (const key of Object.keys(PROJECT_CONFIG)) p[key] = defaultUpgradeState(0);
   return p;
 }
 
 // Schleifen je Liga: [Gold, Silber, Bronze]
-function defaultTrophies() {
+export function defaultTrophies() {
   const t = {};
   for (const key of Object.keys(TOURNAMENT_LEAGUES)) t[key] = [0, 0, 0];
   return t;
 }
 
 // Game State — globales Objekt
-const G = {
+export const G = {
   money: 1000,
   day: 1,
   xp: 0,
@@ -96,7 +106,7 @@ const G = {
   _savedGrid: null,
 };
 
-class SaveManager {
+export class SaveManager {
 
   // ─── Speicher-Zugriff (alle Lese-/Schreibfehler abgefangen) ───
   static readRaw(id) {

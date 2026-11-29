@@ -7,7 +7,11 @@
    Daten: PROJECT_CONFIG in src/config/content.js.
    ══════════════════════════════════════ */
 
-class ProjectSystem {
+import { formatNumber } from '../utils/helpers.js';
+import { PROJECT_CONFIG } from '../config/content.js';
+import { G, defaultUpgradeState } from '../utils/SaveManager.js';
+
+export class ProjectSystem {
   constructor(scene) {
     this.scene = scene;
   }

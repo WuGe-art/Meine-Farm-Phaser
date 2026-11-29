@@ -8,9 +8,13 @@
    Im Winter wird aus Regen Schnee, im Herbst fallen Blätter.
    ══════════════════════════════════════ */
 
-const WEATHER_FX_DEPTH = -10;
+import { Sound } from '../audio/Sound.js';
+import { bakeTexture } from './landArt.js';
+import { UI } from '../ui/kit.js';
 
-function weatherTextures(scene) {
+export const WEATHER_FX_DEPTH = -10;
+
+export function weatherTextures(scene) {
   bakeTexture(scene, 'fx_drop', 4, 16, g => { g.fillStyle(0xd6ecff); g.fillRoundedRect(1, 0, 2, 16, 1); }, 1);
   bakeTexture(scene, 'fx_flake', 10, 10, g => { g.fillStyle(0xffffff); g.fillCircle(5, 5, 4); }, 1);
   bakeTexture(scene, 'fx_leaf', 12, 8, g => { g.fillStyle(0xffffff); g.fillEllipse(6, 4, 12, 7); }, 1);
@@ -36,7 +40,7 @@ function weatherTextures(scene) {
   }, 1);
 }
 
-class WeatherFx {
+export class WeatherFx {
   constructor(scene) {
     this.scene = scene;
     this.items = [];       // alles, was zum aktuellen Wetter gehört

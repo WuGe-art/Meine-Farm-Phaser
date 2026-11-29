@@ -2,14 +2,24 @@
    EconomySystem — Geld, Futter, Läden
    ══════════════════════════════════════ */
 
+import { FOOD_CONFIG, PRODUCT_CONFIG } from '../config/animals.js';
+import { BUILDING_CONFIG } from '../config/buildings.js';
+import { LAND_CONFIG } from '../config/constants.js';
+import { CAFE_LEVELS, FARMHOUSE_LEVELS, HOFLADEN_LEVELS, RESEARCH_BUILDING_INCOME, RESEARCH_EFFECTS, SHOP_LEVELS } from '../config/levels.js';
+import { HORSE_SKILL_MAX, PROJECT_CONFIG } from '../config/content.js';
+import { BOND_TRUSTING, HARVEST_LANDS, TRUSTING_TRAINING } from '../config/life.js';
+import { CAFE_EURO_PER_GUEST, CAFE_MENU, STORAGE_PACK_MULT } from '../config/farmwork.js';
+import { G } from '../utils/SaveManager.js';
+import { hasResearch } from './ResearchSystem.js';
+
 // Die drei Läden: Stufe steht in G[stateKey], Stufen-Tabelle in levels
-const SERVICE_CONFIG = {
+export const SERVICE_CONFIG = {
   hofladen: { stateKey: 'hofladen', levels: HOFLADEN_LEVELS, building: 'hofladen',    emoji: '🏪', label: 'Hofladen',    minLevel: 1 },
   cafe:     { stateKey: 'cafe',     levels: CAFE_LEVELS,     building: 'cafe',        emoji: '☕', label: 'Café',        minLevel: 8 },
   shop:     { stateKey: 'shop',     levels: SHOP_LEVELS,     building: 'bauernladen', emoji: '🛍️', label: 'Bauernladen', minLevel: 10 },
 };
 
-class EconomySystem {
+export class EconomySystem {
   constructor(scene) {
     this.scene = scene;
   }

@@ -10,7 +10,13 @@
    (wichtig für den Markttag, der den ganzen Tag gilt).
    ══════════════════════════════════════ */
 
-class EventSystem {
+import { formatNumber, randInt } from '../utils/helpers.js';
+import { ANIMAL_CONFIG, FOOD_CONFIG } from '../config/animals.js';
+import { coatsOfRarity } from '../config/content.js';
+import { EVENT_CHANCE, EVENT_FIRST_DAY, EVENT_INFO, FOUNDLINGS, MARKET_PRICE_MULT } from '../config/life.js';
+import { G } from '../utils/SaveManager.js';
+
+export class EventSystem {
   constructor(scene) {
     this.scene = scene;
     this.chance = EVENT_CHANCE;   // Tests stellen das auf 0 oder 1

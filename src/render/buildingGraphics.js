@@ -4,7 +4,9 @@
    einmal als Bild gespeichert und dann nur noch angezeigt.
    ══════════════════════════════════════ */
 
-function getBuildingSize(key) {
+import { bakeTexture } from './landArt.js';
+
+export function getBuildingSize(key) {
   const sizes = {
     huehnerstall:   { w: 0.35, h: 0.30 },
     hundehuette:    { w: 0.28, h: 0.25 },
@@ -37,7 +39,7 @@ function getBuildingSize(key) {
 
 // Zeichnet ein Gebäude um den Punkt (0, 0) in die Zeichenfläche g
 // (level: Ausbaustufe, nur bei Bauprojekten wichtig)
-function paintBuilding(g, key, tileW, tileH, level) {
+export function paintBuilding(g, key, tileW, tileH, level) {
   if (EXTRA_PAINTERS[key]) {
     EXTRA_PAINTERS[key](g, level || 1);
     return;
@@ -300,7 +302,7 @@ function paintBuilding(g, key, tileW, tileH, level) {
 }
 
 // Zeichnet das Farmhaus (Stufe 1–4) um den Punkt (0, 0)
-function paintFarmhouse(g, level, w, h) {
+export function paintFarmhouse(g, level, w, h) {
   const hw = w * 0.42;
   const hh = h * 0.38;
 
@@ -416,7 +418,7 @@ function paintFarmhouse(g, level, w, h) {
    Der Boden des Gebäudes liegt bei y ≈ 44. */
 
 // Haus mit Satteldach: Wand, Dach, Tür
-function paintHouse(g, { x = 0, w = 44, wallTop = -8, bottom = 44, roofTop = -42, wall, roof, door = 0x6d4c41, outline = 0x5d4037 }) {
+export function paintHouse(g, { x = 0, w = 44, wallTop = -8, bottom = 44, roofTop = -42, wall, roof, door = 0x6d4c41, outline = 0x5d4037 }) {
   g.fillStyle(0x000000, 0.12); g.fillEllipse(x, bottom + 2, w * 2.3, 10);
   g.fillStyle(wall); g.fillRect(x - w, wallTop, w * 2, bottom - wallTop);
   g.lineStyle(1.5, outline, 0.5); g.strokeRect(x - w, wallTop, w * 2, bottom - wallTop);
@@ -424,18 +426,18 @@ function paintHouse(g, { x = 0, w = 44, wallTop = -8, bottom = 44, roofTop = -42
   g.fillStyle(door); g.fillRoundedRect(x - 7, bottom - 24, 14, 24, { tl: 5, tr: 5, bl: 0, br: 0 });
 }
 
-function paintWindow(g, x, y, w = 12, h = 12, frame = 0x5d7ea8) {
+export function paintWindow(g, x, y, w = 12, h = 12, frame = 0x5d7ea8) {
   g.fillStyle(0xbfe3ff); g.fillRect(x, y, w, h);
   g.lineStyle(1.5, frame); g.strokeRect(x, y, w, h);
   g.lineBetween(x + w / 2, y, x + w / 2, y + h);
 }
 
-function paintFlag(g, x, y, color) {
+export function paintFlag(g, x, y, color) {
   g.lineStyle(2, 0x6d4c41); g.lineBetween(x, y, x, y - 18);
   g.fillStyle(color); g.fillTriangle(x, y - 18, x + 12, y - 14, x, y - 10);
 }
 
-const EXTRA_PAINTERS = {
+export const EXTRA_PAINTERS = {
   kaeserei(g) {
     paintHouse(g, { wall: 0xfff3c4, roof: 0xe08a2e });
     paintWindow(g, -34, 6); paintWindow(g, 22, 6);
@@ -540,7 +542,7 @@ const EXTRA_PAINTERS = {
 };
 
 // Flügel der Windmühle (drehen sich um ihre Mitte)
-function paintMillBlades(g) {
+export function paintMillBlades(g) {
   for (let i = 0; i < 4; i++) {
     const a = (i / 4) * Math.PI * 2 + Math.PI / 4;
     const dx = Math.cos(a), dy = Math.sin(a), nx = -dy, ny = dx;
@@ -559,7 +561,7 @@ function paintMillBlades(g) {
   g.fillStyle(0x5d4037); g.fillCircle(0, 0, 4);
 }
 
-function millBladesImage(scene, x, y) {
+export function millBladesImage(scene, x, y) {
   const tex = bakeTexture(scene, 'bld_mill_blades', 128, 128, g => { g.translateCanvas(64, 64); paintMillBlades(g); });
   return scene.add.image(x, y, tex).setDisplaySize(128, 128).setDepth(5.5);
 }
@@ -568,7 +570,7 @@ function millBladesImage(scene, x, y) {
 
 // Bild eines Gebäudes erzeugen (einmal) und seinen Namen liefern — für die
 // Farm und für Listen wie das Bau-Menü
-function buildingTexture(scene, key, tileW = 128, tileH = 128, level = 0) {
+export function buildingTexture(scene, key, tileW = 128, tileH = 128, level = 0) {
   return bakeTexture(scene, `bld_${key}_${level || 0}`, tileW, tileH, g => {
     g.translateCanvas(tileW / 2, tileH / 2);
     paintBuilding(g, key, tileW, tileH, level);
@@ -576,12 +578,12 @@ function buildingTexture(scene, key, tileW = 128, tileH = 128, level = 0) {
 }
 
 // Gebäude-Bild mit Mittelpunkt (cx, cy); level nur bei Bauprojekten
-function buildingImage(scene, key, cx, cy, tileW, tileH, level) {
+export function buildingImage(scene, key, cx, cy, tileW, tileH, level) {
   const tex = buildingTexture(scene, key, tileW, tileH, level);
   return scene.add.image(cx, cy, tex).setDisplaySize(tileW, tileH).setDepth(5);
 }
 
-function farmhouseImage(scene, level, cx, cy, tileW, tileH) {
+export function farmhouseImage(scene, level, cx, cy, tileW, tileH) {
   const tex = bakeTexture(scene, 'bld_farmhouse_' + level, tileW, tileH, g => {
     g.translateCanvas(tileW / 2, tileH / 2);
     paintFarmhouse(g, level, tileW * 0.9, tileH * 0.8);

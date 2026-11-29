@@ -6,7 +6,16 @@
    alte Tiere gesammelt verkaufen (mit Rückfrage).
    ══════════════════════════════════════ */
 
-const ANIMAL_FILTERS = [
+import { formatNumber, hungerColor } from '../../utils/helpers.js';
+import { ANIMAL_CONFIG } from '../../config/animals.js';
+import { COAT_RARITY, getCoat } from '../../config/content.js';
+import { SICK_CURE_COST } from '../../config/farmwork.js';
+import { G } from '../../utils/SaveManager.js';
+import { animalTextureKey } from '../../render/animalArt.js';
+import { UI, UIPanel, UIScrollList, uiConfirm } from '../kit.js';
+import { STAGE_LABELS, openBuildingPanel } from './StallPanel.js';
+
+export const ANIMAL_FILTERS = [
   { key: 'all',      label: 'Alle',         test: () => true },
   { key: 'hungry',   label: '🍽️ Hungrig',   test: a => a.hunger < 50 },
   { key: 'pregnant', label: '💕 Trächtig',  test: a => a.pregnant },
@@ -17,7 +26,7 @@ const ANIMAL_FILTERS = [
 ];
 
 // Feld, auf dem ein Gebäude steht: { row, col } oder null
-function findBuildingTile(farm, buildingId) {
+export function findBuildingTile(farm, buildingId) {
   for (let row = 0; row < farm.grid.length; row++) {
     for (let col = 0; col < farm.grid[row].length; col++) {
       const b = farm.grid[row][col].building;
@@ -28,7 +37,7 @@ function findBuildingTile(farm, buildingId) {
 }
 
 // Kamera zum Gebäude fahren und sein Fenster öffnen
-function jumpToBuilding(farm, buildingId) {
+export function jumpToBuilding(farm, buildingId) {
   const tile = findBuildingTile(farm, buildingId);
   if (!tile) return false;
   const { cx, cy } = farm.gridRenderer.tileRect(tile.row, tile.col);
@@ -37,7 +46,7 @@ function jumpToBuilding(farm, buildingId) {
   return true;
 }
 
-function openAnimalListPanel(farm, filterKey = 'all') {
+export function openAnimalListPanel(farm, filterKey = 'all') {
   const ui = farm.ui();
   if (!ui) return null;
   const sys = farm.animalSystem;
