@@ -58,6 +58,8 @@ class FarmScene extends Phaser.Scene {
     this.goalSystem = new GoalSystem(this);
     this.albumSystem = new AlbumSystem(this);
     this.routineSystem = new RoutineSystem(this);
+    this.jobSystem = new JobSystem(this);
+    this.eventSystem = new EventSystem(this);
     this.gridRenderer = new GridRenderer(this);
 
     const isLoaded = !(data && data.newGame) && !!G._savedGrid;

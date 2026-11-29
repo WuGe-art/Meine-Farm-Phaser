@@ -20,6 +20,18 @@ class WeatherSystem {
     return SEASON_CONFIG[this.getSeason()];
   }
 
+  // Was diese Jahreszeit bewirkt: { title, text, woolMult | holidayMult | harvestMult | processedMult }
+  getSeasonEffect() {
+    return SEASON_EFFECTS[this.getSeason()] || {};
+  }
+
+  // Ein Satz für Meldungen: „🌸 Frühling: Schafschur! Schafe … geben doppelt so viel Wolle."
+  describeSeason() {
+    const season = this.getSeasonConfig();
+    const effect = this.getSeasonEffect();
+    return `${season.emoji} ${season.name}: ${effect.title}! ${effect.text}`;
+  }
+
   generateWeather() {
     const season = this.getSeasonConfig();
     const chances = season.weatherChances;
@@ -61,15 +73,7 @@ class WeatherSystem {
 
     // Jahreszeitwechsel-Toast
     const seasonDay = this.getSeasonDay();
-    if (seasonDay === 1) {
-      const msgs = {
-        fruehling: '🌸 Frühling! Blumen blühen!',
-        sommer: '☀️ Sommer! Beste Produktionszeit!',
-        herbst: '🍂 Herbst! Bereite dich auf den Winter vor.',
-        winter: '❄️ Winter! Produktion sinkt.',
-      };
-      if (msgs[seasonKey]) this.scene.showToast(msgs[seasonKey]);
-    }
+    if (seasonDay === 1 && SEASON_EFFECTS[seasonKey]) this.scene.showToast(this.describeSeason());
 
     // Saisonale Dekoration
     addSeasonalDecoration(this.scene);

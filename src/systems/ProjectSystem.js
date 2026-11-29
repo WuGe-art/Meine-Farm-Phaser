@@ -92,10 +92,11 @@ class ProjectSystem {
     let total = 0;
     const mill = this.current('windmuehle');
     if (mill) total += mill.income;
+    const visitors = this.scene.jobSystem ? this.scene.jobSystem.visitorMult() : 1;
     const zoo = this.current('streichelzoo');
-    if (zoo) total += zoo.perSpecies * this.scene.progressionSystem.getAnimalTypes();
+    if (zoo) total += Math.round(zoo.perSpecies * this.scene.progressionSystem.getAnimalTypes() * visitors);
     const guests = this.current('ferienhof');
-    if (guests) total += guests.income;
+    if (guests) total += Math.round(guests.income * visitors);
 
     if (total > 0) {
       this.scene.progressionSystem.earn(total, { float: false });

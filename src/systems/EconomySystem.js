@@ -60,7 +60,9 @@ class EconomySystem {
   }
 
   // Verkauft bis zu `capacity` Produkte zum Aufpreis, die teuersten zuerst.
+  // Im Winter (Wintermarkt) bringen Käse, Kuchen und Pullover mehr.
   sellThroughStore(capacity, priceMult) {
+    const season = this.scene.weatherSystem ? this.scene.weatherSystem.getSeasonEffect() : {};
     let left = capacity;
     let income = 0;
     let sold = 0;
@@ -73,7 +75,8 @@ class EconomySystem {
       G.products[key] -= qty;
       left -= qty;
       sold += qty;
-      income += Math.round(PRODUCT_CONFIG[key].sellPrice * priceMult * qty);
+      const seasonMult = PRODUCT_CONFIG[key].processed ? (season.processedMult || 1) : 1;
+      income += Math.round(PRODUCT_CONFIG[key].sellPrice * priceMult * seasonMult * qty);
     }
     return { income, sold };
   }
@@ -103,9 +106,13 @@ class EconomySystem {
   processCafe() {
     const cafe = CAFE_LEVELS[G.cafe.level];
     if (!cafe) return 0;
-    this.scene.progressionSystem.earn(cafe.income, { float: false });
-    this.scene.showToast(`☕ ${cafe.name}: +${cafe.income}€`);
-    return cafe.income;
+    // Ferienzeit im Sommer und ein schöner Hof bringen mehr Gäste
+    const season = this.scene.weatherSystem ? this.scene.weatherSystem.getSeasonEffect() : {};
+    const visitors = this.scene.jobSystem ? this.scene.jobSystem.visitorMult() : 1;
+    const income = Math.round(cafe.income * (season.holidayMult || 1) * visitors);
+    this.scene.progressionSystem.earn(income, { float: false });
+    this.scene.showToast(`☕ ${cafe.name}: +${income}€`);
+    return income;
   }
 
   // Baufortschritt von Farmhaus und Läden (ein Tag)
@@ -205,7 +212,8 @@ class EconomySystem {
     let riders = 0;
 
     const projects = this.scene.projectSystem;
-    const bonus = 1 + (projects ? projects.ridingBonus() : 0);
+    const season = this.scene.weatherSystem ? this.scene.weatherSystem.getSeasonEffect() : {};
+    const bonus = (1 + (projects ? projects.ridingBonus() : 0)) * (season.holidayMult || 1);   // Ferienzeit im Sommer
     const extraTraining = projects ? projects.trainingBonus() : 0;
 
     for (const animal of G.animals) {
@@ -215,7 +223,9 @@ class EconomySystem {
           riders++;
         }
         // Reitstunden trainieren das Pferd nebenbei
-        animal.skill = Math.min(HORSE_SKILL_MAX, (animal.skill || 0) + (animal._ridingTraining || 0) + extraTraining);
+        // (zutrauliche Pferde lernen schneller)
+        const trust = (animal.bond || 0) >= BOND_TRUSTING ? TRUSTING_TRAINING : 0;
+        animal.skill = Math.min(HORSE_SKILL_MAX, (animal.skill || 0) + (animal._ridingTraining || 0) + extraTraining + trust);
         // Reset — das Pferd ist am nächsten Tag wieder im Stall
         animal._ridingToday = false;
         animal._ridingAt = null;
@@ -238,6 +248,8 @@ class EconomySystem {
     const grid = this.scene.grid;
     // Windmühle: mehr Ertrag auf Feldern und Heuwiesen
     const yieldMult = 1 + (this.scene.projectSystem ? this.scene.projectSystem.fieldBonus() : 0);
+    // Erntezeit im Herbst: Felder, Heuwiesen und Obstgärten bringen mehr
+    const season = this.scene.weatherSystem ? this.scene.weatherSystem.getSeasonEffect() : {};
 
     for (let r = 0; r < grid.length; r++) {
       for (let c = 0; c < grid[r].length; c++) {
@@ -246,11 +258,12 @@ class EconomySystem {
         const cfg = LAND_CONFIG[lt];
         if (!cfg) continue;
 
-        if (cfg.income > 0) totalIncome += cfg.income;
+        const harvest = HARVEST_LANDS.includes(lt) ? (season.harvestMult || 1) : 1;
+        if (cfg.income > 0) totalIncome += cfg.income * harvest;
 
         if (cfg.produces) {
           for (const [food, base] of Object.entries(cfg.produces)) {
-            const amount = Math.round(base * yieldMult);
+            const amount = Math.round(base * yieldMult * harvest);
             G.food[food] = (G.food[food] || 0) + amount;
             foodProduced[food] = (foodProduced[food] || 0) + amount;
           }

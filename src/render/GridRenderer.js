@@ -365,7 +365,7 @@ class GridRenderer {
     const level = config.isProject ? this.projectLevel(config) : 0;
     cell.sprites.building = buildingImage(scene, bldg.key, cx, cy - 10, this.tw, this.th, level);
     const projectName = config.isProject ? PROJECT_CONFIG[config.project].levels[level]?.name : null;
-    this.addLabel(cell, cx, y, projectName || config.name, 14);
+    if (!config.isDecor) this.addLabel(cell, cx, y, projectName || config.name, 14);
 
     // Windmühle: Flügel drehen sich (größere Mühle = schneller)
     if (bldg.key === 'windmuehle') {

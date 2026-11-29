@@ -3,7 +3,8 @@
 
    Seitliches Fenster rechts (nicht modal: die Farm bleibt bedienbar).
    Je Tier: Name, Alter, Hunger, Glück, Trächtigkeit und die Knöpfe
-   umbenennen, füttern, verkaufen, Reitstunde.
+   streicheln, umbenennen, füttern, verkaufen, Reitstunde.
+   Haben die Tiere eine Aufgabe (Wachhund, Trüffelsucher …), steht sie oben.
    ══════════════════════════════════════ */
 
 const STAGE_LABELS = { baby: 'Baby', young: 'Jungtier', adult: 'erwachsen', senior: 'Senior', old: 'alt' };
@@ -20,6 +21,7 @@ function openBuildingPanel(farm, row, col) {
   else if (config.isService) openServicePanel(farm, row, col);
   else if (config.isProject) openProjectPanel(farm, row, col);
   else if (config.isProcessing) openProcessingPanel(farm, row, col);
+  else if (config.isDecor) openDecorPanel(farm, row, col);
   else openStallPanel(farm, row, col);
 }
 
@@ -39,7 +41,9 @@ function openStallPanel(farm, row, col) {
   const reopen = () => openStallPanel(farm, row, col);
 
   // Höhe an die Zahl der Tiere anpassen; bei vielen Tieren enger setzen
-  const pw = 280, headerH = 55, footerH = 50, fullRowH = 75;
+  // Aufgabe der Tierart (bei Hund, Katze, Esel, Schwein, Kaninchen)
+  const job = ANIMAL_JOBS[config.types[0]] || null;
+  const pw = 280, headerH = job ? 84 : 55, footerH = 50, fullRowH = 75;
   const top = 65;                        // unter der Kopfzeile
   const maxH = ui.H - top - 65;          // über der Aktionsleiste
   const neededH = headerH + animals.length * fullRowH + footerH;
@@ -56,6 +60,18 @@ function openStallPanel(farm, row, col) {
   });
   panel.text(pw / 2, 12, `${config.emoji} ${config.name}`, { size: 16, bold: true, origin: [0.5, 0] });
   panel.text(pw / 2, 33, `${animals.length}/${config.cap} Tiere`, { size: 12, color: UI.css.muted, origin: [0.5, 0] });
+  if (job) {
+    panel.text(pw / 2, 50, `Aufgabe: ${job.title}. ${job.text}`, {
+      size: 10, color: '#1b7a4b', origin: [0.5, 0], wrap: pw - 24, align: 'center',
+    });
+  }
+
+  // Streicheln: einmal am Tag je Tier
+  const petMessage = (animal, result) => {
+    if (result === 'trusting') return `💖 ${animal.name} ist jetzt zutraulich!`;
+    if (result === 'petted') return `❤️ ${animal.name} freut sich!`;
+    return `${animal.name} wurde heute schon gestreichelt.`;
+  };
 
   const ridingPlaces = farm.ridingSystem.getFreePlaces();
   const barX = 60, barW = 120, barH = compact ? 8 : 10;
@@ -81,6 +97,15 @@ function openStallPanel(farm, row, col) {
     const nameText = panel.text(34, y, animal.name, { size: 13, bold: true });
     panel.text(34 + nameText.width + 5, y, animal.gender === 'f' ? '♀' : '♂', {
       size: 13, bold: true, color: animal.gender === 'f' ? '#E91E63' : '#1565C0',
+    });
+    panel.button(pw - 64, y - 2, '🤚', {
+      bg: sys.canPet(animal) ? '#fce4ec' : '#f5f5f5', size: 13, padX: 3, padY: 1,
+      onClick: () => {
+        const result = sys.pet(animal);
+        farm.showToast(petMessage(animal, result));
+        if (result) petHearts(farm, [animal.id]);
+        reopen();
+      },
     });
     panel.button(pw - 35, y, '✏️', {
       bg: null, size: 12, padX: 2, padY: 0,
@@ -108,6 +133,7 @@ function openStallPanel(farm, row, col) {
     }[stage]];
     details.push(`${coat.name} ${COAT_RARITY[coat.rarity].stars}`.trim());
     if (animal.type === 'pferd') details.push(`🏇 ${Math.floor(animal.skill || 0)}`);
+    details.push(sys.isTrusting(animal) ? '❤️ zutraulich' : `🤍 ${Math.floor((animal.bond || 0) / BOND_PER_PET)}/${BOND_TRUSTING / BOND_PER_PET}`);
     panel.text(34, y + 16, details.join(' · '), { size: 10, color: coat.rarity >= 2 ? '#b8860b' : UI.css.muted, bold: coat.rarity >= 2 });
 
     y += compact ? 24 : 30;
@@ -178,19 +204,32 @@ function openStallPanel(farm, row, col) {
   panel.hline(ph - footerH, 8, 0xdddddd);
   const footerY = ph - footerH + 8;
 
-  panel.button(10, footerY, '🌿 Alle füttern', {
-    size: 11, padX: 8,
-    onClick: () => {
-      const fed = sys.feedList(animals).fed;
-      farm.showToast(fed > 0 ? `🌿 ${fed} Tiere im Stall gefüttert!` : '⚠️ Alle satt oder kein Futter!');
-      farm.renderAllTiles();
-      farm.updateHUD();
-      reopen();
-    },
-  });
+  if (animals.length > 0) {
+    panel.button(8, footerY, '🌿 Füttern', {
+      size: 11, padX: 6,
+      onClick: () => {
+        const fed = sys.feedList(animals).fed;
+        farm.showToast(fed > 0 ? `🌿 ${fed} Tiere im Stall gefüttert!` : '⚠️ Alle satt oder kein Futter!');
+        farm.renderAllTiles();
+        farm.updateHUD();
+        reopen();
+      },
+    });
+    panel.button(84, footerY, '🤚 Streicheln', {
+      bg: '#E91E63', size: 11, padX: 6,
+      onClick: () => {
+        const result = sys.petList(animals);
+        if (result.petted === 0) farm.showToast('Alle wurden heute schon gestreichelt.');
+        else farm.showToast(`❤️ ${result.petted} ${result.petted === 1 ? 'Tier freut' : 'Tiere freuen'} sich!`);
+        for (const name of result.trusting) farm.showToast(`💖 ${name} ist jetzt zutraulich!`);
+        petHearts(farm, animals.map(a => a.id));
+        reopen();
+      },
+    });
+  }
 
-  panel.button(130, footerY, '🔄 Verschieben', {
-    bg: UI.css.blue, size: 11, padX: 8,
+  panel.button(animals.length > 0 ? 178 : 10, footerY, '🔄 Verschieben', {
+    bg: UI.css.blue, size: 11, padX: 6,
     onClick: () => { panel.close(); farm.buildingSystem.startDrag(row, col); },
   });
 

@@ -17,7 +17,9 @@ class DaySystem {
   //     income: { riding, hofladen, shop, cafe, research, land, projects, penguins },
   //     produced: { ei: 12, … }, processed: { kaese: 3, … }, harvest: { getreide: 20, … },
   //     births: [{name,type,coat,rarity}], deaths: [{name,type,coat}] (Umzug auf den Gnadenhof), finished: ['Scheune', …],
-  //     ridersSent, tournamentToday }
+  //     jobs: { income, grain, truffles: ['Rosie'] }, event: { id, emoji, title, text, money } | null,
+  //     seasonStart: true am ersten Tag einer Jahreszeit, ridersSent, tournamentToday }
+  //   income.pets = Kaninchen-Streichel-Ecke · income.event = Geld aus dem Ereignis (kann negativ sein)
   advanceDay() {
     const s = this.scene;
     const moneyBefore = G.money;
@@ -29,6 +31,9 @@ class DaySystem {
 
     // Tiere: Alter, Hunger, Produktion, Geburten, Baustellen
     const animals = s.animalSystem.processDailyUpdate();
+
+    // Haustiere mit Aufgabe: Kaninchen, Katzen, Schweine
+    const jobs = s.jobSystem.processDaily();
 
     // Überbelegte Ställe ausgleichen (nach Geburten)
     s.buildingSystem.balanceAllStalls();
@@ -56,6 +61,9 @@ class DaySystem {
     // Aufträge nachfüllen
     s.orderSystem.generateOrders();
 
+    // Vielleicht passiert heute etwas
+    const event = s.eventSystem.processDaily();
+
     // Ausbau von Farmhaus, Läden und Projekten
     s.economySystem.processUpgradeConstruction();
 
@@ -69,13 +77,19 @@ class DaySystem {
       moneyAfter: G.money,
       levelBefore,
       levelAfter: G.level,
-      income: { riding, hofladen, shop, cafe, research, land: land.income, projects, penguins: animals.penguinIncome },
+      income: {
+        riding, hofladen, shop, cafe, research, land: land.income, projects,
+        penguins: animals.penguinIncome, pets: jobs.income, event: event ? event.money : 0,
+      },
       produced: animals.produced,
       processed,
       harvest: land.food,
       births: animals.births,
       deaths: animals.deaths,
       finished: animals.finished,
+      jobs,
+      event,
+      seasonStart: s.weatherSystem.getSeasonDay() === 1,
       ridersSent,
       tournamentToday: s.tournamentSystem.isTournamentDay(),
     };

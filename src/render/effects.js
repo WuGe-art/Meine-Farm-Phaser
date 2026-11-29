@@ -24,6 +24,7 @@ const TOAST_SOUNDS = [
   ['💸', 'error'], ['⚠️', 'error'], ['❌', 'error'], ['🔒', 'error'],
   ['🍼', 'born'], ['🌿', 'feed'], ['💕', 'love'], ['💾', 'save'],
   ['🏗️', 'build'], ['🛒', 'spend'], ['🗺️', 'spend'], ['🎯', 'born'], ['✨', 'born'],
+  ['❤️', 'love'], ['💖', 'born'],
 ];
 function playToastSound(message) {
   const hit = TOAST_SOUNDS.find(([prefix]) => message.startsWith(prefix));
@@ -55,13 +56,16 @@ function animateAnimal(scene, sprite, baseX, baseY) {
   }
 }
 
+// Aufploppen beim Bauen. Die Bilder sind in doppelter Auflösung gespeichert
+// und deshalb verkleinert: Die Animation endet bei genau dieser Größe.
 function animateBuildingPlace(scene, sprite) {
+  const sx = sprite.scaleX, sy = sprite.scaleY;
   sprite.setScale(0);
   scene.tweens.add({
-    targets: sprite, scaleX: 1.15, scaleY: 1.15,
+    targets: sprite, scaleX: sx * 1.15, scaleY: sy * 1.15,
     duration: 200, ease: 'Back.easeOut',
     onComplete: () => {
-      scene.tweens.add({ targets: sprite, scaleX: 1, scaleY: 1, duration: 100 });
+      scene.tweens.add({ targets: sprite, scaleX: sx, scaleY: sy, duration: 100 });
     }
   });
 }
@@ -160,6 +164,23 @@ function spawnAnimalHearts(scene, actors) {
       scene.tweens.add({
         targets: heart, y: heart.y - 20, alpha: 0,
         duration: 1200, onComplete: () => heart.destroy()
+      });
+    }
+  }
+}
+
+// Herzen über Tieren, die gerade gestreichelt wurden
+function petHearts(farm, animalIds) {
+  const actors = (farm.gridRenderer && farm.gridRenderer.actors) || {};
+  for (const id of animalIds) {
+    const actor = actors[id];
+    if (!actor) continue;
+    for (let i = 0; i < 3; i++) {
+      const heart = farm.add.text(actor.x + randInt(-10, 10), actor.y - actor.size * 0.8, '❤️', { font: '14px Arial' })
+        .setOrigin(0.5).setDepth(200);
+      farm.tweens.add({
+        targets: heart, y: heart.y - 30 - i * 8, alpha: 0,
+        duration: 900 + i * 200, delay: i * 120, onComplete: () => heart.destroy(),
       });
     }
   }

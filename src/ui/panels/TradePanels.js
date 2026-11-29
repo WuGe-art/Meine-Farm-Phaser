@@ -11,23 +11,30 @@ function openSellPanel(farm) {
   const reopen = () => { farm.updateHUD(); openSellPanel(farm); };
   const products = Object.entries(G.products).filter(([key, amount]) => amount > 0 && PRODUCT_CONFIG[key]);
 
+  // Am Markttag bringt der Verkauf von Hand mehr
+  const market = farm.eventSystem.priceMult() > 1;
   const width = 380;
-  const height = 110 + Math.max(1, products.length) * 35 + (products.length ? 50 : 0);
+  const height = 110 + (market ? 24 : 0) + Math.max(1, products.length) * 35 + (products.length ? 50 : 0);
   const panel = new UIPanel(ui, { name: 'sell', width, height, title: '📦 Produkte verkaufen' });
 
   let y = 50;
+  if (market) {
+    panel.text(width / 2, y + 4, '🎪 Markttag: Heute bekommst du 50 % mehr!', { size: 13, bold: true, color: UI.css.purple, origin: [0.5, 0.5] });
+    y += 24;
+  }
   let totalAll = 0;
   for (const [key, amount] of products) {
     const pc = PRODUCT_CONFIG[key];
-    const total = pc.sellPrice * amount;
+    const price = farm.animalSystem.productPrice(key);
+    const total = price * amount;
     totalAll += total;
 
     panel.text(15, y, `${pc.emoji} ${pc.name}: ${amount}x`, { size: 14 });
-    panel.button(width - 130, y, `1x (${pc.sellPrice}€)`, {
+    panel.button(width - 130, y, `1x (${price}€)`, {
       bg: UI.css.blue, size: 11, padX: 6, padY: 3,
       onClick: () => {
         farm.animalSystem.sellProduct(key, 1);
-        farm.showToast(`💰 1x ${pc.emoji} für ${pc.sellPrice}€ verkauft!`);
+        farm.showToast(`💰 1x ${pc.emoji} für ${price}€ verkauft!`);
         reopen();
       },
     });

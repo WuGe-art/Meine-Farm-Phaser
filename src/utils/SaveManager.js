@@ -1,5 +1,5 @@
 /* ══════════════════════════════════════
-   SaveManager — Speichern & Laden (Format v7)
+   SaveManager — Speichern & Laden (Format v8)
 
    Jede Farm hat einen festen Platz (slot_1 bis slot_3) mit zwei Ständen:
    - 'slot_N'       — von Hand gespeichert (💾)
@@ -16,7 +16,7 @@
 
 const SAVE_PREFIX = 'meineFarm_v3_';
 const SAVE_PREFIX_OLD = 'meineFarm_';
-const SAVE_VERSION = 7;
+const SAVE_VERSION = 8;
 const HISTORY_DAYS = 5;
 const FARM_SLOTS = ['slot_1', 'slot_2', 'slot_3'];
 const LEGACY_AUTOSAVE = 'autosave';
@@ -36,7 +36,7 @@ function defaultProducts() {
 
 // Zähler für Ziele und Statistik
 function defaultStats() {
-  return { earned: 0, babies: 0, specialBorn: 0, processed: 0, tournaments: 0, tournamentsWon: 0, retired: 0 };
+  return { earned: 0, babies: 0, specialBorn: 0, processed: 0, tournaments: 0, tournamentsWon: 0, retired: 0, petted: 0, events: 0, truffles: 0 };
 }
 
 function defaultProjects() {
@@ -76,6 +76,7 @@ const G = {
   stats: defaultStats(),
   album: [],                      // entdeckte Fellfarben, z. B. 'kuh:braun'
   retired: [],                    // Tiere auf dem Gnadenhof
+  event: null,                    // Ereignis des Tages: { id, day }
   goals: null,                    // wird beim Start einer Farm angelegt (GoalSystem.init)
   projects: defaultProjects(),
   trophies: defaultTrophies(),
@@ -148,6 +149,7 @@ class SaveManager {
         stats: { ...defaultStats(), ...G.stats },
         album: [...(G.album || [])],
         retired: (G.retired || []).map(r => ({ ...r })),
+        event: G.event ? { id: G.event.id, day: G.event.day } : null,
         goals: G.goals ? { done: [...G.goals.done], tiers: { ...G.goals.tiers } } : null,
         projects: JSON.parse(JSON.stringify(G.projects || defaultProjects())),
         trophies: JSON.parse(JSON.stringify(G.trophies || defaultTrophies())),
@@ -318,6 +320,8 @@ class SaveManager {
         skill: clamp(num(a.skill, 0), 0, HORSE_SKILL_MAX),
         ribbons: Math.max(0, Math.floor(num(a.ribbons, 0))),
         ridingPlan: typeof a.ridingPlan === 'string' ? a.ridingPlan : null,
+        bond: clamp(num(a.bond, 0), 0, BOND_MAX),
+        pettedDay: typeof a.pettedDay === 'number' && isFinite(a.pettedDay) ? a.pettedDay : null,
       });
     }
     const maxId = s.animals.reduce((m, a) => Math.max(m, a.id), 0);
@@ -385,6 +389,9 @@ class SaveManager {
       .slice(-RETIRED_MAX)
       .map(r => ({ name: r.name.slice(0, 40), type: r.type, coat: getCoat(r.type, r.coat).key, day: Math.max(1, Math.floor(num(r.day, 1))) }));
     s.stats.retired = Math.max(s.stats.retired, s.retired.length);
+
+    // Ereignis des Tages
+    s.event = src.event && EVENT_INFO[src.event.id] ? { id: src.event.id, day: Math.max(1, Math.floor(num(src.event.day, 1))) } : null;
 
     // Raster: unbekannte Gebäude entfernen, Gebäude-IDs eindeutig machen
     const grid = SaveManager.migrateGrid(saveData.grid);
@@ -467,6 +474,7 @@ class SaveManager {
     G.stats = s.stats;
     G.album = s.album;
     G.retired = s.retired;
+    G.event = s.event;
     G.goals = s.goals;
     G.projects = s.projects;
     G.trophies = s.trophies;

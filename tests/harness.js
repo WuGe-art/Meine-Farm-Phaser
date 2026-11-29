@@ -20,6 +20,7 @@ const RULE_FILES = [
   'src/config/constants.js',
   'src/config/levels.js',
   'src/config/content.js',
+  'src/config/life.js',
   'src/utils/SaveManager.js',
   'src/systems/FarmSetup.js',
   'src/systems/AnimalSystem.js',
@@ -36,6 +37,8 @@ const RULE_FILES = [
   'src/systems/GoalSystem.js',
   'src/systems/AlbumSystem.js',
   'src/systems/RoutineSystem.js',
+  'src/systems/JobSystem.js',
+  'src/systems/EventSystem.js',
   'src/systems/DaySystem.js',
 ];
 
@@ -90,6 +93,9 @@ function createScene(game, rows = 8, cols = 12) {
     scene.goalSystem = new GoalSystem(scene);
     scene.albumSystem = new AlbumSystem(scene);
     scene.routineSystem = new RoutineSystem(scene);
+    scene.jobSystem = new JobSystem(scene);
+    scene.eventSystem = new EventSystem(scene);
+    scene.eventSystem.chance = 0;   // Tests schalten Ereignisse gezielt ein
     scene;
   `);
 }

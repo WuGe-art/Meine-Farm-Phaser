@@ -6,9 +6,20 @@
    selbst, danach über den Knopf unten links.
    ══════════════════════════════════════ */
 
-const GAME_VERSION = '5';
+const GAME_VERSION = '6';
 
 const CHANGELOG = [
+  {
+    version: '6', date: 'November 2026', title: 'Lebendiger Hof',
+    items: [
+      '🤚 Streicheln: Streichle deine Tiere im Stall. Nach 10-mal sind sie zutraulich.',
+      '🐕 Aufgaben: Hund, Katze, Esel, Schwein und Kaninchen helfen jetzt auf dem Hof.',
+      '🍄 Schweine finden manchmal einen wertvollen Trüffel.',
+      '🦊 Ereignisse: Mal kommt der Fuchs, mal eine Schulklasse, mal ist Markttag.',
+      '🌸 Jede Jahreszeit bringt etwas: Schafschur, Ferienzeit, Erntezeit, Wintermarkt.',
+      '🌷 Dekoration: Blumenbeet, Brunnen, Pavillon … Ein schöner Hof lockt Besucher.',
+    ],
+  },
   {
     version: '5', date: 'November 2026', title: 'Bequemer spielen',
     items: [

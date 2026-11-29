@@ -97,7 +97,7 @@ test('Alter Stand (v4) wird auf das aktuelle Format gebracht, ohne dass etwas ve
   const before = FIXTURE[P + 'autosave'];
   const after = get(game, `SaveManager.migrate(SaveManager.load('autosave'))`);
   assert.strictEqual(before.version, 4);
-  assert.strictEqual(after.version, 7);
+  assert.strictEqual(after.version, 8);
   assert.strictEqual(after.farmName, 'Gretas und Cleos Farm');
   assert.strictEqual(after.state.day, 102);
   assert.strictEqual(after.state.money, 76271);
@@ -182,7 +182,7 @@ test('Alle drei alten Farmen: laden, 30 Tage spielen, speichern, wieder laden', 
     // Speichern und wieder laden ergibt denselben Zustand
     game.run(`G._activeSlot = 'slot_3'; SaveManager.autoSave(scene.grid);`);
     const saved = get(game, `SaveManager.load('auto_slot_3')`);
-    assert.strictEqual(saved.version, 7);
+    assert.strictEqual(saved.version, 8);
     const again = get(game, `SaveManager.migrate(SaveManager.load('auto_slot_3'))`);
     assert.deepStrictEqual(again.state, saved.state, `${storageId}: eigener Stand übersteht das Laden unverändert`);
     assert.deepStrictEqual(again.grid.flat().map(c => c.building), saved.grid.flat().map(c => c.building));
@@ -601,7 +601,7 @@ test('Tagesbericht: Einnahmen je Quelle ergeben zusammen die Geld-Änderung', ()
   assert.strictEqual(report.moneyBefore, get(game, 'm0'));
   const sum = Object.values(report.income).reduce((a, b) => a + b, 0);
   assert.strictEqual(report.moneyAfter - report.moneyBefore, sum);
-  assert.deepStrictEqual(Object.keys(report.income).sort(), ['cafe', 'hofladen', 'land', 'penguins', 'projects', 'research', 'riding', 'shop']);
+  assert.deepStrictEqual(Object.keys(report.income).sort(), ['cafe', 'event', 'hofladen', 'land', 'penguins', 'pets', 'projects', 'research', 'riding', 'shop']);
   assert.ok(report.income.hofladen > 0 && report.income.land > 0, 'Hofladen und Land bringen Geld');
   const penguins = game.run(`G.animals.filter(a => a.type === 'pinguin').length`);
   assert.strictEqual(report.income.penguins, penguins * 25);
@@ -776,7 +776,8 @@ test('Pferde fest zuteilen: jeden Tag Reitstunde, Können wächst', () => {
   `);
   assert.strictEqual(game.run('a._ridingToday && b._ridingToday'), true, 'beginnt sofort');
   game.run(`var income = 0; for (let d = 0; d < 10; d++) { scene.animalSystem.feedAll(); scene.economySystem.buyAllFood(); income += scene.daySystem.advanceDay().income.riding; }`);
-  assert.strictEqual(game.run('income'), 10 * (50 + 100));
+  // Tage 2 bis 11: fünf Tage Frühling, fünf Tage Sommer (Ferienzeit: +50 %)
+  assert.strictEqual(game.run('income'), 5 * (50 + 100) + 5 * (75 + 150));
   assert.strictEqual(game.run('a.skill'), 20, 'Reitplatz: +2 pro Tag');
   assert.strictEqual(game.run('b.skill'), 30, 'Springplatz: +3 pro Tag');
   assert.strictEqual(game.run('scene.daySystem.lastReport.ridersSent'), 2);
@@ -884,7 +885,7 @@ test('Neue Felder überstehen Speichern und Laden; alte Tiere bekommen eine Farb
     var back = SaveManager.migrate(SaveManager.load('auto_slot_1'));
   `);
   const back = get(game, 'back');
-  assert.strictEqual(back.version, 7);
+  assert.strictEqual(back.version, 8);
   assert.strictEqual(back.state.projects.windmuehle.level, 2);
   assert.deepStrictEqual(back.state.trophies.kreis, [2, 1, 0]);
   assert.strictEqual(back.state.stats.processed, 17);
@@ -945,7 +946,7 @@ test('Sammelalbum: neue Farben werden eingetragen; alte Farm kennt ihre Tiere; A
   assert.deepStrictEqual(get(game, 'scene.albumSystem.totals()'), { have: 2, total: 56, species: 1, speciesTotal: 13 });
   assert.strictEqual(game.run('scene.albumSystem.bestRarity()'), 4);
   const badges = get(game, 'scene.albumSystem.badges()');
-  assert.strictEqual(badges.length, 17);
+  assert.strictEqual(badges.length, 20);
   assert.strictEqual(badges.find(b => b.id === 'farbe4').done, true);
   assert.deepStrictEqual([badges.find(b => b.id === 'album50').current, badges.find(b => b.id === 'album50').target, badges.find(b => b.id === 'album50').done], [2, 28, false]);
   assert.strictEqual(badges.find(b => b.id === 'level20').done, true);
@@ -1098,12 +1099,272 @@ test('Frühere Tage: der Morgen der letzten fünf Spieltage; zurückgehen und we
   assert.deepStrictEqual(get(game, `SaveManager.getHistory('slot_1')`), []);
 });
 
+/* ─────────── Lebendiger Hof: Aufgaben, Streicheln, Jahreszeiten, Ereignisse, Dekoration ─────────── */
+
+// Zufall für einen Abschnitt festlegen (0 = kleinster Wert, 0.99 = größter)
+const withRandom = (game, value, code) => {
+  game.run(`var __random = Math.random; Math.random = () => ${value};`);
+  try { game.run(code); } finally { game.run('Math.random = __random;'); }
+};
+
+test('Haustiere mit Aufgabe: Katzen, Kaninchen, Esel, Schweine, Wachhund', () => {
+  const game = freshFarm();
+  game.run(`
+    build('katzenhuette'); build('katzenhuette'); build('kaninchenstall'); build('kaninchenstall');
+    build('eselstall'); build('eselstall'); build('schweinestall'); build('hundehuette');
+    for (let i = 0; i < 6; i++) addAnimal('katze', 'f');
+    for (let i = 0; i < 12; i++) addAnimal('kaninchen', 'f');
+    for (let i = 0; i < 4; i++) addAnimal('esel', 'f');
+    var pig = addAnimal('schwein', 'f');
+    G.food.getreide = 0; G.weather = 'sonnig';
+  `);
+  // Höchstens 5 Katzen und 10 Kaninchen zählen
+  withRandom(game, 0.99, 'var m0 = G.money; var r = scene.jobSystem.processDaily(); var dm = G.money - m0;');
+  assert.deepStrictEqual(get(game, 'r'), { income: 50, grain: 15, truffles: [] });
+  assert.strictEqual(game.run('dm'), 50);
+  assert.strictEqual(game.run('G.food.getreide'), 15);
+
+  // Hungrige und junge Tiere arbeiten nicht
+  game.run(`for (const a of G.animals) if (a.type === 'katze') a.hunger = 10; var bunny = addAnimal('kaninchen', 'f', 0);`);
+  withRandom(game, 0.99, 'r = scene.jobSystem.processDaily();');
+  assert.strictEqual(game.run('r.grain'), 0);
+  assert.strictEqual(game.run(`scene.jobSystem.workers('kaninchen').includes(bunny)`), false);
+
+  // Esel: +10 % je Esel auf Aufträge, höchstens 3 Esel
+  assert.strictEqual(game.run('scene.jobSystem.orderBonus()').toFixed(2), '0.30');
+  game.run(`build('huehnerstall'); addAnimal('huhn', 'f'); G.activeOrders = [{ id: 1, product: 'ei', amount: 2, bonus: 100, title: 'x' }]; G.products.ei = 2; m0 = G.money;`);
+  assert.strictEqual(game.run('scene.orderSystem.rewardFor(G.activeOrders[0])'), 130);
+  assert.strictEqual(game.run('scene.orderSystem.fulfillOrder(1)'), true);
+  assert.strictEqual(game.run('G.money - m0'), 130);
+
+  // Schweine: Trüffel mit 10 % Chance, im Herbst doppelt so oft
+  withRandom(game, 0.05, 'r = scene.jobSystem.processDaily();');
+  assert.deepStrictEqual(get(game, 'r.truffles'), [game.run('pig.name')]);
+  assert.deepStrictEqual([game.run('G.products.trueffel'), game.run('G.stats.truffles')], [1, 1]);
+  withRandom(game, 0.15, 'r = scene.jobSystem.processDaily();');
+  assert.strictEqual(game.run('r.truffles.length'), 0, 'im Frühling reicht 0,15 nicht');
+  withRandom(game, 0.15, 'G.day = 14; r = scene.jobSystem.processDaily(); G.day = 1;');
+  assert.strictEqual(game.run('r.truffles.length'), 1, 'im Herbst schon');
+  assert.strictEqual(game.run(`scene.orderSystem.possibleProducts().includes('trueffel')`), false, 'Trüffel werden nicht bestellt');
+  assert.strictEqual(game.run('PRODUCT_CONFIG.trueffel.sellPrice'), 80);
+
+  // Wachhund: nur ein erwachsener Hund
+  assert.strictEqual(game.run('scene.jobSystem.guardDog()'), null);
+  game.run(`var puppy = addAnimal('hund', 'm', 0);`);
+  assert.strictEqual(game.run('scene.jobSystem.guardDog()'), null, 'ein Welpe wacht noch nicht');
+  game.run(`var dog = addAnimal('hund', 'f');`);
+  assert.strictEqual(game.run('scene.jobSystem.guardDog() === dog'), true);
+});
+
+test('Streicheln: einmal am Tag, nach 10-mal zutraulich, zutrauliche Tiere geben mehr', () => {
+  const game = freshFarm();
+  game.run(`build('scheune'); var a = addAnimal('kuh', 'f'), b = addAnimal('kuh', 'f'); a.happy = 50; G.weather = 'sonnig';`);
+  assert.strictEqual(game.run('scene.animalSystem.pet(a)'), 'petted');
+  assert.deepStrictEqual(get(game, '[a.bond, a.happy, a.pettedDay, G.stats.petted]'), [5, 60, 1, 1]);
+  assert.strictEqual(game.run('scene.animalSystem.pet(a)'), null, 'nur einmal am Tag');
+  assert.strictEqual(game.run('scene.animalSystem.canPet(b)'), true);
+
+  game.run(`var results = []; for (let d = 2; d <= 10; d++) { G.day = d; results.push(scene.animalSystem.pet(a)); }`);
+  assert.deepStrictEqual(get(game, 'results'), ['petted', 'petted', 'petted', 'petted', 'petted', 'petted', 'petted', 'petted', 'trusting']);
+  assert.strictEqual(game.run('scene.animalSystem.isTrusting(a) && !scene.animalSystem.isTrusting(b)'), true);
+  game.run(`for (let d = 11; d <= 40; d++) { G.day = d; scene.animalSystem.pet(a); }`);
+  assert.strictEqual(game.run('a.bond'), 100, 'mehr als 100 geht nicht');
+
+  // Mit festem Zufall gibt eine Kuh 2 Milch, eine zutrauliche 2 × 1,2 = 2,4 → 3
+  game.run(`G.day = 1; G.products.milch = 0;`);
+  withRandom(game, 0, 'scene.animalSystem.processDailyUpdate();');
+  assert.strictEqual(game.run('G.products.milch'), 5);
+
+  // Der Knopf für den ganzen Stall
+  game.run(`G.day = 50; var c = addAnimal('kuh', 'm'); c.bond = 45; var res = scene.animalSystem.petList([a, b, c]);`);
+  assert.deepStrictEqual(get(game, 'res'), { petted: 3, trusting: [game.run('c.name')] });
+  assert.deepStrictEqual(get(game, 'scene.animalSystem.petList([a, b, c])'), { petted: 0, trusting: [] });
+
+  // Zutrauliche Pferde lernen schneller: Reitplatz +2, dazu +1
+  game.run(`build('pferdestall'); var platz = build('reitplatz'); var h1 = addAnimal('pferd', 'f'), h2 = addAnimal('pferd', 'f'); h1.bond = 50; h1.happy = h2.happy = 90;
+    scene.ridingSystem.send(h1, platz); scene.ridingSystem.send(h2, platz); scene.economySystem.processRidingIncome();`);
+  assert.deepStrictEqual(get(game, '[h1.skill, h2.skill]'), [3, 2]);
+
+  // Übersteht Speichern und Laden; alte Tiere fangen bei 0 an
+  game.run(`G._activeSlot = 'slot_1'; SaveManager.autoSave(scene.grid); var back = SaveManager.migrate(SaveManager.load('auto_slot_1'));`);
+  assert.deepStrictEqual(get(game, 'back.state.animals.find(x => x.id === a.id).bond'), 100);
+  const old = gameWithOldStorage();
+  assert.ok(get(old, `SaveManager.migrate(SaveManager.load('autosave')).state.animals`).every(x => x.bond === 0 && x.pettedDay === null));
+});
+
+test('Jahreszeiten: Schafschur, Ferienzeit, Erntezeit, Wintermarkt', () => {
+  const game = freshFarm();
+  const dayIn = { fruehling: 2, sommer: 8, herbst: 14, winter: 20 };
+  for (const [season, day] of Object.entries(dayIn)) {
+    assert.strictEqual(game.run(`G.day = ${day}; scene.weatherSystem.getSeason()`), season);
+  }
+  assert.ok(game.run(`G.day = 2; scene.weatherSystem.describeSeason()`).includes('Schafschur'));
+
+  // Frühling: doppelte Wolle (ein Schaf gibt sonst 1)
+  game.run(`build('schafstall'); addAnimal('schaf', 'f'); G.weather = 'sonnig';`);
+  for (const [day, wool] of [[dayIn.fruehling, 2], [dayIn.sommer, 1]]) {
+    withRandom(game, 0, `G.day = ${day}; G.products.wolle = 0; G.animals[0].age = 20; G.animals[0].hunger = 80; scene.animalSystem.processDailyUpdate();`);
+    assert.strictEqual(game.run('G.products.wolle'), wool, `Wolle an Tag ${day}`);
+  }
+
+  // Sommer: Café und Reitstunden +50 %
+  game.run(`G.cafe.level = 1; var base = CAFE_LEVELS[1].income;`);
+  assert.strictEqual(game.run(`G.day = ${dayIn.fruehling}; scene.economySystem.processCafe()`), game.run('base'));
+  assert.strictEqual(game.run(`G.day = ${dayIn.sommer}; scene.economySystem.processCafe()`), Math.round(game.run('base') * 1.5));
+  game.run(`build('pferdestall'); var platz = build('reitplatz'); var h = addAnimal('pferd', 'f'); h.happy = 90;`);
+  assert.strictEqual(game.run(`G.day = ${dayIn.sommer}; scene.ridingSystem.send(h, platz); scene.economySystem.processRidingIncome()`), 75);
+  assert.strictEqual(game.run(`G.day = ${dayIn.winter}; scene.ridingSystem.send(h, platz); scene.economySystem.processRidingIncome()`), 50);
+
+  // Herbst: Feld, Heuwiese und Obstgarten doppelt; Wald bleibt gleich
+  game.run(`scene.grid[7][0].landType = 'feld'; scene.grid[7][1].landType = 'obstgarten'; scene.grid[7][2].landType = 'wald';`);
+  game.run(`G.day = ${dayIn.sommer}; G.food.getreide = 0; var land1 = scene.economySystem.processLandIncome(); var g1 = G.food.getreide;`);
+  game.run(`G.day = ${dayIn.herbst}; G.food.getreide = 0; var land2 = scene.economySystem.processLandIncome(); var g2 = G.food.getreide;`);
+  assert.deepStrictEqual(get(game, '[land1.income, g1, land2.income, g2]'), [15 + 10, 10, 30 + 10, 20]);
+
+  // Winter: Käse, Kuchen, Pullover bringen im Laden 50 % mehr; Eier nicht
+  for (const [day, expected] of [[dayIn.herbst, 2 * 55 + 2 * 6], [dayIn.winter, Math.round(2 * 55 * 1.5) + 2 * 6]]) {
+    game.run(`G.day = ${day}; G.products = defaultProducts(); G.products.kaese = 2; G.products.ei = 2;`);
+    assert.strictEqual(game.run('scene.economySystem.sellThroughStore(10, 1).income'), expected, `Laden an Tag ${day}`);
+  }
+});
+
+test('Ereignisse: Fuchs, Markttag, Zaun, Findelkind, große Bestellung, Schulklasse', () => {
+  const game = freshFarm();
+  game.run(`var stall = build('huehnerstall'); for (let i = 0; i < 3; i++) addAnimal('huhn', 'f'); G.products.ei = 20; G.day = 10;`);
+
+  // Ohne Zufall und in den ersten Tagen passiert nichts
+  assert.strictEqual(game.run('scene.eventSystem.processDaily()'), null, 'im Test abgeschaltet');
+  game.run('scene.eventSystem.chance = 1; G.day = 3;');
+  assert.strictEqual(game.run('scene.eventSystem.processDaily()'), null, 'vor Tag 4 nichts');
+
+  // Mit Zufall: ein mögliches Ereignis, nie zweimal dasselbe hintereinander
+  game.run(`G.day = 10; var ids = []; for (let i = 0; i < 30; i++) { G.day++; const e = scene.eventSystem.processDaily(); ids.push(e.id); }`);
+  const ids = get(game, 'ids');
+  assert.ok(ids.every((id, i) => i === 0 || id !== ids[i - 1]), 'kein Ereignis zweimal hintereinander');
+  assert.ok(ids.every(id => game.run(`!!EVENT_INFO['${id}']`)));
+  assert.strictEqual(game.run('G.stats.events'), 30);
+  assert.strictEqual(game.run('G.animals.filter(a => a.type === "huhn").length >= 3'), true, 'kein Tier geht verloren');
+
+  // Fuchs: ohne Hund fehlen 4 bis 10 Eier, mit Hund nichts
+  game.run(`G.products.ei = 20; var fox = scene.eventSystem.trigger('fuchs');`);
+  const eggs = game.run('G.products.ei');
+  assert.ok(eggs >= 10 && eggs <= 16, `Eier nach dem Fuchs: ${eggs}`);
+  assert.ok(game.run('fox.text').includes('stibitzt'));
+  assert.deepStrictEqual(get(game, 'G.event'), { id: 'fuchs', day: game.run('G.day') });
+  game.run(`build('hundehuette'); var dog = addAnimal('hund', 'f'); G.products.ei = 20; fox = scene.eventSystem.trigger('fuchs');`);
+  assert.strictEqual(game.run('G.products.ei'), 20);
+  assert.ok(game.run('fox.text').includes(game.run('dog.name')));
+  assert.strictEqual(game.run(`G.products.ei = 0; var saved = G.animals; G.animals = G.animals.filter(a => a.type !== 'huhn'); var none = scene.eventSystem.trigger('fuchs'); G.animals = saved; none`), null, 'ohne Hühner kein Fuchs');
+
+  // Markttag: von Hand 50 % mehr, nur heute
+  game.run(`scene.eventSystem.trigger('markt'); G.products.ei = 10; var m0 = G.money;`);
+  assert.strictEqual(game.run(`scene.animalSystem.productPrice('ei')`), 9);
+  assert.strictEqual(game.run(`scene.animalSystem.sellProduct('ei', 2); G.money - m0`), 18);
+  assert.strictEqual(game.run(`m0 = G.money; scene.animalSystem.sellAllProducts(); G.money - m0`), 8 * 9);
+  game.run('G.day++;');
+  assert.strictEqual(game.run(`scene.animalSystem.productPrice('ei')`), 6, 'am nächsten Tag wieder normal');
+
+  // Zaun: nur bei Sturm; kostet 20 € je Level, aber nie mehr, als da ist
+  assert.strictEqual(game.run(`G.weather = 'sonnig'; scene.eventSystem.trigger('zaun')`), null);
+  game.run(`G.weather = 'schlecht'; G.money = 150; G.level = 20; var fence = scene.eventSystem.trigger('zaun');`);
+  assert.deepStrictEqual([game.run('fence.money'), game.run('G.money')], [-150, 0]);
+  game.run(`G.money = 5000; fence = scene.eventSystem.trigger('zaun');`);
+  assert.deepStrictEqual([game.run('fence.money'), game.run('G.money')], [-400, 4600]);
+
+  // Findelkind: nur mit freiem Stallplatz; zieht als Baby ein
+  game.run(`G.weather = 'sonnig'; for (const row of scene.grid) for (const c of row) if (c.building && c.building.key === 'hundehuette') c.building.animals.push(-1);`);
+  game.run(`while (stall.animals.length < BUILDING_CONFIG.huehnerstall.cap) addAnimal('huhn', 'f');`);
+  assert.deepStrictEqual(get(game, 'scene.eventSystem.foundlingTypes()'), []);
+  assert.strictEqual(game.run(`scene.eventSystem.trigger('findelkind')`), null);
+  game.run(`var hut = build('katzenhuette'); var n0 = G.animals.length; var found = scene.eventSystem.trigger('findelkind'); var kitten = G.animals[G.animals.length - 1];`);
+  assert.strictEqual(game.run('G.animals.length - n0'), 1);
+  assert.deepStrictEqual(get(game, '[kitten.type, kitten.age, kitten.buildingId === hut.id, hut.animals.includes(kitten.id)]'), ['katze', 0, true, true]);
+  assert.ok(game.run('found.text').includes('Kätzchen') && game.run('found.text').includes(game.run('kitten.name')));
+
+  // Große Bestellung: steht oben in der Auswahl, dreifacher Stückpreis
+  game.run(`G.availableOrders = []; var big = scene.eventSystem.trigger('grossauftrag'); var order = G.availableOrders[0];`);
+  assert.strictEqual(game.run('order.big'), true);
+  assert.strictEqual(game.run('order.bonus'), game.run('Math.round(PRODUCT_CONFIG[order.product].sellPrice * order.amount * 3)'));
+  assert.ok(game.run('order.title').startsWith('⭐'));
+
+  // Schulklasse: 20 € je Tierart
+  game.run(`m0 = G.money; var kids = scene.eventSystem.trigger('schulklasse'); var species = new Set(G.animals.map(a => a.type)).size;`);
+  assert.strictEqual(game.run('G.money - m0'), game.run('20 * species'));
+  assert.strictEqual(game.run('kids.money'), game.run('20 * species'));
+});
+
+test('Ereignisse im Tagesbericht: Geld stimmt auch bei Kosten; Speichern und Laden', () => {
+  const game = gameWithOldStorage();
+  loadIntoScene(game, 'autosave', null);
+  game.run('scene.eventSystem.chance = 1;');
+  const seen = new Set();
+  for (let i = 0; i < 40; i++) {
+    game.run(`scene.animalSystem.feedAll(); scene.economySystem.buyAllFood(); var report = scene.daySystem.advanceDay();`);
+    const report = get(game, 'report');
+    assert.ok(report.event, 'jeden Tag ein Ereignis');
+    seen.add(report.event.id);
+    assert.strictEqual(report.income.event, report.event.money);
+    const sum = Object.values(report.income).reduce((a, b) => a + b, 0);
+    assert.strictEqual(report.moneyAfter - report.moneyBefore, sum, `Tag ${report.day}: ${report.event.id}`);
+    assert.strictEqual(report.seasonStart, (report.day - 1) % 6 === 0);
+  }
+  assert.ok(seen.size >= 5, `verschiedene Ereignisse: ${[...seen].join(', ')}`);
+  assertConsistent(game, 'nach 40 Tagen voller Ereignisse');
+
+  game.run(`G._activeSlot = 'slot_1'; SaveManager.autoSave(scene.grid); var back = SaveManager.migrate(SaveManager.load('auto_slot_1'));`);
+  assert.deepStrictEqual(get(game, 'back.state.event'), get(game, 'G.event'));
+  assert.strictEqual(get(game, `SaveManager.migrate({ state: { event: { id: 'meteor', day: 3 } }, grid: [] }).state.event`), null);
+});
+
+test('Dekoration: kaufen, Schönheit, mehr Geld von Besuchern, abreißen', () => {
+  const game = freshFarm();
+  game.run(`G.money = 200000; G.level = 7;`);
+  assert.strictEqual(game.run(`scene.buildingSystem.buyBuilding('brunnen', 0, 0)`), false, 'Brunnen erst ab Level 8');
+  game.run('G.level = 20;');
+  assert.strictEqual(game.run(`scene.buildingSystem.buyBuilding('brunnen', 0, 0)`), true);
+  assert.strictEqual(game.run('G.money'), 197000);
+  assert.strictEqual(game.run('scene.jobSystem.beauty()'), 5);
+  assert.strictEqual(game.run('scene.jobSystem.visitorMult()'), 1.05);
+  assert.strictEqual(game.run('scene.grid[0][0].building.constructing'), false, 'steht sofort');
+  assert.strictEqual(game.run(`scene.animalSystem.findAvailableStalls('huhn').length`), 0, 'Deko ist kein Stall');
+
+  // Besucher zahlen mehr: Café, Pinguine, Kaninchen, Streichelzoo
+  game.run(`G.cafe.level = 1; G.day = 2; build('pinguingehege'); build('kaninchenstall'); for (let i = 0; i < 2; i++) addAnimal('pinguin', 'f'); for (let i = 0; i < 4; i++) addAnimal('kaninchen', 'f');`);
+  assert.strictEqual(game.run('scene.economySystem.processCafe()'), Math.round(game.run('CAFE_LEVELS[1].income') * 1.05));
+  withRandom(game, 0.99, 'var jobs = scene.jobSystem.processDaily();');
+  assert.strictEqual(game.run('jobs.income'), Math.round(4 * 5 * 1.05));
+  game.run(`G.projects.streichelzoo.level = 1; var zoo = scene.projectSystem.processDaily();`);
+  assert.strictEqual(game.run('zoo'), Math.round(12 * 2 * 1.05));
+  game.run(`G.weather = 'sonnig'; var before = G.money; var daily = scene.animalSystem.processDailyUpdate();`);
+  assert.strictEqual(game.run('daily.penguinIncome'), Math.round(2 * 25 * 1.05));
+
+  // Mehr als 50 % gibt es nicht
+  game.run(`for (let c = 0; c < 4; c++) scene.buildingSystem.buyBuilding('goldkuh', 1, c);`);
+  assert.strictEqual(game.run('scene.jobSystem.beauty()'), 65);
+  assert.strictEqual(game.run('scene.jobSystem.visitorMult()'), 1.5);
+  assert.strictEqual(get(game, 'scene.albumSystem.badges()').find(b => b.id === 'deko').done, true);
+
+  // Abreißen gibt die Hälfte zurück; Speichern und Laden behält die Deko
+  game.run(`var m0 = G.money; var refund = scene.buildingSystem.demolish(1, 0);`);
+  assert.strictEqual(game.run('refund'), 12500);
+  assert.strictEqual(game.run('scene.jobSystem.beauty()'), 50);
+  game.run(`G._activeSlot = 'slot_1'; SaveManager.autoSave(scene.grid); var back = SaveManager.migrate(SaveManager.load('auto_slot_1'));`);
+  assert.strictEqual(get(game, 'back.grid[0][0].building.key'), 'brunnen');
+  assert.deepStrictEqual(get(game, 'back.grid[1].slice(0, 4).map(c => c.building && c.building.key)'), [null, 'goldkuh', 'goldkuh', 'goldkuh']);
+});
+
 /* ─────────── Spieltest: ein Bot spielt wie ein Kind ─────────── */
 
 // Ein Tag: Morgen-Runde, Aufträge, Ziele, Turnier, ab und zu kaufen, bauen, verkaufen
 function botDay(game) {
   game.run(`(function () {
     scene.routineSystem.morningRound();
+    scene.animalSystem.petList(G.animals.filter((a, i) => i % 3 === G.day % 3));
+    if (G.day % 13 === 0) {
+      const spot = scene.grid.flatMap((row, r) => row.map((c, col) => ({ c, r, col }))).find(x => x.c.type === 'empty');
+      const decor = Object.keys(DECOR_CONFIG).filter(k => DECOR_CONFIG[k].minLevel <= G.level && G.money >= DECOR_CONFIG[k].price * 4);
+      if (spot && decor.length) scene.buildingSystem.buyBuilding(decor[decor.length - 1], spot.r, spot.col);
+    }
     for (const o of [...G.availableOrders]) scene.orderSystem.acceptOrder(o.id);
     for (const o of [...G.activeOrders]) if (scene.orderSystem.canFulfill(o)) scene.orderSystem.fulfillOrder(o.id);
     for (const g of scene.goalSystem.getActive()) if (g.done) scene.goalSystem.claim(g.id);
@@ -1145,6 +1406,7 @@ function assertBotState(game, label) {
     for (const a of G.animals) {
       if (!scene.albumSystem.has(a.type, a.coat)) out.push(a.name + ' fehlt im Album');
       if (!isNum(a.skill) || a.skill < 0 || a.skill > HORSE_SKILL_MAX) out.push(a.name + ' Können ' + a.skill);
+      if (!isNum(a.bond) || a.bond < 0 || a.bond > BOND_MAX) out.push(a.name + ' Vertrauen ' + a.bond);
     }
     if (SaveManager.getHistory(G._activeSlot).length > HISTORY_DAYS) out.push('zu viele frühere Tage');
     return out;
@@ -1159,7 +1421,7 @@ test('Spieltest: Bot spielt 120 Tage auf jeder alten Farm', () => {
   for (const [storageId, slot] of [['autosave', 'slot_3'], ['slot_1', 'slot_1'], ['slot_2', 'slot_2'], ['slot_3', 'slot_3']]) {
     const game = gameWithOldStorage();
     loadIntoScene(game, storageId, slot);
-    game.run('scene.goalSystem.init();');
+    game.run('scene.goalSystem.init(); scene.eventSystem.chance = 0.5;');
     const start = get(game, '({ day: G.day, xp: G.xp, level: G.level })');
     for (let d = 1; d <= 120; d++) {
       botDay(game);
@@ -1178,7 +1440,7 @@ test('Spieltest: Bot spielt 200 Tage auf einer neuen Farm', () => {
     G.level = 1; G.xp = 0; G.money = 1000; G._activeSlot = 'slot_1';
     build('huehnerstall'); build('hundehuette');
     addAnimal('huhn', 'f'); addAnimal('huhn', 'm'); addAnimal('huhn', 'f');
-    scene.goalSystem.init();
+    scene.goalSystem.init(); scene.eventSystem.chance = 0.5;
   `);
   for (let d = 1; d <= 200; d++) {
     botDay(game);
@@ -1189,6 +1451,7 @@ test('Spieltest: Bot spielt 200 Tage auf einer neuen Farm', () => {
   assert.ok(game.run('G.goals.done.length') >= 2, 'der Bot holt Ziele ab');
   assert.ok(game.run('G.stats.retired') > 0, 'nach 200 Tagen leben Tiere auf dem Gnadenhof');
   assert.ok(game.run('G.animals.length') < 150, 'die Herde wächst nicht ungebremst');
+  assert.ok(game.run('G.stats.events') > 50 && game.run('G.stats.petted') > 100, 'Ereignisse und Streicheln kommen vor');
 });
 
 /* ─────────── Ausführen ─────────── */

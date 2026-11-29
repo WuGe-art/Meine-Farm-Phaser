@@ -164,6 +164,40 @@ function openProcessingPanel(farm, row, col) {
   return openInfoPanel(farm, { name: 'info', width: 400, title: `${config.emoji} ${config.name}`, lines, buttons });
 }
 
+/* ─── Dekoration ─── */
+
+function openDecorPanel(farm, row, col) {
+  const ui = farm.ui();
+  const building = farm.grid[row][col].building;
+  const config = BUILDING_CONFIG[building.key];
+  const beauty = farm.jobSystem.beauty();
+  const percent = Math.min(BEAUTY_MAX, beauty);
+  return openInfoPanel(farm, {
+    name: 'info', width: 420, title: `${config.emoji} ${config.name}`, stroke: UI.color.purple,
+    lines: [
+      { text: `Schönheit: +${config.beauty}`, size: 14, bold: true, color: UI.css.purple },
+      { text: `Dein Hof hat ${beauty} ${beauty === 1 ? 'Punkt' : 'Punkte'}: Besucher zahlen ${percent} % mehr.`, color: UI.css.text },
+      { text: beauty >= BEAUTY_MAX ? 'Schöner geht es nicht: Mehr als 50 % gibt es nicht.' : 'Das gilt für Café, Streichelzoo, Ferienhof, Pinguine und Kaninchen.', size: 11, color: UI.css.muted },
+    ],
+    buttons: [
+      moveButton(farm, row, col),
+      {
+        label: '🗑️ Abreißen', bg: UI.css.red,
+        onClick: () => uiConfirm(ui, {
+          title: `${config.name} abreißen?`,
+          text: `Du bekommst die Hälfte zurück: ${formatNumber(Math.round(config.price * 0.5))}€.`,
+          yes: '🗑️ Ja, abreißen', danger: true,
+          onYes: () => {
+            const refund = farm.buildingSystem.demolish(row, col);
+            if (refund) farm.progressionSystem.earn(refund, { xpShare: 0 });
+            farm.updateHUD();
+          },
+        }),
+      },
+    ],
+  });
+}
+
 /* ─── Bauprojekte ─── */
 
 function openProjectPanel(farm, row, col) {

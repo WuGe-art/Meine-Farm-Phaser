@@ -24,27 +24,52 @@ class OrderSystem {
     if (!G.completedOrders) G.completedOrders = 0;
     if (G.availableOrders.length >= 3) return;
 
-    // Bestellt wird nur, was die Farm auch herstellen kann
+    const products = this.possibleProducts();
+    if (products.length === 0) return;
+    while (G.availableOrders.length < 3) {
+      G.availableOrders.push(this.makeOrder(products[randInt(0, products.length - 1)]));
+    }
+  }
+
+  // Bestellt wird nur, was die Farm auch herstellen kann
+  possibleProducts() {
     const processing = this.scene.processingSystem;
-    const possibleProducts = Object.keys(PRODUCT_CONFIG).filter(k => {
+    return Object.keys(PRODUCT_CONFIG).filter(k => {
+      if (PRODUCT_CONFIG[k].found) return false;                 // Trüffel findet man nur
       if (PRODUCT_CONFIG[k].processed) return !!processing && processing.makes(k);
       return G.animals.some(a => ANIMAL_CONFIG[a.type]?.produces === k);
     });
-    if (possibleProducts.length === 0) return;
+  }
 
-    while (G.availableOrders.length < 3) {
-      const product = possibleProducts[randInt(0, possibleProducts.length - 1)];
-      const pc = PRODUCT_CONFIG[product];
-      const amount = pc.processed ? randInt(2, 3 + Math.floor(G.level / 2)) : randInt(3, 8 + G.level * 2);
-      const bonus = Math.round(pc.sellPrice * amount * 1.5);
-      G.availableOrders.push({
-        id: this.newOrderId(),
-        title: `${amount}x ${pc.emoji} ${pc.name} liefern`,
-        product,
-        amount,
-        bonus,
-      });
-    }
+  // big: große Bestellung (Ereignis) — anderthalbfache Menge, doppelter Lohn je Stück
+  makeOrder(product, { big = false } = {}) {
+    const pc = PRODUCT_CONFIG[product];
+    let amount = pc.processed ? randInt(2, 3 + Math.floor(G.level / 2)) : randInt(3, 8 + G.level * 2);
+    if (big) amount = Math.ceil(amount * 1.5);
+    const order = {
+      id: this.newOrderId(),
+      title: `${big ? '⭐ ' : ''}${amount}x ${pc.emoji} ${pc.name} liefern`,
+      product,
+      amount,
+      bonus: Math.round(pc.sellPrice * amount * (big ? 3 : 1.5)),
+    };
+    if (big) order.big = true;
+    return order;
+  }
+
+  addBigOrder() {
+    const products = this.possibleProducts();
+    if (products.length === 0) return null;
+    if (!G.availableOrders) G.availableOrders = [];
+    const order = this.makeOrder(products[randInt(0, products.length - 1)], { big: true });
+    G.availableOrders.unshift(order);
+    return order;
+  }
+
+  // Belohnung eines Auftrags: Esel tragen die Lieferung und bringen einen Aufschlag
+  rewardFor(order) {
+    const bonus = this.scene.jobSystem ? this.scene.jobSystem.orderBonus() : 0;
+    return Math.round(order.bonus * (1 + bonus));
   }
 
   // Ein angenommener Auftrag; ohne Angabe der erste
@@ -79,10 +104,11 @@ class OrderSystem {
       return false;
     }
     G.products[o.product] -= o.amount;
-    this.scene.progressionSystem.earnMoney(o.bonus);
+    const reward = this.rewardFor(o);
+    this.scene.progressionSystem.earnMoney(reward);
     G.completedOrders++;
     G.activeOrders = G.activeOrders.filter(x => x !== o);
-    this.scene.showToast(`✅ Auftrag erfüllt! +${formatNumber(o.bonus)}€`);
+    this.scene.showToast(`✅ Auftrag erfüllt! +${formatNumber(reward)}€${reward > o.bonus ? ' (die Esel haben getragen)' : ''}`);
     return true;
   }
 

@@ -27,18 +27,20 @@ function openListPanel(farm, { name, title, subtitle, width, rowHeight, count, r
 
 /* ─── Gebäude bauen (auf ein freies Feld) ─── */
 
-function openBuildMenu(farm, row, col) {
+// group: 'buildings' (Ställe und Betriebe) oder 'decor' (Dekoration)
+function openBuildMenu(farm, row, col, group = 'buildings') {
+  const decor = group === 'decor';
   const entries = Object.entries(BUILDING_CONFIG)
-    .filter(([key, c]) => key !== 'farmhouse' && !c.isResearch && !c.isService)
+    .filter(([key, c]) => key !== 'farmhouse' && !c.isResearch && !c.isService && !c.isProject && !!c.isDecor === decor)
     .sort((a, b) => a[1].minLevel - b[1].minLevel || a[1].price - b[1].price);
 
   // Hinweis, was das Feld selbst bringt (auf dem iPad gibt es keinen Maus-Hinweis)
   const landInfo = describeLand(farm.grid[row][col].landType);
   const width = 380;
 
-  return openListPanel(farm, {
-    name: 'build', title: '🏗️ Gebäude bauen', width, rowHeight: 38, count: entries.length,
-    subtitle: landInfo ? `${landInfo} — bleibt beim Bauen erhalten` : null,
+  const menu = openListPanel(farm, {
+    name: 'build', title: decor ? '🌷 Schmücken' : '🏗️ Bauen', width, rowHeight: 38, count: entries.length,
+    subtitle: decor ? 'Ein schöner Hof lockt Besucher: Sie zahlen mehr.' : (landInfo ? `${landInfo} — bleibt beim Bauen erhalten` : null),
     closeLabel: '❌ Abbrechen',
     renderRow: (i, y, panel) => {
       const [key, config] = entries[i];
@@ -54,10 +56,12 @@ function openBuildMenu(farm, row, col) {
         if (config.cap > 0) parts.push(`${config.cap} Plätze`);
         if (config.buildDays > 0) parts.push(`${config.buildDays}T Bauzeit`);
         if (config.isRiding) parts.push(`+${config.incomePerHorse}€/Pferd`);
+        if (config.isDecor) parts.push(`Schönheit +${config.beauty}`);
+        if (ANIMAL_JOBS[config.types[0]]) parts.push(`Aufgabe: ${ANIMAL_JOBS[config.types[0]].title}`);
         detail = parts.join(' · ') || 'Sofort nutzbar';
       }
 
-      const label = locked ? `🔒 ${config.name}` : `${config.emoji} ${config.name} — ${config.price}€`;
+      const label = locked ? `🔒 ${config.name}` : `${config.emoji} ${config.name} — ${formatNumber(config.price)}€`;
       const btn = panel.button(15, y + 2, label, {
         bg: locked ? '#e8e8e8' : '#f0f0f0',
         color: locked ? '#999999' : (canAfford ? UI.css.text : '#996600'),
@@ -73,6 +77,18 @@ function openBuildMenu(farm, row, col) {
       panel.text(25, y + 21, detail, { size: 10, color: locked ? '#aaaaaa' : UI.css.soft });
     },
   });
+  if (!menu) return null;
+
+  // Umschalten zwischen Gebäuden und Dekoration
+  menu.button(12, 8, '🏠 Gebäude', {
+    bg: decor ? '#eeeeee' : UI.css.green, color: decor ? UI.css.text : UI.css.white, size: 11, padX: 7, padY: 4,
+    onClick: () => openBuildMenu(farm, row, col, 'buildings'),
+  });
+  menu.button(width - 12, 8, '🌷 Deko', {
+    bg: decor ? UI.css.purple : '#eeeeee', color: decor ? UI.css.white : UI.css.text, size: 11, padX: 7, padY: 4, origin: [1, 0],
+    onClick: () => openBuildMenu(farm, row, col, 'decor'),
+  });
+  return menu;
 }
 
 /* ─── Land kaufen (ein gesperrtes Feld freischalten) ─── */
@@ -121,7 +137,7 @@ function openAnimalShop(farm) {
   const width = 380;
 
   const panel = openListPanel(farm, {
-    name: 'animals', title: '🐾 Tier kaufen', width, rowHeight: 36, count: entries.length,
+    name: 'animalshop', title: '🐾 Tier kaufen', width, rowHeight: 40, count: entries.length,
     renderRow: (i, y, p) => {
       const [type, cfg] = entries[i];
 
@@ -145,6 +161,10 @@ function openAnimalShop(farm) {
       if (owned > 0) info += ` · ${owned} vorhanden`;
       if (!hasStall) info += ' · ⚠️ kein Stall!';
       p.text(132, y + 6, info, { size: 10, color: hasStall ? UI.css.soft : '#CC6600' });
+      const job = ANIMAL_JOBS[type];
+      const produce = cfg.produces ? `Gibt ${PRODUCT_CONFIG[cfg.produces].emoji} ${PRODUCT_CONFIG[cfg.produces].name}` : null;
+      const use = job ? `Aufgabe: ${job.title}` : produce || (type === 'pferd' ? 'Reitstunden und Turniere' : type === 'pinguin' ? 'Lockt Besucher an' : '');
+      if (use) p.text(52, y + 23, use, { size: 9, color: job ? '#1b7a4b' : UI.css.muted });
 
       // Nach dem Kauf bleibt die Liste an ihrer Stelle stehen
       const buy = gender => () => {

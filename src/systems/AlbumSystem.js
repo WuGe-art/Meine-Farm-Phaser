@@ -39,6 +39,9 @@ const BADGES = [
   { id: 'geld',     emoji: '💰', name: 'Goldesel',           hint: 'Verdiene insgesamt 100.000€',         value: () => G.stats.earned, target: 100000 },
   { id: 'projekt',  emoji: '🏛️', name: 'Baumeister',         hint: 'Baue ein Projekt bis Stufe 3 aus',    value: () => Object.values(G.projects).reduce((m, p) => Math.max(m, p.level || 0), 0), target: 3 },
   { id: 'gnadenhof', emoji: '🌻', name: 'Gutes Herz',        hint: '10 Tiere leben auf dem Gnadenhof',    value: () => G.stats.retired, target: 10 },
+  { id: 'freund',   emoji: '❤️', name: 'Tierfreund',         hint: '5 Tiere sind zutraulich',             value: () => G.animals.filter(a => (a.bond || 0) >= BOND_TRUSTING).length, target: 5 },
+  { id: 'deko',     emoji: '🌷', name: 'Schöner Hof',        hint: 'Erreiche 20 Schönheits-Punkte',       value: a => (a.scene.jobSystem ? a.scene.jobSystem.beauty() : 0), target: 20 },
+  { id: 'erlebt',   emoji: '🎪', name: 'Viel erlebt',        hint: 'Erlebe 10 Ereignisse',                value: () => G.stats.events || 0, target: 10 },
   { id: 'level20',  emoji: '⭐', name: 'Ganz oben',          hint: 'Erreiche Level 20',                   value: () => G.level, target: 20 },
 ];
 

@@ -44,6 +44,8 @@ class AnimalSystem {
       skill: 0,          // Können im Reiten (nur bei Pferden wichtig)
       ribbons: 0,        // gewonnene Turnier-Schleifen
       ridingPlan: null,  // Reitplatz, auf den das Pferd jeden Tag geht
+      bond: 0,           // Vertrauen (0–100), wächst durch Streicheln
+      pettedDay: null,   // an diesem Tag zuletzt gestreichelt
     };
     // Neue Fellfarbe? Dann kommt sie ins Sammelalbum.
     if (this.scene.albumSystem) this.scene.albumSystem.discover(animal);
@@ -291,6 +293,38 @@ class AnimalSystem {
     this.scene.updateHUD();
   }
 
+  // ─── Streicheln ───
+  // Jedes Tier einmal am Tag. Nach genug Streicheln ist es zutraulich.
+  canPet(animal) {
+    return animal.pettedDay !== G.day;
+  }
+
+  isTrusting(animal) {
+    return (animal.bond || 0) >= BOND_TRUSTING;
+  }
+
+  // Rückgabe: 'petted' | 'trusting' (gerade zutraulich geworden) | null (heute schon dran)
+  pet(animal) {
+    if (!this.canPet(animal)) return null;
+    const before = this.isTrusting(animal);
+    animal.pettedDay = G.day;
+    animal.bond = Math.min(BOND_MAX, (animal.bond || 0) + BOND_PER_PET);
+    animal.happy = Math.min(100, animal.happy + PET_HAPPY);
+    G.stats.petted = (G.stats.petted || 0) + 1;
+    return !before && this.isTrusting(animal) ? 'trusting' : 'petted';
+  }
+
+  // Rückgabe: { petted, trusting: ['Emma', …] }
+  petList(animals) {
+    const result = { petted: 0, trusting: [] };
+    for (const a of animals) {
+      const r = this.pet(a);
+      if (r) result.petted++;
+      if (r === 'trusting') result.trusting.push(a.name);
+    }
+    return result;
+  }
+
   // ─── Alle züchten ───
   // Freie Stallplätze für eine Tierart, abzüglich der Babys, die schon unterwegs sind
   roomForBabies(type) {
@@ -356,6 +390,14 @@ class AnimalSystem {
   }
 
   // ─── Produkte verkaufen ───
+  // Preis je Stück beim Verkauf von Hand (am Markttag höher)
+  productPrice(key) {
+    const pc = PRODUCT_CONFIG[key];
+    if (!pc) return 0;
+    const mult = this.scene.eventSystem ? this.scene.eventSystem.priceMult() : 1;
+    return Math.round(pc.sellPrice * mult);
+  }
+
   // key = ein Produkt, amount = Stückzahl (ohne Angabe: alles davon)
   sellProduct(key, amount) {
     const pc = PRODUCT_CONFIG[key];
@@ -363,7 +405,7 @@ class AnimalSystem {
     if (!pc || have <= 0) return 0;
     const qty = Math.min(have, amount === undefined ? have : amount);
     G.products[key] = have - qty;
-    const total = pc.sellPrice * qty;
+    const total = this.productPrice(key) * qty;
     this.scene.progressionSystem.earn(total);
     return total;
   }
@@ -374,7 +416,7 @@ class AnimalSystem {
       const pc = PRODUCT_CONFIG[key];
       const have = G.products[key] || 0;
       if (!pc || have <= 0) continue;
-      total += pc.sellPrice * have;
+      total += this.productPrice(key) * have;
       G.products[key] = 0;
     }
     if (total > 0) {
@@ -413,6 +455,7 @@ class AnimalSystem {
     // 4. Produktion
     const produced = summary.produced;
     const weatherMult = this.scene.weatherSystem ? this.scene.weatherSystem.getProductionMultiplier() : 1.0;
+    const season = this.scene.weatherSystem ? this.scene.weatherSystem.getSeasonEffect() : {};
     const premium = hasResearch('premium_futter');
     for (const a of G.animals) {
       const stage = this.getAgeStage(a);
@@ -427,6 +470,8 @@ class AnimalSystem {
         let mult = weatherMult;
         if (premium && isMilk) mult *= RESEARCH_EFFECTS.premiumMilk;
         if (premium && cfg.produces === 'ei') mult *= RESEARCH_EFFECTS.premiumEggs;
+        if (season.woolMult && WOOL_PRODUCTS.includes(cfg.produces)) mult *= season.woolMult;   // Schafschur im Frühling
+        if (this.isTrusting(a)) mult *= TRUSTING_PRODUCE_MULT;                                    // zutrauliche Tiere geben mehr
         // Zufällig auf- oder abrunden, damit +25 % im Schnitt auch +25 % sind
         // (festes Runden macht aus 2,5 immer 3 und verfälscht kleine Mengen)
         const exact = randInt(lo, hi) * mult;
@@ -522,7 +567,8 @@ class AnimalSystem {
     // 8. Pinguin-Einkommen (Besucher)
     const penguins = G.animals.filter(a => a.type === 'pinguin').length;
     if (penguins > 0) {
-      summary.penguinIncome = penguins * 25;
+      const visitors = this.scene.jobSystem ? this.scene.jobSystem.visitorMult() : 1;
+      summary.penguinIncome = Math.round(penguins * 25 * visitors);
       prog.earn(summary.penguinIncome, { float: false });
     }
     return summary;

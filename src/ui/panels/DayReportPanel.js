@@ -18,10 +18,12 @@ const DayReportSetting = {
 const REPORT_INCOME_LABELS = {
   hofladen: '🏪 Hofladen', shop: '🛍️ Bauernladen', cafe: '☕ Café', riding: '🏇 Reitstunden',
   land: '🗺️ Land', projects: '🏛️ Projekte', research: '🔬 Forschung', penguins: '🐧 Pinguin-Besucher',
+  pets: '🐰 Streichel-Ecke', event: '🎪 Ereignis',
 };
 
 // Meldungen, die der Bericht schon auf andere Weise zeigt
-const REPORT_COVERED_PREFIXES = ['📦', '🍼', '✨', '🌻', '🏪', '🛍️', '☕', '🔬 Forschungs-Einkommen', '🗺️', '🌾', '🏇', '🏛️', '🏭', '🎉', '🏗️'];
+const REPORT_COVERED_PREFIXES = ['📦', '🍼', '✨', '🌻', '🏪', '🛍️', '☕', '🔬 Forschungs-Einkommen', '🗺️', '🌾', '🏇', '🏛️', '🏭', '🎉', '🏗️',
+  '🐰', '🐱', '🍄', ...Object.values(EVENT_INFO).map(e => e.emoji), ...Object.values(SEASON_CONFIG).map(s => s.emoji)];
 
 // Liste von Namen, höchstens max, der Rest als „und N weitere"
 function reportNames(items, max, format = it => it.name) {
@@ -41,6 +43,13 @@ function buildDayReportLines(farm, report, notes) {
   const weather = WEATHER_TYPES[report.weather] || WEATHER_TYPES.sonnig;
   lines.push({ text: `${season.emoji} ${season.name}, Tag ${farm.weatherSystem.getSeasonDay()} von ${DAYS_PER_SEASON}   ·   ${weather.emoji} ${weather.name}`, color: UI.css.muted, size: 12 });
 
+  // Neue Jahreszeit und Ereignis des Tages
+  if (report.seasonStart) lines.push({ text: farm.weatherSystem.describeSeason(), bold: true, color: UI.css.green, gap: 6 });
+  if (report.event) {
+    lines.push({ text: `${report.event.emoji} ${report.event.title}`, bold: true, color: UI.css.purple, gap: 6 });
+    lines.push({ text: report.event.text, color: UI.css.text });
+  }
+
   // Einnahmen
   const incomes = Object.entries(REPORT_INCOME_LABELS).filter(([key]) => report.income[key] > 0);
   const total = incomes.reduce((sum, [key]) => sum + report.income[key], 0);
@@ -59,6 +68,9 @@ function buildDayReportLines(farm, report, notes) {
   if (fresh) lines.push({ text: `🧺 Von den Tieren:   ${fresh}`, gap: 6 });
   if (made) lines.push({ text: `🏭 Hergestellt:   ${made}` });
   if (harvest) lines.push({ text: `🌾 Geerntet:   ${harvest}` });
+  const jobs = report.jobs || {};
+  if (jobs.grain) lines.push({ text: `🐱 Die Katzen haben ${jobs.grain} 🌾 vor den Mäusen gerettet` });
+  if (jobs.truffles && jobs.truffles.length) lines.push({ text: `🍄 Trüffel gefunden: ${reportNames(jobs.truffles.map(name => ({ name })), 3)}`, bold: true, color: '#8d6e63' });
 
   // Tiere
   if (report.births.length) {
@@ -90,7 +102,9 @@ function openDayReport(farm, report, notes = []) {
   if (!ui) return null;
   const lines = buildDayReportLines(farm, report, notes);
   const width = 460, lineH = 21;
-  const bodyH = lines.reduce((h, l) => h + lineH + (l.gap || 0) + (l.rule ? 4 : 0), 0);
+  // Lange Zeilen brechen um: Höhe aus der Textlänge schätzen
+  const heightOf = l => lineH + (l.right ? 0 : Math.max(0, Math.ceil(l.text.length / (l.bold ? 52 : 58)) - 1) * 17);
+  const bodyH = lines.reduce((h, l) => h + heightOf(l) + (l.gap || 0) + (l.rule ? 4 : 0), 0);
   const height = Math.min(ui.H - 20, 56 + bodyH + 78);
   const panel = new UIPanel(ui, { name: 'report', width, height, title: `☀️ Guten Morgen! Tag ${report.day}`, dim: 0.35 });
 
@@ -98,11 +112,11 @@ function openDayReport(farm, report, notes = []) {
   const maxY = height - 84;
   for (const line of lines) {
     y += line.gap || 0;
-    if (y + lineH > maxY + lineH) break;                     // kleiner Bildschirm: Rest weglassen
+    if (y + heightOf(line) > maxY + lineH) break;            // kleiner Bildschirm: Rest weglassen
     if (line.rule) { panel.hline(y + 1, 24, 0xcccccc); y += 4; }
     panel.text(24, y, line.text, { size: line.size || 13, bold: !!line.bold, color: line.color || UI.css.text, wrap: line.right ? 0 : width - 48 });
     if (line.right) panel.text(width - 24, y, line.right, { size: 13, bold: !!line.bold, color: line.color || UI.css.text, origin: [1, 0] });
-    y += lineH;
+    y += heightOf(line);
   }
 
   panel.button(width / 2, height - 50, 'Weiter  ▶', {

@@ -30,6 +30,7 @@ function resetGameState() {
   G.stats = defaultStats();
   G.album = [];
   G.retired = [];
+  G.event = null;
   G.goals = null;
   G.projects = defaultProjects();
   G.trophies = defaultTrophies();

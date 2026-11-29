@@ -45,6 +45,7 @@ class UIScene extends Phaser.Scene {
     // MITTE, Zeile 2: Tag, Jahreszeit, Wetter mit Vorhersage
     this.dayText = this.add.text(0, 32, '', { font: 'bold 16px Arial', color: '#ffffff' });
     this.seasonText = this.add.text(0, 33, '', { font: '15px Arial', color: '#FFE0B2' });
+    uiOnClick(this.seasonText, () => this.toasts.show(this.farmScene.weatherSystem.describeSeason()));
     this.weatherText = this.add.text(0, 33, '', { font: '15px Arial', color: '#ffffff' });
 
     // Vorräte: eigener Streifen unter der Kopfzeile

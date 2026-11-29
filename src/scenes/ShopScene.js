@@ -126,6 +126,11 @@ class ShopScene extends Phaser.Scene {
     if (ribbons > 0) text += `🎀 ${ribbons} Turnier-Schleifen, davon ${Object.values(G.trophies).reduce((sum, t) => sum + t[0], 0)} Siege\n`;
     text += `💰 Insgesamt verdient: ${formatNumber(G.stats.earned)}€  |  🍼 ${G.stats.babies} Babys gezüchtet\n`;
 
+    // Jahreszeit und Schönheit des Hofs
+    text += `${this.farmScene.weatherSystem.describeSeason()}\n`;
+    const beauty = this.farmScene.jobSystem.beauty();
+    if (beauty > 0) text += `🌷 Schönheit ${beauty}: Besucher zahlen ${Math.min(BEAUTY_MAX, beauty)} % mehr\n`;
+
     const body = this.add.text(x, y, text, {
       font: '13px Arial', color: '#333', lineSpacing: 4, wordWrap: { width: w }
     });
@@ -206,7 +211,7 @@ class ShopScene extends Phaser.Scene {
     for (const o of active) {
       const have = G.products[o.product] || 0;
       const ready = have >= o.amount;
-      this.add.text(x, yPos, `${o.title}  →  +${formatNumber(o.bonus)}€`, { font: '12px Arial', color: '#333' });
+      this.add.text(x, yPos, `${o.title}  →  +${formatNumber(os.rewardFor(o))}€`, { font: '12px Arial', color: '#333' });
       this.add.text(x, yPos + 17, ready ? '✅ Alles da!' : `Du hast ${have} von ${o.amount}`, {
         font: '11px Arial', color: ready ? '#24a56a' : '#CC6600'
       });
@@ -217,10 +222,11 @@ class ShopScene extends Phaser.Scene {
     yPos += 8;
 
     // Aufträge zur Auswahl
-    this.add.text(x, yPos, '🆕 Zur Auswahl:', { font: 'bold 13px Arial', color: '#333' });
+    const donkeys = this.farmScene.jobSystem.orderBonus();
+    this.add.text(x, yPos, donkeys > 0 ? `🆕 Zur Auswahl (deine Esel tragen: +${Math.round(donkeys * 100)} %):` : '🆕 Zur Auswahl:', { font: 'bold 13px Arial', color: '#333' });
     yPos += 24;
     for (const o of (G.availableOrders || [])) {
-      this.add.text(x, yPos, `${o.title}  →  +${formatNumber(o.bonus)}€`, { font: '12px Arial', color: '#333' });
+      this.add.text(x, yPos, `${o.title}  →  +${formatNumber(os.rewardFor(o))}€`, { font: o.big ? 'bold 12px Arial' : '12px Arial', color: o.big ? '#b8860b' : '#333' });
       button(x + 300, yPos - 3, '📋 Annehmen', full ? '#aaa' : '#4C97FF', () => { os.acceptOrder(o.id); restart(); });
       yPos += 28;
     }
