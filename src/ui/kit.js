@@ -259,6 +259,12 @@ export class UIPanel {
     this.top = opts.y !== undefined ? opts.y : Math.round((h - opts.height) / 2);
     this.depth = opts.depth !== undefined ? opts.depth : (this.modal ? UI.depth.modal : UI.depth.side);
 
+    // Ist schon ein anderes Fenster offen, liegt das neue ganz darüber. Sonst
+    // lägen beide auf derselben Höhe und ihre Inhalte würden sich mischen.
+    // (Ein Fenster mit demselben Namen zählt nicht: das wird gleich ersetzt.)
+    const open = Array.isArray(scene.panels) ? scene.panels.filter(p => !p.closed && !(this.name && p.name === this.name)) : [];
+    if (open.length) this.depth = Math.max(this.depth, Math.max(...open.map(p => p.depth)) + 10);
+
     if (scene.registerPanel) scene.registerPanel(this);
 
     if (this.modal) {
@@ -277,7 +283,7 @@ export class UIPanel {
     this.items.push(uiShadow(scene, this.left, this.top, this.width, this.height).setDepth(this.depth + 0.5));
 
     // Hintergrund ist interaktiv: Klicks auf das Fenster treffen nichts dahinter
-    this.bg = scene.add.rectangle(this.left + this.width / 2, this.top + this.height / 2, this.width, this.height, 0xffffff, 0.97)
+    this.bg = scene.add.rectangle(this.left + this.width / 2, this.top + this.height / 2, this.width, this.height, 0xffffff, 1)
       .setStrokeStyle(opts.strokeWidth || 3, opts.stroke !== undefined ? opts.stroke : UI.color.green)
       .setRounded(UI.radius.panel)
       .setDepth(this.depth + 1).setInteractive();
@@ -409,12 +415,16 @@ export class UIScrollList {
     if (this.maxFirst > 0) {
       // Pfeile und Schieber am rechten Rand
       const bx = this.x + this.width - 2;
-      this.fixedItems.push(panel.button(bx, this.y, '▲', {
+      // Die Pfeile sind grün, solange es in ihre Richtung noch mehr gibt (siehe render)
+      this.upBtn = panel.button(bx, this.y, '▲', {
         bg: '#eeeeee', color: UI.css.soft, size: 14, padX: 6, padY: 2, origin: [1, 0], onClick: () => this.scrollBy(-3),
-      }));
-      this.fixedItems.push(panel.button(bx, this.y + this.height, '▼', {
+      });
+      this.downBtn = panel.button(bx, this.y + this.height, '▼', {
         bg: '#eeeeee', color: UI.css.soft, size: 14, padX: 6, padY: 2, origin: [1, 1], onClick: () => this.scrollBy(3),
-      }));
+      });
+      this.fixedItems.push(this.upBtn, this.downBtn);
+      // Kurzes Wippen beim Öffnen: „hier unten geht es weiter"
+      scene.tweens.add({ targets: this.downBtn, y: this.downBtn.y + 5, duration: 260, yoyo: true, repeat: 2, delay: 350 });
       this.thumb = panel.add(scene.add.rectangle(0, 0, 4, 10, 0x999999, 0.8).setRounded(2), 3);
 
       const inside = p => {
@@ -466,6 +476,16 @@ export class UIScrollList {
       this.renderRow(i, this.y + (i - this.first) * this.rowHeight, this);
     }
     this.rowItems = this.panel.items.slice(before);
+
+    // Pfeile: grün und mit Zahl, solange weiter unten (oder oben) noch Zeilen warten.
+    // Die Zahl steht nur bei hohen Zeilen dabei; bei Textzeilen würde sie Text verdecken.
+    if (this.downBtn) {
+      const below = this.count - last, above = this.first;
+      const mark = (btn, more) => btn.setBackgroundColor(more ? UI.css.green : '#eeeeee').setColor(more ? UI.css.white : '#bbbbbb');
+      this.downBtn.setText(below > 0 && this.rowHeight >= 40 ? `▼ noch ${below}` : '▼');
+      mark(this.downBtn, below > 0);
+      mark(this.upBtn, above > 0);
+    }
 
     if (this.thumb) {
       const trackTop = this.panel.top + this.y + 26;

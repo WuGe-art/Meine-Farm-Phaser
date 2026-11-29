@@ -172,7 +172,7 @@ export function openShelfPanel(farm) {
       const pc = PRODUCT_CONFIG[key];
       const sold = !(G.shelf && G.shelf[key] === false);
       panel.text(22, y + 8, `${pc.emoji} ${withEnglish(pc.name, key)}`, { size: 13, bold: true });
-      panel.text(220, y + 9, `${G.products[key] || 0} im Lager`, { size: 11, color: UI.css.muted });
+      panel.text(206, y + 9, `${G.products[key] || 0} im Lager`, { size: 11, color: UI.css.muted });
       panel.button(width - 56, y + 5, sold ? '🏪 wird verkauft' : '📦 bleibt im Lager', {
         bg: sold ? UI.css.green : '#999999', size: 11, padX: 8, padY: 5, origin: [1, 0],
         onClick: () => {
